@@ -127,6 +127,9 @@ beforeEach(() => {
 
 // ─── GET /api/v1/mtm/mobile/sync/pull ────────────────────────────────────────
 
+/** The organizations' own read: the ones beside it take ids only, for the doctors seen through them. */
+const organizationRead = () => vi.mocked(prisma.mtmCustomer.findMany).mock.calls.map(([args]) => args as any).find((args) => args.select.name)
+
 describe("GET /api/v1/mtm/mobile/sync/pull", () => {
   it("returns 401 when not authenticated", async () => {
     // withMobileRls treats a null resolveMobileAuth result as unauthenticated → 401.
@@ -234,7 +237,7 @@ describe("GET /api/v1/mtm/mobile/sync/pull", () => {
   it("applies sinceFilter when `since` query param is an ISO string", async () => {
     const since = new Date("2026-05-01T00:00:00.000Z")
     await PullGET(makePullReq(`?since=${since.toISOString()}`))
-    const customerArgs = vi.mocked(prisma.mtmCustomer.findMany).mock.calls[0][0] as any
+    const customerArgs = organizationRead()
     expect(customerArgs.where.OR).toEqual(expect.arrayContaining([
       { updatedAt: { gt: since } },
       { agentAssignments: { some: { agentId: AGENT_ID, updatedAt: { gt: since } } } },
@@ -307,7 +310,7 @@ describe("GET /api/v1/mtm/mobile/sync/pull", () => {
     // Query param is always a string; numeric string triggers the epoch path
     // (Number("1746057600000") is not NaN, so route does new Date(epochMs))
     await PullGET(makePullReq(`?since=${String(epochMs)}`))
-    const customerArgs = vi.mocked(prisma.mtmCustomer.findMany).mock.calls[0][0] as any
+    const customerArgs = organizationRead()
     expect(customerArgs.where.OR[0].updatedAt.gt).toEqual(new Date(epochMs))
   })
 
@@ -360,6 +363,7 @@ describe("GET /api/v1/mtm/mobile/sync/pull", () => {
     vi.mocked(prisma.mtmContact.findMany).mockResolvedValueOnce([
       { id: "contact-1", displayName: "Dr. A", specialtyName: "Cardio", type: "DOCTOR", category: "A", phone: "+994", email: null, updatedAt: new Date() },
     ] as any)
+    vi.mocked(prisma.mtmCustomer.findMany).mockResolvedValueOnce([{ id: "place-on-route" }] as any)
     const res = await PullGET(makePullReq("?entities=contacts"))
     const json = await res.json()
     expect(json.changes.contacts.updated[0]).toMatchObject({ id: "contact-1", displayName: "Dr. A" })
@@ -381,7 +385,7 @@ describe("GET /api/v1/mtm/mobile/sync/pull", () => {
           some: expect.objectContaining({
             deletedAt: null,
             endedOn: null,
-            customer: expect.objectContaining({ OR: expect.any(Array) }),
+            customerId: { in: ["place-on-route"] },
           }),
         },
         // Not through his institution once he was taken off this agent
@@ -420,7 +424,7 @@ describe("GET /api/v1/mtm/mobile/sync/pull", () => {
   it("includes assignment and workplace deltas in the offline contact projection", async () => {
     const since = new Date("2026-07-15T06:00:00.000Z")
     await PullGET(makePullReq(`?entities=contacts&since=${since.toISOString()}`))
-    const contactArgs = vi.mocked(prisma.mtmContact.findMany).mock.calls[0][0] as any
+    const contactArgs = vi.mocked(prisma.mtmContact.findMany).mock.calls.map(([args]) => args as any).find((args) => args.select.displayName)
     expect(contactArgs.where.OR).toEqual(expect.arrayContaining([
       { workplaces: { some: { updatedAt: { gt: since } } } },
       { dictionaryAssignments: { some: { updatedAt: { gt: since } } } },
@@ -528,9 +532,14 @@ describe("GET /api/v1/mtm/mobile/sync/pull", () => {
   })
 
   it("evicts an indirectly visible contact when workplace scope is removed", async () => {
+    // What the agent sees, what moved, what has to be looked at again — in this order.
+    vi.mocked(prisma.mtmCustomer.findMany)
+      .mockResolvedValueOnce([{ id: "place-visible" }] as any)
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ id: "place-left" }] as any)
     vi.mocked(prisma.mtmContact.findMany)
-      .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([]) // deleted doctors
+      .mockResolvedValueOnce([]) // changed doctors
       .mockResolvedValueOnce([{ id: "contact-workplace-unassigned" }] as any)
 
     const since = new Date("2026-07-15T06:00:00.000Z")
@@ -543,11 +552,7 @@ describe("GET /api/v1/mtm/mobile/sync/pull", () => {
       organizationId: ORG,
       deletedAt: null,
       NOT: expect.objectContaining({ OR: expect.any(Array) }),
-      workplaces: {
-        some: expect.objectContaining({
-          customer: { OR: expect.any(Array) },
-        }),
-      },
+      workplaces: { some: { deletedAt: null, endedOn: null, customerId: { in: ["place-left"] } } },
     })
   })
 

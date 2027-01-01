@@ -171,10 +171,15 @@ export function contactTakenOffAgent(agentId: string, date: Date): Prisma.MtmCon
  * Contacts are visible through direct assignment or an accessible active
  * workplace — for a field agent, not through a workplace once the doctor was
  * taken off him (`contactTakenOffAgent`). His manager still sees the doctor.
+ *
+ * `visibleCustomerIds` — the institutions of `customerScopeForActor` for the same
+ * actor and date, when the caller has read them already: the same answer, without
+ * the database working them out inside the query for doctors.
  */
 export function contactScopeForActor(
   actor: MtmRouteActor,
   date: Date,
+  visibleCustomerIds?: readonly string[],
 ): Prisma.MtmContactWhereInput {
   if (actor.role === "ADMIN" || actor.scopedAgentIds === null) return {}
   const scopedAgentIds = agentIds(actor)
@@ -195,7 +200,7 @@ export function contactScopeForActor(
           some: {
             deletedAt: null,
             endedOn: null,
-            customer: customerScopeForActor(actor, date),
+            ...(visibleCustomerIds ? { customerId: { in: [...visibleCustomerIds] } } : { customer: customerScopeForActor(actor, date) }),
           },
         },
         ...(actor.role === "AGENT" && actor.agentId ? { NOT: contactTakenOffAgent(actor.agentId, date) } : {}),
