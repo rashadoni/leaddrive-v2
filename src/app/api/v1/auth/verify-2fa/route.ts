@@ -4,7 +4,17 @@ import { auth } from "@/lib/auth"
 import { verifySync } from "otplib"
 import { runWithRlsBypass } from "@/lib/rls-context"
 import { createTwoFactorNonce } from "@/lib/two-factor-nonce"
-import { clearTwoFactorAttempts, takeTwoFactorAttempt } from "@/lib/two-factor-attempts"
+import { TOO_MANY_CODES, trySecondFactor } from "@/lib/sign-in-journal"
+
+/** Enrollment stores the list as a JSON string, using a code rewrites it as an array: both are read. */
+function storedBackupCodes(value: unknown): string[] {
+  try {
+    const codes = typeof value === "string" ? JSON.parse(value) : value
+    return Array.isArray(codes) ? codes.filter((code): code is string => typeof code === "string") : []
+  } catch {
+    return []
+  }
+}
 
 export async function POST(req: NextRequest) {
   return runWithRlsBypass(async () => {
@@ -21,50 +31,30 @@ export async function POST(req: NextRequest) {
 
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { id: true, totpSecret: true, totpEnabled: true, backupCodes: true },
+    select: { id: true, email: true, organizationId: true, totpSecret: true, totpEnabled: true },
   })
 
   if (!user || !user.totpEnabled || !user.totpSecret) {
     return NextResponse.json({ error: "2FA not enabled" }, { status: 400 })
   }
 
-  if (!takeTwoFactorAttempt(userId)) {
-    return NextResponse.json({ error: "Too many attempts", code: "TOO_MANY_ATTEMPTS" }, { status: 429 })
-  }
-
-  // Try TOTP code first (6 digits)
   const cleanCode = code.replace(/[\s-]/g, "")
 
-  let verified = false
+  const secret = user.totpSecret
+  const outcome = await trySecondFactor(user, req, async (tx) => {
+    if (cleanCode.length === 6 && verifySync({ token: cleanCode, secret }).valid) return true
+    if (cleanCode.length !== 8) return false
 
-  if (cleanCode.length === 6) {
-    const isValid = verifySync({ token: cleanCode, secret: user.totpSecret }).valid
-    if (isValid) verified = true
-  }
-
-  // Try backup code (8 hex chars)
-  if (!verified && cleanCode.length === 8) {
-    const backupCodes = (user.backupCodes as string[]) || []
-    const codeIndex = backupCodes.findIndex(
-      (bc: string) => bc.replace(/-/g, "").toLowerCase() === cleanCode.toLowerCase()
-    )
-    if (codeIndex !== -1) {
-      // Remove used backup code
-      const updatedCodes = [...backupCodes]
-      updatedCodes.splice(codeIndex, 1)
-      await prisma.user.update({
-        where: { id: userId },
-        data: { backupCodes: updatedCodes },
-      })
-      verified = true
-    }
-  }
-
-  if (!verified) {
-    return NextResponse.json({ error: "Invalid code" }, { status: 400 })
-  }
-
-  clearTwoFactorAttempts(userId)
+    // Backup code (8 hex chars): read under the account's lock, so one code opens one session.
+    const row = await tx.user.findUnique({ where: { id: userId }, select: { backupCodes: true } })
+    const backupCodes = storedBackupCodes(row?.backupCodes)
+    const used = backupCodes.findIndex((bc) => bc.replace(/-/g, "").toLowerCase() === cleanCode.toLowerCase())
+    if (used === -1) return false
+    await tx.user.update({ where: { id: userId }, data: { backupCodes: backupCodes.filter((_, index) => index !== used) } })
+    return true
+  })
+  if (outcome === "locked") return NextResponse.json(TOO_MANY_CODES, { status: 429 })
+  if (outcome === "wrong") return NextResponse.json({ error: "Invalid code" }, { status: 400 })
 
   // SECURITY: Generate a server-side nonce to prove 2FA was verified.
   // The frontend must pass this nonce when calling session.update() —

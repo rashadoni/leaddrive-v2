@@ -39,6 +39,9 @@
  *    lib/platform-admin-protection): the administrators of the company it is a row of can neither
  *    change it, reset its password nor delete it, and «Forgot password» leaves no working link in a
  *    mail log their staff read — the platform administrator's letter does not touch the company at all.
+ *  - Guessing a second code stops at five wrong ones per account whatever address they come from, on
+ *    every route that answers whether a code is right, and a failed sign-in is in the company's
+ *    journal with the account and the address (2027-01-01, lib/sign-in-journal).
  *
  * Set USER_HANDOVER_INBOX_TEST_DATABASE_URL to an admin connection, e.g.
  *   docker run --rm -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:55498:5432 postgres:16
@@ -96,6 +99,10 @@ vi.mock("@/lib/api-auth", () => {
     moduleDisabledResponse: vi.fn(() => NextResponse.json({ error: "Forbidden" }, { status: 403 })),
   }
 })
+
+/** The Auth.js session of somebody whose password was right and whose second code is still asked for. */
+const halfSignedIn = vi.hoisted(() => ({ id: "" }))
+vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => ({ user: { id: halfSignedIn.id, needs2fa: true } })) }))
 
 const ROOT = process.cwd()
 const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js")
@@ -1288,6 +1295,121 @@ type Chat = { id: string; assignedUserId: string | null; status: string; aiPause
         prisma.emailLog.findMany({ select: { toEmail: true, body: true, status: true } }))
       expect(log.map(({ toEmail, status }) => ({ toEmail, status }))).toEqual([{ toEmail: mail(STAFF), status: "sent" }])
       expect(log[0].body).not.toContain("token=")
+    })
+  })
+  describe("guessing at somebody's way in", () => {
+    const COMPANY = "org-signin-guess"
+    const ELSEWHERE = "org-signin-other"
+    const SECRET = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP" // gitleaks:allow — synthetic test secret
+    type Journal = { action: string; entityId: string | null; entityName: string | null; userId: string | null; ipAddress: string | null }
+    let verify!: typeof import("@/app/api/v1/auth/verify-2fa/route")
+    let legacy!: typeof import("@/app/api/v1/auth/2fa/route")
+    let sms!: typeof import("@/app/api/v1/auth/verify-sms-2fa/route")
+    let signIn!: typeof import("@/lib/sign-in-journal")
+    let otp!: typeof import("otplib")
+    let bcrypt!: typeof import("bcryptjs")
+    let address = 0
+
+    const person = (id: string, data: Record<string, unknown> = {}) => bypass(() => prisma.user.create({
+      data: { id, organizationId: COMPANY, email: `${id}@example.test`, name: id, role: "sales", passwordHash: "x", totpEnabled: true, totpSecret: SECRET, ...data },
+    }))
+    /** Every try from an address of its own, as a guesser with many of them would. */
+    const asked = (body: unknown) => {
+      address += 1
+      const req = request("/api/v1/auth/verify-2fa", "POST", body)
+      req.headers.set("x-real-ip", `198.51.100.${address}`)
+      return req
+    }
+    const right = () => otp.generateSync({ secret: SECRET })
+    const wrong = () => String((Number(right()) + 500_000) % 1_000_000).padStart(6, "0")
+    const journal = (id: string) => bypass<Journal[]>(() => prisma.auditLog.findMany({ where: { entityId: id }, orderBy: { createdAt: "asc" } }))
+
+    beforeAll(async () => {
+      verify = await import("@/app/api/v1/auth/verify-2fa/route")
+      legacy = await import("@/app/api/v1/auth/2fa/route")
+      sms = await import("@/app/api/v1/auth/verify-sms-2fa/route")
+      signIn = await import("@/lib/sign-in-journal")
+      otp = await import("otplib")
+      bcrypt = await import("bcryptjs")
+      await bypass(async () => {
+        for (const id of [COMPANY, ELSEWHERE]) await prisma.organization.create({ data: { id, name: id, slug: id } })
+      })
+    })
+
+    it("five wrong codes from five addresses close the account to codes — the right one too, on every route — and 15 minutes open it", async () => {
+      await person("guess-totp")
+      halfSignedIn.id = "guess-totp"
+      for (let i = 0; i < 5; i += 1) expect((await verify.POST(asked({ code: wrong() }))).status).toBe(400)
+      const locked = await verify.POST(asked({ code: right() }))
+      expect(locked.status).toBe(429)
+      expect((await locked.json()).code).toBe("TOO_MANY_CODES")
+      const other = await legacy.POST(asked({ action: "validate", code: right() }))
+      expect(other.status).toBe(429)
+
+      const rows = await journal("guess-totp")
+      expect(rows).toHaveLength(5)
+      expect(new Set(rows.map((row) => row.ipAddress)).size).toBe(5)
+      expect(rows[0]).toMatchObject({ action: "two_factor_failed", entityName: "guess-totp@example.test", userId: "guess-totp" })
+
+      await bypass(() => prisma.auditLog.updateMany({ where: { entityId: "guess-totp" }, data: { createdAt: new Date(Date.now() - 16 * 60_000) } }))
+      expect((await verify.POST(asked({ code: right() }))).status).toBe(200)
+    })
+
+    it("a burst at once gets five answers, not thirty", async () => {
+      await person("guess-burst")
+      halfSignedIn.id = "guess-burst"
+      const code = wrong()
+      const statuses = (await Promise.all(Array.from({ length: 12 }, () => verify.POST(asked({ code }))))).map((res) => res.status)
+      expect(statuses.filter((status) => status === 400)).toHaveLength(5)
+      expect(statuses.filter((status) => status === 429)).toHaveLength(7)
+    })
+
+    it("the old route that only says whether a code is right counts too, and one person's tries do not close another's account", async () => {
+      await person("guess-validate")
+      await person("guess-neighbour")
+      halfSignedIn.id = "guess-validate"
+      for (let i = 0; i < 5; i += 1) {
+        expect((await (await legacy.POST(asked({ action: "validate", code: wrong() }))).json()).data.valid).toBe(false)
+      }
+      expect((await verify.POST(asked({ code: right() }))).status).toBe(429)
+      halfSignedIn.id = "guess-neighbour"
+      expect((await verify.POST(asked({ code: right() }))).status).toBe(200)
+    })
+
+    it("a backup code works once, in either form the list is stored", async () => {
+      await person("guess-backup", { backupCodes: JSON.stringify(["ABCD-1234", "EF01-5678"]) })
+      halfSignedIn.id = "guess-backup"
+      expect((await verify.POST(asked({ code: "abcd-1234" }))).status).toBe(200)
+      expect((await verify.POST(asked({ code: "ABCD-1234" }))).status).toBe(400)
+      expect((await verify.POST(asked({ code: "EF01-5678" }))).status).toBe(200)
+    })
+
+    it("a fresh SMS code does not give five more tries", async () => {
+      const phone = "+994501110022"
+      await person("guess-sms", { totpEnabled: false, totpSecret: null, smsAuthEnabled: true, verifiedPhone: phone })
+      halfSignedIn.id = "guess-sms"
+      const send = async (code: string) => bypass(async () => {
+        await prisma.otpCode.updateMany({ where: { phone }, data: { usedAt: new Date() } })
+        await prisma.otpCode.create({ data: { phone, purpose: "2fa", userId: "guess-sms", organizationId: COMPANY, codeHash: await bcrypt.hash(code, 4), expiresAt: new Date(Date.now() + 600_000) } })
+      })
+      await send("111111")
+      for (let i = 0; i < 3; i += 1) expect((await sms.POST(asked({ code: "999999" }))).status).toBe(400)
+      await send("222222")
+      for (let i = 0; i < 2; i += 1) expect((await sms.POST(asked({ code: "999999" }))).status).toBe(400)
+      expect((await sms.POST(asked({ code: "222222" }))).status).toBe(429)
+    })
+
+    it("a wrong password is in that company's journal with the account and the address; unknown names do not flood it", async () => {
+      await person("guess-password")
+      const headers = new Headers({ "x-real-ip": "203.0.113.9", "user-agent": "guesser" })
+      await signIn.recordWrongPassword([{ id: "guess-password", email: "guess-password@example.test", organizationId: COMPANY }], { headers })
+      expect(await journal("guess-password")).toMatchObject([
+        { action: "login_failed", entityName: "guess-password@example.test", userId: null, ipAddress: "203.0.113.9" },
+      ])
+      for (let i = 0; i < 15; i += 1) await signIn.recordUnknownAccount(ELSEWHERE, `nobody-${i}@example.test`, { headers })
+      const seen = (org: string) => rls.runWithTenant(org, () => prisma.auditLog.count({ where: { action: "login_failed" } })) as Promise<number>
+      expect(await seen(ELSEWHERE)).toBe(10)
+      expect(await seen(COMPANY)).toBe(1)
     })
   })
 })

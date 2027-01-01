@@ -37,6 +37,7 @@ import { logOperationalFailure } from "@/lib/telemetry/operational-failure"
 import { callOrganization } from "@/lib/voip/line-numbers"
 
 import { createStationLiveChain, STATION_LIVE_CHAIN_CAPABILITY, type StationLiveChain } from "./station-live-chain"
+import { createStationLiveModel, STATION_LIVE_MODEL_CAPABILITY } from "./station-live-model"
 import { createStationSpeechTokens, STATION_SPEECH_TOKEN_CAPABILITY, type StationSpeechToken } from "./station-speech-token"
 
 /** What a station says, among its capabilities, when it can open Live with a token of the CRM's. */
@@ -87,6 +88,8 @@ export type StationLiveTokenDependencies = {
   speech?: (organizationId: string) => Promise<StationSpeechToken | null>
   /** Our own voice service for this call, or null — Google; absent — no station is given one. */
   chain?: (callId: string) => Promise<StationLiveChain | null>
+  /** The new Live model for this call, or null — the station's own; absent — no station is told one. */
+  model?: (callId: string) => Promise<string | null>
 }
 
 const defaults: StationLiveTokenDependencies = {
@@ -105,13 +108,14 @@ const defaults: StationLiveTokenDependencies = {
   now: () => Date.now(),
   speech: createStationSpeechTokens(),
   chain: createStationLiveChain(),
+  model: createStationLiveModel(),
 }
 
 /**
  * A started token: whether the request is a session at all (null until its body is read), and the token when it is.
  * `speech` — the voice's token, started only for a station that named its capability.
  */
-export type StationLiveTokenPending = { session: boolean | null; token: Promise<string | null>; speech?: Promise<StationSpeechToken | null>; chain?: Promise<StationLiveChain | null> }
+export type StationLiveTokenPending = { session: boolean | null; token: Promise<string | null>; speech?: Promise<StationSpeechToken | null>; chain?: Promise<StationLiveChain | null>; model?: Promise<string | null> }
 
 /** A call's token is kept this long: the station asks for the session twice when the call is not yet marked answered. */
 const KEEP_MS = 90_000
@@ -119,7 +123,7 @@ const KEEP_MAX = 200
 
 export function createStationLiveTokens(runtimeToken: string, dependencies: StationLiveTokenDependencies = defaults) {
   const expected = Buffer.from(runtimeToken)
-  type Kept = { at: number; token: Promise<string | null>; speech: () => Promise<StationSpeechToken | null>; chain: () => Promise<StationLiveChain | null> }
+  type Kept = { at: number; token: Promise<string | null>; speech: () => Promise<StationSpeechToken | null>; chain: () => Promise<StationLiveChain | null>; model: () => Promise<string | null> }
   const kept = new Map<string, Kept>()
 
   function forCall(callId: string): Kept {
@@ -140,12 +144,18 @@ export function createStationLiveTokens(runtimeToken: string, dependencies: Stat
     // Started only when a station asks for it, and then once for the call.
     let speech: Promise<StationSpeechToken | null> | null = null
     let chain: Promise<StationLiveChain | null> | null = null
+    let model: Promise<string | null> | null = null
     const entry: Kept = {
       at: now,
       token,
       chain: () => chain ??= Promise.resolve(dependencies.chain?.(callId) ?? null).catch(() => {
         // The call runs on Google, as before.
         logOperationalFailure("voice-station-live-chain", "warn")
+        return null
+      }),
+      model: () => model ??= Promise.resolve(dependencies.model?.(callId) ?? null).catch(() => {
+        // The call runs on the station's model, as before.
+        logOperationalFailure("voice-station-live-model", "warn")
         return null
       }),
       speech: () => speech ??= (async () => {
@@ -193,6 +203,7 @@ export function createStationLiveTokens(runtimeToken: string, dependencies: Stat
       pending.token = call.then((entry) => entry ? entry.token : null)
       if (caps.includes(STATION_SPEECH_TOKEN_CAPABILITY)) pending.speech = call.then((entry) => entry ? entry.speech() : null)
       if (caps.includes(STATION_LIVE_CHAIN_CAPABILITY)) pending.chain = call.then((entry) => entry ? entry.chain() : null)
+      if (caps.includes(STATION_LIVE_MODEL_CAPABILITY)) pending.model = call.then((entry) => entry ? entry.model() : null)
       return pending
     },
 
@@ -220,11 +231,14 @@ export function createStationLiveTokens(runtimeToken: string, dependencies: Stat
       const speech = session.enabled === true && pending.speech ? await pending.speech : null
       // Our own service answers only the order line's calls: an agent's or another call's session stays with Google.
       const chain = session.enabled === true && session.variant === "pharmacy_inbound_preview" && pending.chain ? await pending.chain : null
-      if (!token && !speech && !chain) return response
+      // Our own service has no use for it, and an agent's or another call's session keeps the station's model.
+      const model = !chain && session.enabled === true && session.variant === "pharmacy_inbound_preview" && pending.model ? await pending.model : null
+      if (!token && !speech && !chain && !model) return response
       const headers = new Headers(response.headers)
       headers.delete("content-length")
       return new Response(JSON.stringify({
         ...session, ...(token ? { liveToken: token } : {}), ...(speech ? { speechToken: speech } : {}), ...(chain ? { liveChain: chain } : {}),
+        ...(model ? { liveModel: model } : {}),
       }), { status: 200, headers })
     },
   }

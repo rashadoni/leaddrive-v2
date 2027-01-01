@@ -8,12 +8,17 @@ vi.mock("@/lib/auth", () => ({
   auth: vi.fn(),
 }))
 
-vi.mock("@/lib/prisma", () => ({
-  prisma: {
+// The limit of wrong codes itself is proven on a real database: user-handover-inbox-postgres, «guessing at somebody's way in».
+vi.mock("@/lib/prisma", () => {
+  const prisma: Record<string, unknown> = {
     user: { findUnique: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
     account: { findMany: vi.fn(), findFirst: vi.fn(), count: vi.fn(), delete: vi.fn() },
-  },
-}))
+    auditLog: { count: vi.fn(async () => 0) },
+    $executeRaw: vi.fn(async () => 1),
+  }
+  prisma.$transaction = async (work: (tx: unknown) => unknown) => work(prisma)
+  return { prisma, logAudit: vi.fn(async () => undefined) }
+})
 
 vi.mock("@/lib/api-auth", () => ({
   getSession: vi.fn(),
@@ -556,16 +561,6 @@ describe("GET /api/v1/auth/totp/status", () => {
 // POST /api/v1/auth/verify-2fa
 // ===========================================================================
 describe("POST /api/v1/auth/verify-2fa", () => {
-  it("refuses the sixth wrong code of one account, even the right one after it", async () => {
-    vi.mocked(auth).mockResolvedValue({ user: { ...mockSession.user, id: "user-guessed" } } as any)
-    vi.mocked(prisma.user.findUnique).mockResolvedValue({ ...mockUser, id: "user-guessed", backupCodes: [] } as any)
-    vi.mocked(verifySync).mockReturnValue({ valid: false } as any)
-    const attempt = () => verify2faPOST(makeRequest("/api/v1/auth/verify-2fa", "POST", { code: "000000" }))
-    for (let i = 0; i < 5; i++) expect((await attempt()).status).toBe(400)
-    vi.mocked(verifySync).mockReturnValue({ valid: true } as any)
-    expect((await attempt()).status).toBe(429)
-  })
-
   it("returns 401 when not authenticated", async () => {
     vi.mocked(auth).mockResolvedValue(null as any)
     const res = await verify2faPOST(makeRequest("/api/v1/auth/verify-2fa", "POST", { code: "123456" }))

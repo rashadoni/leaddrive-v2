@@ -152,7 +152,7 @@ class TransportTests(unittest.TestCase):
         self.assertFalse(self.bridge.live_token_refused())
 
     def test_the_station_says_it_can_take_a_token_on_every_request(self):
-        self.assertEqual(bridge_module.ZEYTUN_STATION_CAPS, "tools-1, live-token-1, speech-token-1, speech-lite-1, live-chain-1")
+        self.assertEqual(bridge_module.ZEYTUN_STATION_CAPS, "tools-1, live-token-1, speech-token-1, speech-lite-1, live-chain-1, live-model-1")
         seen = {}
 
         class Opened:
@@ -164,7 +164,7 @@ class TransportTests(unittest.TestCase):
 
         with patch.object(bridge_module.ZEYTUN_HTTP, "open", lambda req, timeout: Opened(req, timeout)):
             bridge_module.zeytun_post_json(URL, "t" * 48, {"action": "session", "callId": CALL}, 2)
-        self.assertEqual(seen["caps"], "tools-1, live-token-1, speech-token-1, speech-lite-1, live-chain-1")
+        self.assertEqual(seen["caps"], "tools-1, live-token-1, speech-token-1, speech-lite-1, live-chain-1, live-model-1")
 
     # Owner, 2026-12-31: the calls the CRM lists go to our own voice service first.
     CHAIN = {"host": "voice.example.test", "port": 8444, "certSha256": "ab" * 32, "pass": CALL + ".1799999999." + "cd" * 32}
@@ -190,6 +190,58 @@ class TransportTests(unittest.TestCase):
         bridge.open()
         self.assertIsNone(bridge.live_chain())
         self.assertFalse(bridge.live_chain_refused())
+
+    # Owner, 2027-01-01: gemini-live-1 for the calls the CRM lists, and for no other.
+    def test_a_listed_call_is_the_new_models_until_it_fails(self):
+        bridge = self.opened_with({**self.LINE, "liveModel": "gemini-live-1", "swapTokens": 8000})
+        self.assertEqual(bridge.open()["prompt"], "Test rules")
+        self.assertTrue(bridge.new_live_model())
+        self.assertIsNone(bridge.swap_tokens)
+        bridge.relay = SimpleNamespace(own_voice=True, close=lambda: None)
+        bridge.fall_back()
+        self.assertFalse(bridge.new_live_model())
+        self.assertFalse(bridge.relay.own_voice)
+        self.assertEqual(bridge.swap_tokens, 8000)  # the older model is as thrifty as in any other call
+
+    def test_any_other_model_name_and_any_other_call_leave_the_session_as_it_was(self):
+        for named in ({}, {"liveModel": "gemini-3.8-live"}, {"liveModel": ""}, {"liveModel": None}, {"liveModel": ["gemini-live-1"]}):
+            bridge = self.opened_with({**self.LINE, **named, "swapTokens": 8000})
+            self.assertEqual(bridge.open()["prompt"], "Test rules", repr(named))
+            self.assertFalse(bridge.new_live_model(), repr(named))
+            self.assertEqual(bridge.swap_tokens, 8000, repr(named))
+
+    def test_a_stalled_new_model_is_passed_over_once_and_then_replaced(self):
+        source = (ROOT / "build-zeytun-inbound-core.py").read_text()
+        body = source[source.index("    def _pharmacy_new_model(self):"):source.index("    def _pharmacy_live_chain(self):\n''')")]
+        logged, sent, rebuilt = [], [], []
+        scope = {"threading": threading, "time": time, "ZeytunSpeechRelay": bridge_module.ZeytunSpeechRelay,
+                 "latency": lambda event, call, **fields: logged.append((event, fields.get("status")))}
+        exec("class Session:\n" + body, scope)
+        session = scope["Session"]()
+        bridge = self.opened_with({**self.LINE, "liveModel": "gemini-live-1"})
+        bridge.open()
+        session.__dict__.update(pharmacy_bridge=bridge, pharmacy_preview=True, state_lock=threading.Lock(), ws="ws", call_id="c",
+                                closed=False, hangup_started=False, reconnecting=False, gemini_ws_epoch=1, pharmacy_unanswered=0,
+                                pharmacy_provider_at=0.0, pharmacy_expect=None, resumption_handle="h",
+                                _send_pharmacy_result=lambda *a: sent.append(a), _fresh_recover_gemini=lambda *a: rebuilt.append(a))
+
+        def phrase(loud):
+            bridge.last_phrase_rms = loud
+            session.pharmacy_expect = ("ws", time.monotonic())
+            session._pharmacy_stalled(session.pharmacy_expect)
+        phrase(200)   # a click: nothing is said about it
+        self.assertEqual((sent, rebuilt), ([], []))
+        session._pharmacy_heard_provider({"serverContent": {"inputTranscription": {"text": "Bəli"}}})
+        phrase(1200)  # a loud phrase the model passed over is asked again
+        self.assertEqual((len(sent), rebuilt), (1, []))
+        phrase(1200)  # two in a row: the session is gone
+        self.assertEqual(rebuilt, [("ProviderStalled", "ws")])
+        session._pharmacy_fall_back("ProviderStalled")
+        self.assertFalse(session._pharmacy_new_model())
+        self.assertIsNone(session.resumption_handle)
+        session._pharmacy_expect_provider(False)
+        self.assertIsNone(session.pharmacy_expect)  # the older model is not watched
+        self.assertEqual(logged[-1], ("zeytun_live_model", "fallback"))
 
     def chain_socket(self, messages=()):
         cut = threading.Event()
@@ -2191,6 +2243,25 @@ class SpeechRelayTests(unittest.TestCase):
         relay.TAIL_GRACE_SECONDS = 0.05
         relay.OPENING_WARM_AFTER_SECONDS = 0
         return relay
+
+    def test_the_new_models_own_voice_is_heard_by_the_station(self):
+        # Stand 2027-01-01: the station did not see such a reply begin and played "Aha." over it, six times in 14 phrases.
+        for own in (True, False):
+            relay = self.relay(SimpleNamespace(stream=lambda *a: None, voice="x", url=""))
+            logs = []
+            relay.log = lambda status, **fields: logs.append((status, fields.get("reason")))
+            relay.own_voice = own
+            relay.recovering = lambda: not own  # the older model's voice is let through only after a recovery
+            relay.caller_done()
+            self.assertIsNotNone(relay.ack_due_at)
+            dropped = relay.filter({"serverContent": {"modelTurn": {"parts": [dict(self.MODEL_AUDIO)]},
+                                                      "outputTranscription": {"text": "Neçə qutu olsun?"}}})
+            self.assertFalse(dropped)
+            self.assertEqual(relay.ack_due_at is None, own)
+            relay.filter({"serverContent": {"turnComplete": True}})
+            time.sleep(0.2)
+            self.assertEqual(logs[0], ("tts_passthrough", "own_voice" if own else "recovery"))
+            self.assertEqual(relay.question_pending, own)
 
     def opening_store(self):
         """A station disk for this test: the folder the core would write the opening to."""
@@ -5099,6 +5170,7 @@ class ResumeTests(unittest.TestCase):
             obj._start_resume_progress_watchdog = lambda ws, owed_response, expected_progress_version=None: obj.watchdog.append(
                 (ws, owed_response, expected_progress_version))
             obj._pharmacy_live_chain_refused = lambda reason: False  # a call at the provider, not at our own service
+            obj._pharmacy_new_model = lambda: False
             obj.resume = lambda: scope["_pharmacy_resume"](obj, "EOFError", failed)
             return obj, failed
 
@@ -5137,6 +5209,7 @@ class ResumeTests(unittest.TestCase):
         # Our own service dropped the call: no second try there, the core's recovery opens the provider at once.
         obj, _ = session()
         obj._pharmacy_live_chain_refused = lambda reason: reason == "EOFError"
+        obj._pharmacy_new_model = lambda: False
         self.assertFalse(obj.resume())
         self.assertEqual((obj.opened, obj.sent), ([], []))
         # No handle, or refused past the window: the core's own recovery runs.
@@ -5457,6 +5530,7 @@ class ArtifactTests(unittest.TestCase):
             "                activity_open = False\n"
             "    if self.pharmacy_preview and activity_open is not None and not GEMINI_LIVE_PROVIDER_VAD:\n"
             "        self.pharmacy_bridge.utterance_edge(activity_open, payload)\n"
+            "        self._pharmacy_expect_provider(activity_open)\n"
             "    if activity_open is not None and not GEMINI_LIVE_PROVIDER_VAD:\n", 1)
         self.assertEqual(feed.count("self.pharmacy_bridge.utterance_"), 2)
         self.assertIn("pharmacy_agent_heard_at", feed)
@@ -5482,7 +5556,9 @@ class ArtifactTests(unittest.TestCase):
             "        if activity_open:\n"
             "            lean_note = (self.pharmacy_bridge.language_note()\n"
             "                         if self.pharmacy_preview and self.pharmacy_bridge is not None else None)\n"
-            "            ws.send_json(lean_note or self._language_turn_event())\n", 1)
+            # The new Live model names its language once, in the rules (2027-01-01).
+            "            if not self._pharmacy_new_model():\n"
+            "                ws.send_json(lean_note or self._language_turn_event())\n", 1)
         self.assertIn("lean_note or self._language_turn_event()", activity)
         self.assertEqual(ast.dump(ast.parse(activity).body[0]), ast.dump(new_methods["_send_gemini_activity"]))
         differences.discard("_send_gemini_activity")
@@ -5533,6 +5609,9 @@ class ArtifactTests(unittest.TestCase):
         # Owner, 2026-12-31: a session of our own voice service that fell silent is replaced at the provider.
         opening = re.search(r"^( *)replacement = self\._open_gemini_websocket\(", recover, re.M)
         recover = recover[:opening.start()] + opening[1] + "self._pharmacy_live_chain_refused('silent')\n" + recover[opening.start():]
+        # 2027-01-01: a listed call whose session has to be replaced goes on with the older model.
+        recover = recover.replace("    self._announce_recovery()\n", "    self._announce_recovery()\n"
+                                  "    if self._pharmacy_new_model():\n        self._pharmacy_fall_back(error_type)\n", 1)
         self.assertEqual(ast.dump(ast.parse(recover).body[0]), ast.dump(new_methods["_fresh_recover_gemini"]))
         differences.discard("_fresh_recover_gemini")
         # Owner, 2026-11-23: Live on an organization's own key. Only the socket's address
@@ -5602,7 +5681,9 @@ class ArtifactTests(unittest.TestCase):
             "_pharmacy_note_audio", "_pharmacy_release_unanswered_boundary",
             "_pharmacy_farewell_wait", "_pharmacy_reopen_after_closing", "_pharmacy_decide_after_closing",
             "_pharmacy_reopen_closing", "_pharmacy_closing_overdue",
-            "_pharmacy_live_chain", "_pharmacy_live_chain_refused", "_pharmacy_open_chain"})
+            "_pharmacy_live_chain", "_pharmacy_live_chain_refused", "_pharmacy_open_chain",
+            "_pharmacy_new_model", "_pharmacy_fall_back", "_pharmacy_expect_provider", "_pharmacy_heard_provider",
+            "_pharmacy_stalled"})
         # A lookup or save the model calls after an interruption is progress,
         # not a wedged session; a pharmacy call gets the core's 5 s ceiling.
         # A pharmacy call's CRM record keeps what the caller heard; any other
@@ -5672,11 +5753,11 @@ class ArtifactTests(unittest.TestCase):
 
         # Execute the exact patched setup/send functions, without importing the
         # live core (which starts services and reads real credentials).
-        globals_ = {"GEMINI_LIVE_MODEL": "synthetic-test", "GEMINI_LIVE_VOICE": "test",
+        globals_ = {"GEMINI_LIVE_MODEL": "synthetic-test", "ZEYTUN_NEW_LIVE_MODEL": bridge_module.ZEYTUN_NEW_LIVE_MODEL, "GEMINI_LIVE_VOICE": "test",
                     "GEMINI_LIVE_LANGUAGE_CODE": "", "GEMINI_LIVE_PROVIDER_VAD": False}
         functions = ast.Module(body=[new_methods["_setup_event"], new_methods["_send_pharmacy_result"]], type_ignores=[])
         exec(compile(functions, "isolated-core-functions", "exec"), globals_)
-        obj = SimpleNamespace(instruction="test", pharmacy_preview=False)
+        obj = SimpleNamespace(instruction="test", pharmacy_preview=False, _pharmacy_new_model=lambda: False)
         setup = globals_["_setup_event"](obj)
         self.assertNotIn("tools", setup["setup"])
         # Ordinary AAC calls keep provider language detection untouched.
@@ -5688,6 +5769,13 @@ class ArtifactTests(unittest.TestCase):
                                               speech_language=lambda: "az-AZ", speech_voice=lambda: None,
                                               context_window=lambda: None)
         pharmacy = globals_["_setup_event"](obj)["setup"]
+        self.assertEqual(pharmacy["model"], "models/synthetic-test")
+        obj._pharmacy_new_model = lambda: True
+        listed = globals_["_setup_event"](obj)["setup"]
+        self.assertEqual(listed["model"], "models/gemini-live-1")
+        self.assertIn("RESPOND IN AZERBAIJANI", listed["systemInstruction"]["parts"][0]["text"])
+        obj._pharmacy_new_model = lambda: False
+        self.assertNotIn("RESPOND IN AZERBAIJANI", pharmacy["systemInstruction"]["parts"][0]["text"])
         # No window from the CRM: the core's own sliding window, Google's default trigger.
         self.assertEqual(pharmacy["contextWindowCompression"], {"slidingWindow": {}})
         self.assertEqual(pharmacy["tools"], ["synthetic-declaration"])

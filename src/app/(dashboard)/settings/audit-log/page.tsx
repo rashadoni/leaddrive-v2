@@ -19,6 +19,7 @@ interface AuditLog extends Record<string, unknown> {
   userId: string | null
   actorName: string | null
   actorEmail: string | null
+  ipAddress: string | null
   createdAt: string
 }
 
@@ -33,6 +34,8 @@ const actionColors: Record<string, "default" | "secondary" | "destructive" | "ou
   user_activated: "default",
   user_deactivated: "destructive",
   password_reset: "outline",
+  login_failed: "destructive",
+  two_factor_failed: "destructive",
 }
 
 const userAuditTranslationKeys: Record<string, string> = {
@@ -41,6 +44,8 @@ const userAuditTranslationKeys: Record<string, string> = {
   user_activated: "auditUserActivated",
   user_deactivated: "auditUserDeactivated",
   password_reset: "auditPasswordReset",
+  login_failed: "auditLoginFailed",
+  two_factor_failed: "auditTwoFactorFailed",
 }
 
 export default function AuditLogPage() {
@@ -103,9 +108,10 @@ export default function AuditLogPage() {
             <div className="text-sm font-medium">{item.actorName}</div>
             <div className="text-xs text-muted-foreground">{item.actorEmail}</div>
           </div>
-        ) : <span>{item.userId || tc("system")}</span>
+        ) : <span>{item.action === "login_failed" ? "—" : item.userId || tc("system")}</span>
       ),
     },
+    { key: "ipAddress", label: t("auditIpAddress"), sortable: true, render: (item: AuditLog) => <span>{item.ipAddress || "—"}</span> },
   ]
 
   return (

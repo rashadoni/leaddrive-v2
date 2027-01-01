@@ -35,8 +35,8 @@ vi.mock("@/lib/api-auth", () => ({
   isAuthError: vi.fn((value: unknown) => value instanceof NextResponse),
 }))
 
-vi.mock("@/lib/prisma", () => ({
-  prisma: {
+vi.mock("@/lib/prisma", () => {
+  const prisma: Record<string, unknown> = {
     user: {
       findUnique: vi.fn(async () => state.user),
       update: vi.fn(async ({ data }: any) => {
@@ -44,8 +44,12 @@ vi.mock("@/lib/prisma", () => ({
         return state.user
       }),
     },
-  },
-}))
+    auditLog: { count: vi.fn(async () => 0) },
+    $executeRaw: vi.fn(async () => 1),
+  }
+  prisma.$transaction = async (work: (tx: unknown) => unknown) => work(prisma)
+  return { prisma, logAudit: vi.fn(async () => undefined) }
+})
 
 vi.mock("@/lib/sms", () => ({
   verifyOtp: vi.fn(async () => state.verifyResult),

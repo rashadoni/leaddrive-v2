@@ -1005,6 +1005,8 @@ class ZeytunSpeechRelay:
         # a TTS delay would fail the recovery: such a turn keeps the model voice.
         self.recovering = recovering or (lambda: False)
         self.progress_at = None
+        # The listed call's model speaks with its own voice (new_live_model); off in every other call.
+        self.own_voice = False
         self.filler_at = None
         self.filler_key = None
         self.room = room or (lambda: True)
@@ -1427,6 +1429,8 @@ class ZeytunSpeechRelay:
                     queued["held"] = []
             last = self.turns[-1] if self.turns else None
             if last is not None and last["passthrough"] and not last["finished"]:
+                if self.own_voice:
+                    self._own_voice_locked(last, content)
                 if content.get("turnComplete") is True:
                     last["finished"] = True
                     self.lock.notify_all()
@@ -1435,14 +1439,21 @@ class ZeytunSpeechRelay:
             model_turn = content.get("modelTurn")
             speaks = (isinstance(model_turn, dict) and any(isinstance(p, dict) and isinstance(p.get("inlineData"), dict)
                       for p in model_turn.get("parts") or [])) or isinstance(content.get("outputTranscription"), dict)
-            if starts_turn and speaks and self.recovering():
+            if starts_turn and speaks and (self.own_voice or self.recovering()):
                 # A replacement session must be heard within 2.5 s; the TTS delay
                 # would fail it, so this whole turn is the model's own voice.
                 turn = self._new_turn()
                 turn["passthrough"] = True
                 turn["finished"] = content.get("turnComplete") is True
+                if self.own_voice:
+                    turn["asked_before"] = self.question_pending
+                    self.question_pending = False
+                    self.quiet_since = None
+                    self.caller_done_at = None  # the answer has begun: no filler, no "Aha."
+                    self.ack_due_at = None
+                    self._own_voice_locked(turn, content)
                 self.turns.append(turn)
-                self.log("tts_passthrough", reason="recovery")
+                self.log("tts_passthrough", reason="own_voice" if self.own_voice else "recovery")
                 self.lock.notify_all()
                 return False
             audio = []
@@ -1505,6 +1516,19 @@ class ZeytunSpeechRelay:
             self.lock.notify_all()
             return not content
 
+    def _own_voice_locked(self, turn, content):
+        """What the station keeps of a reply the model voices itself: that it is heard, and its words."""
+        now = self.clock()
+        if any(isinstance(part, dict) and part.get("inlineData") for part in (content.get("modelTurn") or {}).get("parts") or []):
+            self.agent_audio_at = now
+            if self.progress_at is None or now - self.progress_at >= self.PROGRESS_EVERY_SECONDS:
+                self.progress_at = now
+                self.progress()
+        text = (content.get("outputTranscription") or {}).get("text")
+        if isinstance(text, str):
+            turn["said"] += text
+            turn["own"] = True
+
     @staticmethod
     def _silence(ms):
         return b"\x00\x00" * (24 * ms)
@@ -1552,12 +1576,18 @@ class ZeytunSpeechRelay:
                     self.lock.wait(0.5)
                 if self.turns and self.turns[0] is turn:
                     self.turns.pop(0)
+                own = turn["said"] if turn.get("own") and zeytun_has_words(turn["said"]) else ""
+                about = self.count_question(own) if own else ""
+                if about:
+                    self.count_about, self.count_answer = about, ""
                 # A spoken reply that ends on a question waits for an answer (SILENCE_NUDGE).
                 if (not turn["cancelled"] and not turn["prefill"] and not self.turns
                         and (turn["said"].strip().endswith("?")
                              or (turn["asked_before"] and not zeytun_has_words(turn["said"])))):
                     self.question_pending = True
                     self.quiet_since = None
+            if own:
+                self.worded(own, turn)
 
     def _next_piece_locked(self, turn):
         while True:
@@ -1794,11 +1824,17 @@ ZEYTUN_FAST_SPEECH_CAPABILITY = "speech-lite-1"
 # protocol. The session's answer names it (`liveChain`: host, port, certificate, a pass for this
 # call); a station that says so here opens Live there first, and at the provider when it fails.
 ZEYTUN_LIVE_CHAIN_CAPABILITY = "live-chain-1"
+# Owner, 2027-01-01 («тогда её», «Да, готовь»): a call the CRM lists (`liveModel` in the session's answer) is held by
+# gemini-live-1, which answers in a second with its own voice. Every other call stays as it was. The new model went
+# silent twice that evening, for half a minute, in every call at once, while the older one answered: a call whose
+# session has to be replaced goes on with the older model, voiced by the station, to its end.
+ZEYTUN_LIVE_MODEL_CAPABILITY = "live-model-1"
+ZEYTUN_NEW_LIVE_MODEL = "gemini-live-1"
 # TCP, TLS and the upgrade together; the caller is waiting for the greeting meanwhile.
 ZEYTUN_CHAIN_OPEN_SECONDS = 1.5
 ZEYTUN_STATION_CAPS = (ZEYTUN_AGENT_CAPABILITY + ", " + ZEYTUN_LIVE_TOKEN_CAPABILITY
                        + ", " + ZEYTUN_SPEECH_TOKEN_CAPABILITY + ", " + ZEYTUN_FAST_SPEECH_CAPABILITY
-                       + ", " + ZEYTUN_LIVE_CHAIN_CAPABILITY)
+                       + ", " + ZEYTUN_LIVE_CHAIN_CAPABILITY + ", " + ZEYTUN_LIVE_MODEL_CAPABILITY)
 
 
 # Our own service answers every phrase with something - the words it heard, if nothing else. This long
@@ -2525,6 +2561,7 @@ class ZeytunInboundBridge:
                 self.utterance_cut = len(audio) > self.UTTERANCE_MAX_BYTES
                 return
             phrase, cut, self.utterance = self.utterance, self.utterance_cut, None
+            self.last_phrase_rms = audioop.rms(bytes(phrase[:len(phrase) // 2 * 2]), 2) if phrase else 0
             if phrase is None:
                 return
             self.utterance_seq += 1
@@ -2640,6 +2677,27 @@ class ZeytunInboundBridge:
                     self.chain = {"host": host, "port": port, "cert": cert, "pass": call_pass, "refused": False}
         return {key: item for key, item in value.items() if key != "liveChain"}
 
+    def take_live_model(self, value):
+        """A session answer without its `liveModel`; only the one model this station knows is kept."""
+        if not isinstance(value, dict) or "liveModel" not in value:
+            return value
+        if value["liveModel"] == ZEYTUN_NEW_LIVE_MODEL:
+            self.new_model = True
+        return {key: item for key, item in value.items() if key != "liveModel"}
+
+    def new_live_model(self):
+        """The CRM listed this call for the new model, and the call has not gone back to the older one."""
+        return bool(self.__dict__.get("new_model")) and not self.__dict__.get("fell_back")
+
+    def fall_back(self):
+        """From here to the end of the call: the older model, voiced by the station."""
+        self.fell_back = True
+        self.last_prompt_tokens = 0
+        self.swap_tokens = self.__dict__.get("swap_kept")
+        relay = self.relay
+        if relay is not None:
+            relay.own_voice = False
+
     def live_chain(self):
         """Our own voice service for this call; None — the provider."""
         chain = self.__dict__.get("chain")
@@ -2682,8 +2740,8 @@ class ZeytunInboundBridge:
 
     def open(self):
         try:
-            value = self.take_live_chain(self.take_speech_token(self.take_live_token(
-                self.request({"action": "session", "callId": self.call_id}))))
+            value = self.take_live_model(self.take_live_chain(self.take_speech_token(self.take_live_token(
+                self.request({"action": "session", "callId": self.call_id})))))
             if value == {"enabled": False}:
                 return None
             if value == {"enabled": False, "status": "awaiting_answered"}:
@@ -2691,8 +2749,8 @@ class ZeytunInboundBridge:
                     raise ValueError()
                 # Exactly one new authorization after the lifecycle ACK. A
                 # closed/revoked/still-unanswered call stops; no AAC fallback.
-                value = self.take_live_chain(self.take_speech_token(self.take_live_token(
-                self.request({"action": "session", "callId": self.call_id}))))
+                value = self.take_live_model(self.take_live_chain(self.take_speech_token(self.take_live_token(
+                self.request({"action": "session", "callId": self.call_id})))))
             if (not isinstance(value, dict) or value.get("enabled") is not True
                     or value.get("variant") not in ("pharmacy_inbound_preview", self.AGENT_VARIANT)):
                 raise ValueError()
@@ -2718,7 +2776,10 @@ class ZeytunInboundBridge:
             voice, pin = value.get("voice"), value.get("pinSpeechLanguage")
             self.window = self.context_window_of(value.get("contextWindow"))
             self.lean = not agent and value.get("lean") is True
-            self.swap_tokens = None if agent else self.swap_tokens_of(value.get("swapTokens"))
+            # The new model re-reads the conversation from its cache: it runs without the planned swap, which is
+            # kept for the older model, should the call go back to it (fall_back) — without it a minute costs more.
+            self.swap_kept = None if agent else self.swap_tokens_of(value.get("swapTokens"))
+            self.swap_tokens = None if self.new_live_model() else self.swap_kept
             self.expires = self.clock() + seconds
             self.active = True
             self.utterances = self.utterance_switch and not agent and value.get("utterance") is True
@@ -3005,6 +3066,7 @@ class ZeytunInboundBridge:
             self.relay = ZeytunSpeechRelay(engine, inject, speakable, alive, room=room, log=log,
                                            progress=progress, recovering=recovering, ask=ask, quiet=quiet,
                                            playing=playing, rebuilt=rebuilt, hang_up=hang_up, closing=closing)
+            self.relay.own_voice = self.new_live_model()
             warm = getattr(engine, "warm", None)
             if warm is not None:
                 warm()

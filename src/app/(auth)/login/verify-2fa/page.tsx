@@ -56,7 +56,7 @@ export default function Verify2FAPage() {
 
       const json = await res.json()
       if (!res.ok) {
-        setError(res.status === 429 ? t("tooManyCodes") : json.error || t("invalidCode"))
+        setError(json.code === "TOO_MANY_CODES" ? t("tooManyCodes") : json.error || t("invalidCode"))
         setLoading(false)
         return
       }
