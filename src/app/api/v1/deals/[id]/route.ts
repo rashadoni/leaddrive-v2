@@ -2,7 +2,7 @@ import { NextResponse } from "next/server"
 import { discussionFileNames, removeDiscussionFiles } from "@/lib/discussions/files"
 import { prisma, logAudit } from "@/lib/prisma"
 import { withRls } from "@/lib/with-rls"
-import { getFieldPermissions, filterEntityFields, filterWritableFields } from "@/lib/field-filter"
+import { getFieldPermissions, filterEntityFields, filterWritableFields, filterEmbedded } from "@/lib/field-filter"
 import { fireWebhooks } from "@/lib/webhooks"
 import { normalizeDealRow } from "@/lib/prisma-decimal"
 import { clearTaskRelations } from "@/lib/tasks/clear-task-relations"
@@ -70,8 +70,15 @@ export const GET = withRls(async (_req, { orgId, session }, { params }: { params
       contact: roleContactMap[r.contactId] || { id: r.contactId, fullName: "Unknown", position: null, email: null, phone: null },
     }))
 
+    // The embedded contact(s) carry their own field permissions: a phone hidden
+    // for this role on the contact type must not leak through the deal payload
+    // (pentest M-1). Filter them by the contact type's permissions.
+    const contactPerms = await getFieldPermissions(orgId, role, "contact")
+    const contactFiltered = filterEmbedded(contact, contactPerms, role)
+    const enrichedRolesFiltered = enrichedRoles.map((r: any) => ({ ...r, contact: filterEmbedded(r.contact, contactPerms, role) }))
+
     const fieldPerms = await getFieldPermissions(orgId, role, "deal")
-    const dealNorm = { ...normalizeDealRow(deal), teamMembers: enrichedTeam, contact, contactRoles: enrichedRoles }
+    const dealNorm = { ...normalizeDealRow(deal), teamMembers: enrichedTeam, contact: contactFiltered, contactRoles: enrichedRolesFiltered }
     const filteredDeal = filterEntityFields(dealNorm, fieldPerms, role) as Record<string, unknown>
     // Only next to an owner the reader may see (field permissions above).
     if (typeof filteredDeal.assignedTo === "string" && userMap[filteredDeal.assignedTo]?.name) {
