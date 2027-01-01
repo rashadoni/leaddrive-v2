@@ -12,6 +12,9 @@ const ALLOWED_DEMO_REQUEST_ORIGINS = new Set([
   "https://www.biznesdoktoru.az",
 ])
 
+/** One of our own sites: the counter of its steps (src/lib/site-steps) listens to nobody else. */
+export const isOwnSiteOrigin = (origin: string | null): boolean => origin !== null && ALLOWED_DEMO_REQUEST_ORIGINS.has(origin)
+
 export const DEMO_REQUEST_ALLOWED_METHODS = "POST, OPTIONS"
 export const DEMO_REQUEST_ALLOWED_HEADERS = "Content-Type"
 export const DEMO_REQUEST_PREFLIGHT_MAX_AGE_SECONDS = 86_400

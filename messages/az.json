@@ -19648,6 +19648,33 @@
         }
       }
     },
+    "siteSteps": {
+      "title": "Saytdan satışa",
+      "subtitle": "Neçə dəfə açılıb və harada dayanıblar. Kuki yoxdur, ad və IP saxlanılmır.",
+      "days": "{days} gün",
+      "of": "əvvəlkindən {percent}%",
+      "worst": "Ən böyük itki: «{from}» → «{to}»",
+      "empty": "Hələ heç nə sayılmayıb. Sayğac sayta qoşulandan sonra rəqəmlər burada görünəcək.",
+      "sources": "Haradan gəldilər",
+      "note": "Sorğular bütün saytlarımızdan gələn şirkətlərdir: bir VÖEN bir dəfə sayılır.",
+      "steps": {
+        "open": "Sayt açıldı",
+        "press": "Düyməyə basıldı",
+        "asked": "Sorğu göndərildi",
+        "allowed": "İcazə verildi",
+        "started": "Sınağa başlandı",
+        "paid": "Tarifə keçildi"
+      },
+      "source": {
+        "instagram": "Instagram",
+        "facebook": "Facebook",
+        "google": "Google",
+        "whatsapp": "WhatsApp",
+        "tiktok": "TikTok",
+        "direct": "Birbaşa",
+        "other": "Digər"
+      }
+    },
     "trials": {
       "title": "Sınaqlar: {count}",
       "subtitle": "Özü qeydiyyatdan keçən şirkətlər: neçənci gündür, nə edib, nə istəyir.",

@@ -24804,6 +24804,19 @@ model TrialSignup {
   @@map("trial_signups")
 }
 
+/// Opens and button presses of the marketing site (src/lib/site-steps): a number per day, page, step and
+/// source, and nothing of a person. Belongs to no company.
+model SiteStepCount {
+  day    DateTime @db.Date
+  page   String
+  step   String
+  source String
+  count  Int      @default(0)
+
+  @@id([day, page, step, source])
+  @@map("site_step_counts")
+}
+
 model DemoRequest {
   id               String    @id @default(cuid())
   name             String

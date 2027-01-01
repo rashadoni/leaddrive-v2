@@ -269,6 +269,7 @@ const RATE_LIMITED_PATHS = ["/api/auth", "/login", "/forgot-password", "/api/v1/
 import { buildCsp, CSP_REPORT_URI, type FrameAncestorsMode } from "@/lib/csp"
 import { WEB_VITALS_URI } from "@/lib/telemetry/web-vitals"
 import { CLIENT_ERROR_URI } from "@/lib/telemetry/client-error"
+import { SITE_STEP_URI } from "@/lib/site-steps/steps"
 
 // Paths that are allowed to be embedded in same-origin iframes (e.g. invoice preview)
 const IFRAME_ALLOWED_PATHS = ["/api/v1/invoices/"]
@@ -690,6 +691,16 @@ const authMiddleware = auth(async (req) => {
     }
   }
 
+  // The marketing site counts an opened page and a pressed button (src/lib/site-steps): its own bucket, so a visitor
+  // who walks through the pages does not use up the 10/min the request form of the same address needs.
+  if (pathname === SITE_STEP_URI && req.method === "POST") {
+    const siteStepKey = `site-step:${clientIp(req)}`
+    if (!checkRateLimit(siteStepKey, RATE_LIMIT_CONFIG.api)) {
+      log429("site-step", siteStepKey, pathname)
+      return withCspHeaders(new NextResponse(null, { status: 429 }), nonce)
+    }
+  }
+
   if (pathname === CSP_REPORT_URI && req.method === "POST") {
     const ip = clientIp(req)
     const cspReportKey = `csp-report:${ip}`
@@ -726,7 +737,7 @@ const authMiddleware = auth(async (req) => {
   // Rate limit public API POST endpoints (these bypass auth but must not bypass
   // rate limits). This must run BEFORE the public-path early return below.
   if (
-    ((pathname.startsWith("/api/v1/public/") && !kabinetApi && pathname !== CSP_REPORT_URI && pathname !== WEB_VITALS_URI && pathname !== CLIENT_ERROR_URI)
+    ((pathname.startsWith("/api/v1/public/") && !kabinetApi && pathname !== CSP_REPORT_URI && pathname !== WEB_VITALS_URI && pathname !== CLIENT_ERROR_URI && pathname !== SITE_STEP_URI)
       || pathname === "/api/v1/demo-request")
     && req.method === "POST"
   ) {

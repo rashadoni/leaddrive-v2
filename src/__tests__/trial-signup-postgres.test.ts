@@ -191,7 +191,12 @@ function migrationRules(): string {
   if (from < 0) throw new Error("the migration's CHECKs and policy were not found")
   const rules = text.slice(from)
   if ((rules.match(/_check" CHECK \(/g) ?? []).length !== 2 || !rules.includes("FORCE ROW LEVEL SECURITY")) throw new Error("the migration's rules have changed shape")
-  return `${rules}\n${gateRules("20270408100000_trial_company_gate", 4)}\n${gateRules("20270408090000_demo_company_gate", 2)}`
+  return `${rules}\n${gateRules("20270408100000_trial_company_gate", 4)}\n${gateRules("20270408090000_demo_company_gate", 2)}\n${siteStepRules()}`
+}
+/** The CHECKs and the policy of the site's counter (src/lib/site-steps). */
+function siteStepRules(): string {
+  const text = readFileSync(path.join(ROOT, "prisma/migrations/20270516090000_site_step_counts/migration.sql"), "utf8")
+  return text.slice(text.indexOf("ALTER TABLE"))
 }
 /** The CHECKs of the gate's own migrations: the last statement of each. */
 function gateRules(migration: string, count: number): string {
@@ -941,6 +946,30 @@ async function solvedCheck() {
     expect((await ownerDoes(firstOrg.id, { action: "plan", plan: "starter" })).status).toBe(409)
     as(firstOrg.id, firstAdmin.id, "admin")
     expect((await ownTrial()).body.data.trial).toBeNull()
+  })
+
+  it("the site's counter and the registrations make one line from a visit to a plan", async () => {
+    const { countSiteStep, readSiteFunnels } = await import("@/lib/site-steps/store")
+    const now = new Date()
+    const seen = { page: "home", source: "instagram" } as const
+    await Promise.all([1, 2, 3].map(() => countSiteStep({ ...seen, step: "open" }, now)))
+    await countSiteStep({ ...seen, step: "press" }, now)
+    await countSiteStep({ ...seen, source: "google", step: "open" }, new Date(now.getTime() - 10 * DAY))
+    const rows = () => prisma.$queryRaw`SELECT "count" FROM "site_step_counts" ORDER BY "count"` as Promise<Array<{ count: number }>>
+    expect((await bypass(rows)).map((row: { count: number }) => row.count)).toEqual([1, 1, 3])
+    // Outside the bypass the table is empty, and a word the code does not know is refused by the table itself.
+    expect(await rls.runWithTenant(firstOrg.id, rows)).toEqual([])
+    await expect(countSiteStep({ ...seen, step: "paid" as never }, now)).rejects.toThrow()
+
+    const [week, month] = await readSiteFunnels(now)
+    const count = (funnel: typeof week, step: string) => funnel.steps.find((row) => row.step === step)!.count
+    expect([count(week, "open"), count(week, "press"), count(month, "open")]).toEqual([3, 1, 4])
+    expect(month.sources).toEqual([{ source: "instagram", count: 3 }, { source: "google", count: 1 }])
+    // Two companies were made; the first was moved to a plan.
+    expect([count(week, "started"), count(week, "paid")]).toEqual([2, 1])
+    expect(count(week, "asked")).toBeGreaterThanOrEqual(count(week, "allowed"))
+    expect(count(week, "allowed")).toBeGreaterThanOrEqual(2)
+    expect(count(await readSiteFunnels(new Date(now.getTime() + 40 * DAY)).then((later) => later[1]), "asked")).toBe(0)
   })
 
   it("whoever sells is nudged on the third day and two days before the end — each once", async () => {

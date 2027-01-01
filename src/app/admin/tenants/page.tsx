@@ -11,6 +11,8 @@ import Link from "next/link"
 import { TenantFilters } from "./tenant-filters"
 import { TrialsCard } from "./trials-card"
 import { readOwnerTrials } from "@/lib/trial/owner-trials"
+import { SiteStepsCard } from "./site-steps-card"
+import { readSiteFunnels } from "@/lib/site-steps/store"
 import { getTranslations } from "next-intl/server"
 import { ProductLineBadge } from "@/components/admin/product-line-badge"
 import { productLineOf } from "@/lib/product-line"
@@ -67,7 +69,10 @@ export default async function TenantsListPage({
   // Companies on a trial they registered for themselves (src/lib/trial) stand above the list: they are
   // the ones something is to be done about today. A read that fails costs the card, not the page.
   const renderedAt = new Date()
-  const trials = await readOwnerTrials(renderedAt).catch(() => [])
+  const [trials, funnels] = await Promise.all([
+    readOwnerTrials(renderedAt).catch(() => []),
+    readSiteFunnels(renderedAt).catch(() => null),
+  ])
   const t = await getTranslations("admin")
 
   return (
@@ -88,6 +93,8 @@ export default async function TenantsListPage({
           </Button>
         </Link>
       </div>
+
+      {funnels && <SiteStepsCard funnels={funnels} />}
 
       <TrialsCard rows={trials} now={renderedAt.getTime()} />
 
