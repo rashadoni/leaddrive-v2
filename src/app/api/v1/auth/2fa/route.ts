@@ -68,13 +68,18 @@ export async function POST(req: NextRequest) {
     }
 
     const secret = generateSecret()
+    // Saved together with the secret they are shown beside: until 2027-01-02 the page showed codes nobody had kept, and
+    // whoever lost the phone could not come in with them.
+    const backupCodes = Array.from({ length: 8 }, () =>
+      crypto.randomBytes(4).toString("hex")
+    )
 
     // Save the pending secret only while TOTP is still disabled. The conditional
     // write closes the race where another request enables a factor after the
     // read above but before this write.
     const setupResult = await prisma.user.updateMany({
       where: { id: userId, totpEnabled: false },
-      data: { totpSecret: secret },
+      data: { totpSecret: secret, backupCodes },
     })
     if (setupResult.count !== 1) {
       return NextResponse.json({ error: "2FA state changed; start again" }, { status: 409 })
@@ -87,11 +92,6 @@ export async function POST(req: NextRequest) {
     })
 
     const qrDataUrl = await QRCode.toDataURL(otpauth)
-
-    // Generate backup codes
-    const backupCodes = Array.from({ length: 8 }, () =>
-      crypto.randomBytes(4).toString("hex")
-    )
 
     return NextResponse.json({
       success: true,
