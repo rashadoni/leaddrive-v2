@@ -694,7 +694,7 @@ const authMiddleware = auth(async (req) => {
   // The marketing site counts an opened page and a pressed button (src/lib/site-steps): its own bucket, so a visitor
   // who walks through the pages does not use up the 10/min the request form of the same address needs.
   if (pathname === SITE_STEP_URI && req.method === "POST") {
-    const siteStepKey = `site-step:${clientIp(req)}`
+    const siteStepKey = `site-step:${clientNetwork(req)}`
     if (!checkRateLimit(siteStepKey, RATE_LIMIT_CONFIG.api)) {
       log429("site-step", siteStepKey, pathname)
       return withCspHeaders(new NextResponse(null, { status: 429 }), nonce)
