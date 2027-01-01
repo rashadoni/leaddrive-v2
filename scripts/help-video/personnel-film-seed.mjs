@@ -57,7 +57,9 @@ if (OFF.includes(weekday(TODAY))) throw new Error(`${TODAY} is a day off: every 
 /** A wall-clock time of the company as an instant. */
 const at = (day, clock) => { const guess = new Date(`${day}T${clock}:00Z`), p = parts(guess); return new Date(guess.getTime() - (Date.parse(`${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:00Z`) - guess.getTime())) }
 const MODE = process.argv[2] ?? "day"
-if (!["day", "start", "morning", "year", "books"].includes(MODE)) throw new Error("start, morning, year, books, or nothing")
+if (!["day", "start", "morning", "year", "books", "modules"].includes(MODE)) throw new Error("start, morning, year, books, modules, or nothing")
+/** The film of the menu: every module a company may be given, without the industry clouds. */
+const MODULES = MODE === "modules" ? ["crm", "sales", "contracts", "booking", "omnichannel", "support", "voip", "social", "marketing", "loyalty", "finance", "procurement", "manufacturing", "warehouse", "accounting", "pos", "boards", "mtm", "approvals", "analytics", "ai", "settings"] : ["crm", "mtm", ...(MODE === "books" ? ["accounting"] : [])]
 if (["day", "year", "books"].includes(MODE) && CLOCK < "09:10") throw new Error(`It is ${CLOCK} in ${TZ}: nobody has come to work yet, so today would be an empty day in every table. Film from 09:10 to midnight there.`)
 const minutes = (clock) => Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3)), hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`
 
@@ -99,13 +101,13 @@ await sql(`UPDATE organizations SET slug = 'old-' || id, "isActive" = false WHER
 const hash = await bcrypt.hash(PASSWORD, 10)
 await sql(`INSERT INTO organizations (id, name, slug, plan, features, modules, settings, "maxUsers", "maxContacts", "updatedAt") VALUES ($1, 'Nümunə MMC', $2, 'enterprise', $4::jsonb, $5::jsonb, $3::jsonb, 100, 1000, now())`, ORG, SLUG,
   JSON.stringify({ language: "az", timezone: TZ, invoice: MODE === "start" ? { defaultCurrency: "AZN" } : { companyName: "Nümunə MMC", defaultCurrency: "AZN", signerName: "Nərgiz Məmmədova", signerTitle: "Direktor" } }),
-  JSON.stringify(MODE === "books" ? ["crm", "mtm", "accounting"] : ["crm", "mtm"]), JSON.stringify({ crm: true, mtm: true, "route-field": true, ...(MODE === "books" ? { accounting: true } : {}) }))
+  JSON.stringify(MODULES), JSON.stringify({ ...Object.fromEntries(MODULES.map((one) => [one, true])), "route-field": true }))
 const admin = `film-u-${randomUUID().slice(0, 8)}`
 await sql(`INSERT INTO users (id, "organizationId", name, email, role, "passwordHash", "preferredLanguage", "isActive", "updatedAt") VALUES ($1, $2, 'Nərgiz Məmmədova', $3, 'admin', $4, $5, true, now())`, admin, ORG, LOGIN, hash, LANG)
 // The HR specialist whom «Tabeli kim görür» opens the whole company's timesheet to: a CRM login, not a tracked employee.
 await sql(`INSERT INTO users (id, "organizationId", name, email, role, "passwordHash", "preferredLanguage", "isActive", "updatedAt") VALUES ($1, $2, 'Aydan Nağıyeva', 'aydan@numune.example', 'manager', $3, 'az', true, now())`, `film-u-${randomUUID().slice(0, 8)}`, ORG, hash)
 for (const [key, value] of [["attendanceEnabled", true], ["timezone", TZ]]) await sql(`INSERT INTO mtm_settings (id, "organizationId", key, value, "updatedAt") VALUES ($1, $2, $3, $4::jsonb, now())`, randomUUID(), ORG, key, JSON.stringify(value))
-const FIRST_DAY = MODE === "start"
+const FIRST_DAY = MODE === "start" || MODE === "modules"
 if (!FIRST_DAY) await sql(`INSERT INTO mtm_attendance_rules (id, "organizationId", "effectiveFrom", timezone, "startTime", "endTime", "lunchMinutes", "lunchStart", "lateGraceMinutes", "weekendDays", "createdBy") VALUES ($1, $2, '2026-01-01', $3, '09:00', '18:00', 60, '13:00', 10, $5::int[], $4)`, randomUUID(), ORG, TZ, admin, OFF)
 
 // The number the links to sign and their codes go from (whatsapp-login-code.ts): the stand keeps them, nothing is sent.

@@ -73,6 +73,7 @@ import socialMonitoring from "./social-monitoring.mjs";
 import mcpConnect from "./mcp-connect.mjs";
 import merchandising from "./merchandising.mjs";
 import fieldSetup from "./field-setup.mjs";
+import allModules from "./all-modules.mjs";
 import trailers from "./trailers.mjs";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -1043,6 +1044,7 @@ export default {
   ...mcpConnect,
   ...merchandising,
   ...fieldSetup,
+  ...allModules,
   ...inboxSections,
   ...finance,
   ...ownerMoney,
