@@ -34,6 +34,16 @@ describe("reviewerRequestDenial", () => {
     }
   })
 
+  it("refuses aggregate dashboards and cross-module reference pickers (pentest M-2)", () => {
+    // These resolve to a module the reviewer may hold (or to none), so the
+    // per-module gate does not scope them — they must be closed here.
+    expect(denial("/api/v1/dashboard/executive")).toBe("forbidden")
+    expect(denial("/api/v1/contracts/parties")).toBe("forbidden")
+    // The reviewer's ordinary contracts reads still pass to the module checks.
+    expect(denial("/api/v1/contracts")).toBeNull()
+    expect(denial("/api/v1/contracts/c0ntract1d")).toBeNull()
+  })
+
   it("refuses every write, whatever the path", () => {
     for (const method of ["POST", "PUT", "PATCH", "DELETE"]) {
       expect(denial("/api/v1/contacts", method)).toBe("forbidden")
