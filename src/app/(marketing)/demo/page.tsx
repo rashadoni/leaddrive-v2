@@ -96,7 +96,7 @@ function DemoRequestForm({ locale }: { locale: string }) {
         <label htmlFor="demo-website">Website</label>
         <input id="demo-website" name="website" type="text" tabIndex={-1} autoComplete="off" />
       </div>
-      <div>
+      {!company.abroad && <div>
         <label htmlFor="demo-voen" className={LABEL}>{g("voen")}</label>
         <input
           id="demo-voen"
@@ -111,14 +111,15 @@ function DemoRequestForm({ locale }: { locale: string }) {
           data-testid="demo-voen"
         />
         <div id="demo-voen-said" aria-live="polite"><CompanySaid company={company} /></div>
-      </div>
-      {company.state === "unchecked" && (
+      </div>}
+      {(company.abroad || company.state === "unchecked") && (
         <div>
           <label htmlFor="demo-company" className={LABEL}>{g("companyName")}</label>
           <input id="demo-company" required maxLength={160} autoComplete="organization" value={company.name} onChange={(event) => company.typeName(event.target.value)} className={FIELD} data-testid="demo-company" />
+          {company.abroad && <button type="button" onClick={() => company.setAbroad(false)} className="mt-1 min-h-11 text-sm text-[#001E3C]/70 underline underline-offset-4 hover:text-[#001E3C]" data-testid="demo-in-azerbaijan">{g("inAzerbaijan")}</button>}
         </div>
       )}
-      {(company.state === "active" || company.state === "unchecked") && (
+      {(company.abroad || company.state === "active" || company.state === "unchecked") && (
         <>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
@@ -135,7 +136,7 @@ function DemoRequestForm({ locale }: { locale: string }) {
             </div>
             <div>
               <label htmlFor="demo-phone" className={LABEL}>{t("labelPhone")}</label>
-              <input required id="demo-phone" name="phone" type="tel" minLength={5} maxLength={40} autoComplete="tel" placeholder="+994 XX XXX XX XX" className={FIELD} />
+              <input required id="demo-phone" name="phone" type="tel" minLength={5} maxLength={40} autoComplete="tel" placeholder={company.abroad ? "+1 555 000 0000" : "+994 XX XXX XX XX"} className={FIELD} />
             </div>
           </div>
           {/* The demo opens with these modules first (owner, 2026-10-18: «клиент

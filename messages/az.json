@@ -11985,6 +11985,12 @@
       "language": "Dil",
       "headline": "{days} gün <em>pulsuz.</em> Kart lazım deyil.",
       "lead": "VÖEN-i və WhatsApp nömrənizi yazın. Sorğuya baxıb girişi açırıq, cavab e-poçtunuza gəlir.",
+      "abroad": {
+        "lead": "Şirkətin adını və WhatsApp nömrənizi yazın. Sorğuya baxıb girişi açırıq, cavab e-poçtunuza gəlir.",
+        "staffLead": "Şirkətin adını və WhatsApp nömrənizi yazın. Sorğuya baxıb kadr uçotunu açırıq: gəliş-çıxış, məzuniyyət, əmrlər, əmək haqqı.",
+        "text": "Şirkətin adını yazın. Sonra WhatsApp-a kod gələcək.",
+        "phoneError": "Nömrəni ölkə kodu ilə yazın: +1 555 000 0000."
+      },
       "staff": {
         "lead": "VÖEN-i və WhatsApp nömrənizi yazın. Sorğuya baxıb kadr uçotunu açırıq: gəliş-çıxış, məzuniyyət, əmrlər, əmək haqqı.",
         "nowText": "Hər sorğuya özümüz baxırıq. Giriş açılanda əməkdaşları əlavə edib başlayırsınız: onlar istifadəçi yeri tutmur.",
@@ -19228,6 +19234,7 @@
       "companyCheck": "Vergi orqanı",
       "companyChecked": "Şirkət var və fəaliyyətdədir",
       "companyUnchecked": "Cavab vermədi, yoxlanılmayıb",
+      "companyAbroad": "Xaricdən ({country}), VÖEN soruşulmayıb",
       "sitePartnerTitle": "Partnyor saytlarından sorğular",
       "sitePartnerBody": "Partnyor saytının formasından demo sorğusu gələndə bu ünvana dərhal məktub gedir: hansı sayt, hansı şirkət, nə vaxt, həm də müştərinin adı, telefonu və e-poçtu. Məktuba cavab müştəriyə çatmır.",
       "sitePartnerLabel": "{site} sorğuları kimə gəlsin",
@@ -25584,6 +25591,8 @@
     "startTrial": "Pulsuz sınağa başla"
   },
   "accessGate": {
+    "inAzerbaijan": "Şirkətim Azərbaycandadır",
+    "notInAzerbaijan": "Şirkətim Azərbaycanda deyil",
     "voen": "Şirkətin VÖEN-i",
     "voenPlaceholder": "10 rəqəm",
     "voenHint": "Şirkətin adını özümüz tapacağıq.",

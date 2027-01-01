@@ -35,7 +35,7 @@ const DEMO_STATE: Record<string, AskState> = { SUBMITTED: "waiting", UNDER_REVIE
 
 type DemoRow = {
   id: string; name: string; company: string; jobTitle: string | null; email: string; phone: string | null; message: string | null
-  requestedModules: string[]; locale: string; status: string; source: string; voen: string | null; registryState: string | null
+  requestedModules: string[]; locale: string; status: string; source: string; voen: string | null; registryState: string | null; abroadCountry: string | null
   reviewedAt: Date | null; createdAt: Date
 }
 
@@ -44,14 +44,14 @@ async function demoRow(id: string): Promise<DemoRow | null> {
     where: { id },
     select: {
       id: true, name: true, company: true, jobTitle: true, email: true, phone: true, message: true, requestedModules: true,
-      locale: true, status: true, source: true, voen: true, registryState: true, reviewedAt: true, createdAt: true,
+      locale: true, status: true, source: true, voen: true, registryState: true, abroadCountry: true, reviewedAt: true, createdAt: true,
     },
   }))
 }
 
 type TrialRow = {
   id: string; phone: string; companyName: string; personName: string; wants: string[]; locale: string; voen: string | null
-  registryState: string | null; email: string | null; cameFrom: string | null; askedAt: Date | null; decision: string | null
+  registryState: string | null; abroadCountry: string | null; email: string | null; cameFrom: string | null; askedAt: Date | null; decision: string | null
   decidedAt: Date | null; madeOrganizationId: string | null
 }
 
@@ -59,21 +59,25 @@ async function trialRow(id: string): Promise<TrialRow | null> {
   return await runWithRlsBypass(() => prisma.trialSignup.findUnique({
     where: { id },
     select: {
-      id: true, phone: true, companyName: true, personName: true, wants: true, locale: true, voen: true, registryState: true,
+      id: true, phone: true, companyName: true, personName: true, wants: true, locale: true, voen: true, registryState: true, abroadCountry: true,
       email: true, cameFrom: true, askedAt: true, decision: true, decidedAt: true, madeOrganizationId: true,
     },
   }))
 }
 
-/** What else came from this company: its other requests, and whether one of them is open now. */
-async function earlierOf(voen: string | null, except: { demo?: string; trial?: string }): Promise<AskView["earlier"]> {
-  if (!voen) return { count: 0, openNow: false }
+/** «Франция» for FR, as the owner reads it. */
+const countryName = (code: string | null): string | null => (code ? new Intl.DisplayNames(["ru"], { type: "region" }).of(code) ?? code : null)
+
+/** What else came from this company: its other requests, and whether one of them is open now. A company abroad is known by the address alone. */
+async function earlierOf(row: { voen: string | null; abroadCountry: string | null; email: string | null }, except: { demo?: string; trial?: string }): Promise<AskView["earlier"]> {
+  const company = row.voen ? { voen: row.voen } : row.abroadCountry && row.email ? { voen: null, email: row.email } : null
+  if (!company) return { count: 0, openNow: false }
   return await runWithRlsBypass(async () => {
     const [demos, trials, live] = await Promise.all([
-      prisma.demoRequest.count({ where: { voen, ...(except.demo ? { id: { not: except.demo } } : {}) } }),
-      prisma.trialSignup.count({ where: { voen, askedAt: { not: null }, ...(except.trial ? { id: { not: except.trial } } : {}) } }),
+      prisma.demoRequest.count({ where: { ...company, ...(except.demo ? { id: { not: except.demo } } : {}) } }),
+      prisma.trialSignup.count({ where: { ...company, askedAt: { not: null }, ...(except.trial ? { id: { not: except.trial } } : {}) } }),
       prisma.demoGrant.count({
-        where: { status: { in: LIVE_DEMO_STATUSES }, linkExpiresAt: { gt: new Date() }, request: { voen, ...(except.demo ? { id: { not: except.demo } } : {}) } },
+        where: { status: { in: LIVE_DEMO_STATUSES }, linkExpiresAt: { gt: new Date() }, request: { ...company, ...(except.demo ? { id: { not: except.demo } } : {}) } },
       }),
     ])
     return { count: Number(demos) + Number(trials), openNow: Number(live) > 0 }
@@ -85,6 +89,7 @@ const demoView = async (row: DemoRow): Promise<AskView> => ({
   state: DEMO_STATE[row.status] ?? "waiting",
   company: row.company,
   checked: row.registryState === "active",
+  abroad: countryName(row.abroadCountry),
   person: row.name,
   jobTitle: row.jobTitle,
   email: row.email,
@@ -96,7 +101,7 @@ const demoView = async (row: DemoRow): Promise<AskView> => ({
   site: row.source === "website" ? null : row.source,
   askedAt: row.createdAt.toISOString(),
   decidedAt: row.status === "SUBMITTED" ? null : row.reviewedAt?.toISOString() ?? null,
-  earlier: await earlierOf(row.voen, { demo: row.id }),
+  earlier: await earlierOf(row, { demo: row.id }),
 })
 
 const trialView = async (row: TrialRow): Promise<AskView | null> => {
@@ -106,6 +111,7 @@ const trialView = async (row: TrialRow): Promise<AskView | null> => {
     state: row.madeOrganizationId ? "opened" : row.decision === "ALLOWED" ? "allowed" : row.decision === "REFUSED" ? "refused" : "waiting",
     company: row.companyName,
     checked: row.registryState === "active",
+    abroad: countryName(row.abroadCountry),
     person: row.personName,
     jobTitle: null,
     email: row.email,
@@ -117,7 +123,7 @@ const trialView = async (row: TrialRow): Promise<AskView | null> => {
     site: row.cameFrom === "staffdrive" ? "staffdrive.app" : null,
     askedAt: row.askedAt.toISOString(),
     decidedAt: row.decidedAt?.toISOString() ?? null,
-    earlier: await earlierOf(row.voen, { trial: row.id }),
+    earlier: await earlierOf(row, { trial: row.id }),
   }
 }
 
@@ -172,7 +178,7 @@ async function allowDemo(row: DemoRow, now: Date): Promise<boolean | "taken"> {
     data: { status: "UNDER_REVIEW", reviewedAt: now, reviewedBy: BY_LETTER, rejectionReason: null },
   }))
   if (!taken.count) return "taken"
-  await closeOtherDemosOfCompany({ voen: row.voen, exceptRequestId: row.id, actor: BY_LETTER, now })
+  await closeOtherDemosOfCompany({ voen: row.voen, emailAbroad: row.abroadCountry ? row.email : null, exceptRequestId: row.id, actor: BY_LETTER, now })
   const issued = await issueDemoGrant({
     request: row,
     actorUserId: await issuerOfDemos(),
@@ -267,7 +273,7 @@ export async function waitingAsks(now: Date = new Date()): Promise<WaitingAsk[]>
   ] = await runWithRlsBypass(async () => await Promise.all([
     prisma.demoRequest.findMany({
       // Requests from before the gate have no company to answer about; they stay in the list below.
-      where: { status: "SUBMITTED", voen: { not: null } },
+      where: { status: "SUBMITTED", OR: [{ voen: { not: null } }, { abroadCountry: { not: null } }] },
       orderBy: { createdAt: "desc" }, take: 50, select: { id: true, company: true, name: true, createdAt: true },
     }),
     prisma.trialSignup.findMany({

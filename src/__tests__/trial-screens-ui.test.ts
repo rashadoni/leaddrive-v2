@@ -218,6 +218,37 @@ describe("the sign-up page", () => {
     expect(posts(CODE)[0]).toMatchObject({ voen: VOEN, company: "Nümunə Yoxlanmamış" })
   })
 
+  it("asks a visitor from abroad for the company's name instead of a VÖEN, and lets one of Azerbaijan say so", async () => {
+    answers[CODE] = sentCode
+    state.locale = "en"
+    await show(createElement(StartView, { abroad: true }))
+    expect(by("start-voen")).toBeNull()
+    expect(container.textContent).not.toContain("VÖEN")
+    await click("start-send")
+    expect(by("start-error-company")!.textContent).toBe("Enter the company's name.")
+    await type("start-company", "Example Trading Ltd")
+    await type("start-name", "Emma Example")
+    await type("start-phone", "+44 7700 900022")
+    await click("start-no-copy")
+    await click("start-send")
+    expect(posts(CODE)).toHaveLength(1)
+    expect(posts(CODE)[0]).toMatchObject({ voen: "", company: "Example Trading Ltd", phone: "+44 7700 900022" })
+    expect(posts(COMPANY)).toHaveLength(0)
+  })
+
+  it("the way back to the VÖEN is one press, and a visitor at home is never offered it", async () => {
+    await show(createElement(StartView, { abroad: true }))
+    await click("start-abroad")
+    expect(by("start-voen")).not.toBeNull()
+    expect(by("start-company")).toBeNull()
+    await click("start-abroad")
+    expect(by("start-voen")).toBeNull()
+    await act(async () => { root.unmount() })
+    root = createRoot(container)
+    await show(createElement(StartView))
+    expect(by("start-abroad")).toBeNull()
+  })
+
   it("names what is missing at its own field, and sends nothing until it is there", async () => {
     answers[COMPANY] = found("active", "«Nümunə Ticarət» MMC")
     await show(createElement(StartView))

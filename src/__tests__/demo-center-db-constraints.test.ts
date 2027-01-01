@@ -150,7 +150,7 @@ pgDescribe("demo tables on a real Postgres", () => {
   const OWNER_MAIL = "info@leaddrivecrm.org"
 
   /** What the form sends, with its bot check solved. */
-  async function submit(fields: Record<string, unknown>) {
+  async function submit(fields: Record<string, unknown>, country?: string) {
     const { createHash } = await import("node:crypto")
     const { POST } = await import("@/app/api/v1/public/demo-requests/route")
     const { issueDemoFormChallenge } = await import("@/lib/demo-center/form-challenge")
@@ -159,7 +159,7 @@ pgDescribe("demo tables on a real Postgres", () => {
     while (createHash("sha256").update(`${challenge.salt}${number}`).digest("hex") !== challenge.challenge) number += 1
     const response = await POST(new Request("http://localhost:3000/api/v1/public/demo-requests", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...(country ? { "cf-ipcountry": country } : {}) },
       body: JSON.stringify({
         voen: "9900000001", name: "Nigar Əliyeva", jobTitle: "Satış direktoru", phone: "+994500000001", requestedModules: ["deals"],
         locale: "az", consent: true, noCopy: true, challenge: { ...challenge, number }, ...fields,
@@ -266,6 +266,37 @@ pgDescribe("demo tables on a real Postgres", () => {
     registry.down = false
     expect(await requestOf(sent.body.requestId)).toMatchObject({ company: "Nümunə Yoxlanmamış", registryState: "unchecked" })
     expect(lettersTo(OWNER_MAIL).at(-1)!.html).toContain("Налоговая не ответила, компания не проверена")
+  })
+
+  // Owner, 2027-01-01: «если кто-то не из Азербайджана заходит, чтоб для них не спрашивал».
+  it("takes a company abroad by its name alone, tells the owner the country, and at home still asks for the VÖEN", async () => {
+    const foreign = { voen: undefined, company: "Example Trading Ltd", name: "Emma Example", locale: "en" }
+    for (const country of [undefined, "AZ", "XX", "T1"]) {
+      expect(await submit({ ...foreign, email: "ev@example.com" }, country), String(country)).toMatchObject({ status: 400, body: { code: "VOEN_REQUIRED" } })
+    }
+    expect(await submit({ ...foreign, company: "", email: "emma@example.com" }, "GB")).toMatchObject({ status: 400, body: { code: "COMPANY_REQUIRED", field: "company" } })
+    // Digits are checked wherever they come from.
+    expect(await submit({ ...foreign, voen: "9955555555", email: "emma@example.com" }, "GB")).toMatchObject({ status: 400, body: { code: "VOEN_NOT_FOUND" } })
+
+    const sent = await submit({ ...foreign, email: "emma@example.com" }, "GB")
+    expect(sent.status).toBe(201)
+    expect(await requestOf(sent.body.requestId)).toMatchObject({ company: "Example Trading Ltd", voen: null, registryState: null, abroadCountry: "GB", status: "SUBMITTED" })
+    expect(lettersTo(OWNER_MAIL).at(-1)!.html).toContain("Из-за рубежа: Великобритания. VÖEN нет, компания не проверена")
+    expect((await submit({ ...foreign, email: "emma@example.com" }, "GB")).body.requestId).toBe(sent.body.requestId)
+    const { waitingAsks } = await import("@/lib/access-gate/asks")
+    expect((await waitingAsks()).map((ask) => ask.id)).toContain(sent.body.requestId)
+
+    // Known by the address: the second allowed request closes the first one's demo, a stranger's stays.
+    expect((await decide(sent.body.requestId, "allow")).kind).toBe("done")
+    const stranger = (await submit({ ...foreign, email: "other@example.com" }, "DE")).body.requestId as string
+    expect((await decide(stranger, "allow")).kind).toBe("done")
+    const again = (await submit({ ...foreign, email: "emma@example.com" }, "GB")).body.requestId as string
+    expect(await decide(again)).toMatchObject({ view: { earlier: { count: 1, openNow: true } } })
+    expect((await decide(again, "allow")).kind).toBe("done")
+    expect((await grantsOf(sent.body.requestId)).map((grant) => grant.status)).toEqual(["REVOKED"])
+    expect((await grantsOf(stranger)).map((grant) => grant.status)).toEqual(["SENT"])
+
+    await expect(bypass(() => prisma.demoRequest.update({ where: { id: again }, data: { voen: "9900000001", registryState: "active" } }))).rejects.toThrow()
   })
 
   it("issues a module playlist the admin picks, and a re-issue revokes the earlier link", async () => {

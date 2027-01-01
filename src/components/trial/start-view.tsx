@@ -64,13 +64,13 @@ async function post(path: string, body: unknown): Promise<Answer> {
   }
 }
 
-export function StartView({ initialWants = ["sales"], from = null, invite = null }: { initialWants?: TrialWant[]; from?: CameFrom | null; invite?: StartInvite | null }) {
+export function StartView({ initialWants = ["sales"], from = null, invite = null, abroad = false }: { initialWants?: TrialWant[]; from?: CameFrom | null; invite?: StartInvite | null; abroad?: boolean }) {
   const t = useTranslations("trial.start")
   const g = useTranslations("accessGate")
   const locale = useLocale()
   const invited = invite?.state === "good" ? invite : null
   const [step, setStep] = useState<Step>(invited ? "password" : "company")
-  const company = useCompanyCheck()
+  const company = useCompanyCheck(abroad)
   const [noCopy, setNoCopy] = useState(false)
   const [name, setName] = useState("")
   const [phone, setPhone] = useState("")
@@ -130,11 +130,11 @@ export function StartView({ initialWants = ["sales"], from = null, invite = null
     const seconds = answer.retryAfterSeconds ?? 60
     const text = (() => {
       switch (key) {
-        case "VOEN_REQUIRED": return g("required")
+        case "VOEN_REQUIRED": company.refuse("VOEN_REQUIRED"); return g("required")
         case "BAD_COMPANY": return g("nameRequired")
         case "CONSENT_REQUIRED": return g("noCopyRequired")
         case "BAD_NAME": return t("errors.name")
-        case "BAD_PHONE": return t("errors.phone")
+        case "BAD_PHONE": return t(company.abroad ? "abroad.phoneError" : "errors.phone")
         case "CODE_NOT_SENT": return answer.noWhatsApp ? t("errors.noWhatsApp") : t("errors.notSent")
         case "CODE_TOO_SOON": return t("errors.tooSoon", { seconds })
         case "CODE_TOO_MANY": return t("errors.tooMany", { minutes: Math.max(1, Math.ceil(seconds / 60)) })
@@ -166,11 +166,11 @@ export function StartView({ initialWants = ["sales"], from = null, invite = null
   async function sendCode(): Promise<boolean> {
     setProblem(null)
     setSaid(null)
-    if (company.state === null) { setProblem({ field: "voen", text: company.asking ? g("checking") : g("required") }); return false }
-    if (company.state === "missing" || company.state === "closed") return false
+    if (!company.abroad && company.state === null) { setProblem({ field: "voen", text: company.asking ? g("checking") : g("required") }); return false }
+    if (!company.abroad && (company.state === "missing" || company.state === "closed")) return false
     if (!company.ready) { setProblem({ field: "company", text: g("nameRequired") }); return false }
     if (name.trim().length < 2) { setProblem({ field: "name", text: t("errors.name") }); return false }
-    if (phone.replace(/\D/g, "").length < 9) { setProblem({ field: "phone", text: t("errors.phone") }); return false }
+    if (phone.replace(/\D/g, "").length < 9) { setProblem({ field: "phone", text: t(company.abroad ? "abroad.phoneError" : "errors.phone") }); return false }
     if (!noCopy) { setProblem({ field: "noCopy", text: g("noCopyRequired") }); return false }
     setBusy(true)
     const asked = { voen: company.voen, company: company.name, name, phone, wants, locale, noCopy, website }
@@ -265,7 +265,7 @@ export function StartView({ initialWants = ["sales"], from = null, invite = null
         <section className="tr-hero tr-join">
           <div className="tr-pitch">
             <h1>{t.rich("headline", { days: TRIAL_DAYS, em: (chunks) => <em>{chunks}</em> })}</h1>
-            <p>{t(staff ? "staff.lead" : "lead")}</p>
+            <p>{t(company.abroad ? (staff ? "abroad.staffLead" : "abroad.lead") : staff ? "staff.lead" : "lead")}</p>
             <ul className="tr-prom">
               <li><span className="tr-it o"><Building2 aria-hidden /></span><b>{t("promises.now")}</b><small>{t(staff ? "staff.nowText" : "promises.nowText")}</small></li>
               <li><span className="tr-it a"><LayoutGrid aria-hidden /></span><b>{t("promises.only")}</b><small>{t("promises.onlyText")}</small></li>
@@ -306,9 +306,9 @@ export function StartView({ initialWants = ["sales"], from = null, invite = null
               <form className="tr-fields" noValidate onSubmit={(event) => { event.preventDefault(); void sendCode() }}>
                 <div>
                   <h2>{t("company.title")}</h2>
-                  <p>{t("company.text")}</p>
+                  <p>{t(company.abroad ? "abroad.text" : "company.text")}</p>
                 </div>
-                <div className="tr-voen">
+                {!company.abroad && <div className="tr-voen">
                   <label className="tr-f">{g("voen")}
                     <input ref={first} className="voen" value={company.voen} onChange={(event) => { company.type(event.target.value); corrected("voen") }} inputMode="numeric" autoComplete="off" placeholder={g("voenPlaceholder")} aria-invalid={problem?.field === "voen" || company.state === "missing" || company.state === "closed"} aria-describedby="start-voen-said" data-testid="start-voen" />
                     {fieldError("voen")}
@@ -322,12 +322,15 @@ export function StartView({ initialWants = ["sales"], from = null, invite = null
                     )}
                     {company.state === "unchecked" && <p className="tr-unchecked">{g("unchecked")}</p>}
                   </div>
-                </div>
-                {company.state === "unchecked" && (
+                </div>}
+                {(company.abroad || company.state === "unchecked") && (
                   <label className="tr-f">{g("companyName")}
-                    <input value={company.name} onChange={(event) => { company.typeName(event.target.value); corrected("company") }} maxLength={120} autoComplete="organization" aria-invalid={problem?.field === "company"} data-testid="start-company" />
+                    <input ref={company.abroad ? first : undefined} value={company.name} onChange={(event) => { company.typeName(event.target.value); corrected("company") }} maxLength={120} autoComplete="organization" aria-invalid={problem?.field === "company"} data-testid="start-company" />
                     {fieldError("company")}
                   </label>
+                )}
+                {abroad && (
+                  <button type="button" className="tr-link" onClick={() => { company.setAbroad(!company.abroad); setProblem(null) }} data-testid="start-abroad">{g(company.abroad ? "inAzerbaijan" : "notInAzerbaijan")}</button>
                 )}
                 <div className="tr-pair">
                   <label className="tr-f">{t("company.person")}
@@ -335,7 +338,7 @@ export function StartView({ initialWants = ["sales"], from = null, invite = null
                     {fieldError("name")}
                   </label>
                   <label className="tr-f">{t("company.phone")}
-                    <input value={phone} onChange={edit("phone", setPhone)} maxLength={24} inputMode="tel" autoComplete="tel" placeholder="+994 50 000 00 00" aria-invalid={problem?.field === "phone"} data-testid="start-phone" />
+                    <input value={phone} onChange={edit("phone", setPhone)} maxLength={24} inputMode="tel" autoComplete="tel" placeholder={company.abroad ? "+1 555 000 0000" : "+994 50 000 00 00"} aria-invalid={problem?.field === "phone"} data-testid="start-phone" />
                     {fieldError("phone")}
                   </label>
                 </div>

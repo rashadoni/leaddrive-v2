@@ -35,10 +35,14 @@ let container: HTMLDivElement
 let root: Root
 let sent: Array<{ url: string; body: Record<string, unknown> }> = []
 let company: { state: string; name: string | null } = { state: "active", name: "«Nümunə Ticarət» MMC" }
+/** What the server says of the visitor: is there a VÖEN to ask for? */
+let hasVoen = true
 let answer: () => Response = () => new Response(JSON.stringify({ success: true, waiting: true }), { status: 201 })
 beforeEach(() => {
   sent = []
-  vi.stubGlobal("fetch", vi.fn(async (url: string, init: { body: string }) => {
+  hasVoen = true
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: { body: string }) => {
+    if (!init) return new Response(JSON.stringify({ success: true, voen: hasVoen }))
     sent.push({ url, body: JSON.parse(init.body) })
     return url.endsWith("/company-check") ? new Response(JSON.stringify({ success: true, ...company })) : answer()
   }))
@@ -131,6 +135,32 @@ describe("asking for a demo", () => {
     // Not «check your mail, the demo is there»: somebody looks at it first.
     expect(by("demo-waiting")!.textContent).toContain("Sorğunuz bizdədir")
     expect(by("demo-waiting")!.textContent).toContain("Baxıb cavabı e-poçtunuza göndərəcəyik.")
+  })
+
+  // Owner, 2027-01-01: «если кто-то не из Азербайджана заходит, чтоб для них не спрашивал».
+  it("a visitor from abroad names the company and is not asked for a VÖEN; one press brings it back", async () => {
+    hasVoen = false
+    answer = () => new Response(JSON.stringify({ success: true, waiting: true }), { status: 201 })
+    await show("en")
+    await settle()
+    expect(by("demo-voen")).toBeNull()
+    await type(by("demo-company") as HTMLInputElement, "Example Trading Ltd")
+    await type(field("name")!, "Emma Example")
+    await submit()
+    expect(sent).toHaveLength(1)
+    expect(sent[0]).toMatchObject({ url: "/api/v1/public/demo-requests", body: { voen: "", company: "Example Trading Ltd", name: "Emma Example" } })
+    expect(by("demo-waiting")).not.toBeNull()
+  })
+
+  it("the server saw a visitor at home after all: the VÖEN is asked", async () => {
+    hasVoen = false
+    answer = () => new Response(JSON.stringify({ success: false, code: "VOEN_REQUIRED" }), { status: 400 })
+    await show("en")
+    await settle()
+    await type(by("demo-company") as HTMLInputElement, "Example Trading Ltd")
+    await submit()
+    expect(by("demo-voen")).not.toBeNull()
+    expect(by("demo-waiting")).toBeNull()
   })
 
   it.each([["missing", "Компании с таким VÖEN нет."], ["closed", "Эта компания закрыта."]])("a %s company is told so in words and offered nothing to send", async (state, words) => {
