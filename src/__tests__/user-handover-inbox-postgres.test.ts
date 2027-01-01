@@ -101,8 +101,8 @@ vi.mock("@/lib/api-auth", () => {
 })
 
 /** The Auth.js session of somebody whose password was right and whose second code is still asked for. */
-const halfSignedIn = vi.hoisted(() => ({ id: "" }))
-vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => ({ user: { id: halfSignedIn.id, needs2fa: true } })) }))
+const halfSignedIn = vi.hoisted(() => ({ id: "", setup: false }))
+vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => ({ user: { id: halfSignedIn.id, needs2fa: !halfSignedIn.setup, needsSetup2fa: halfSignedIn.setup } })) }))
 
 const ROOT = process.cwd()
 const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js")
@@ -1382,6 +1382,23 @@ type Chat = { id: string; assignedUserId: string | null; status: string; aiPause
       expect((await verify.POST(asked({ code: "abcd-1234" }))).status).toBe(200)
       expect((await verify.POST(asked({ code: "ABCD-1234" }))).status).toBe(400)
       expect((await verify.POST(asked({ code: "EF01-5678" }))).status).toBe(200)
+    })
+
+    it("the codes shown while a required second factor is set up let the person in without the phone, each once", async () => {
+      await person("guess-required", { totpEnabled: false, totpSecret: null, require2fa: true })
+      halfSignedIn.id = "guess-required"
+      halfSignedIn.setup = true
+      let shown: { secret: string; backupCodes: string[] }
+      try {
+        shown = (await (await legacy.POST(asked({ action: "setup" }))).json()).data
+        expect(shown.backupCodes).toHaveLength(8)
+        expect((await legacy.POST(asked({ action: "verify", code: otp.generateSync({ secret: shown.secret }) }))).status).toBe(200)
+      } finally {
+        halfSignedIn.setup = false
+      }
+      expect((await verify.POST(asked({ code: shown.backupCodes[3] }))).status).toBe(200)
+      expect((await verify.POST(asked({ code: shown.backupCodes[3] }))).status).toBe(400)
+      expect((await verify.POST(asked({ code: shown.backupCodes[7].toUpperCase() }))).status).toBe(200)
     })
 
     it("a fresh SMS code does not give five more tries", async () => {

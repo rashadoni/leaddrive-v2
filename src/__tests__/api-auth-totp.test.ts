@@ -148,7 +148,7 @@ describe("POST /api/v1/auth/2fa", () => {
     expect(json.data.backupCodes).toHaveLength(8)
     expect(prisma.user.updateMany).toHaveBeenCalledWith({
       where: { id: "user-1", totpEnabled: false },
-      data: { totpSecret: "MOCK_SECRET_BASE32" },
+      data: { totpSecret: "MOCK_SECRET_BASE32", backupCodes: json.data.backupCodes },
     })
   })
 
