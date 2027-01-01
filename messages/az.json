@@ -34715,6 +34715,7 @@
       "sharingLive": "Canlı paylaşılır",
       "pausedByAgent": "Operator tərəfindən fasilə verildi",
       "sharingExplain": "Operator seçdiyiniz ekranı, tabı və ya pəncərəni görür.",
+      "pausedExplain": "Fasilə zamanı ekranınız operatora göndərilmir.",
       "stopSharing": "Paylaşmağı dayandır",
       "ended": "Sessiya bitdi. Bu tabı təhlükəsiz şəkildə bağlaya bilərsiniz.",
       "cancelled": "Hələ heç nə seçməmisiniz. Ekran, tab və ya pəncərə seçmək üçün «Təkrar» düyməsinə basın.",

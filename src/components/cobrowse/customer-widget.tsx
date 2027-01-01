@@ -167,7 +167,8 @@ export function CobrowseCustomerWidget({ joinToken, sessionId, initialStatus, or
         localStream: stream,
         sendSignal,
         onLifecycle: (event) => {
-          if (event.kind === "connected") setPhase("active")
+          // A connection that dropped and came back during a pause is still paused.
+          if (event.kind === "connected") setPhase((now) => (now === "paused" ? now : "active"))
           if (event.kind === "peer-paused") setPhase("paused")
           if (event.kind === "peer-resumed") setPhase("active")
           if (event.kind === "ended") {
@@ -291,7 +292,7 @@ export function CobrowseCustomerWidget({ joinToken, sessionId, initialStatus, or
             {t("status.stopSharing")}
           </Button>
         </div>
-        <p className="text-xs text-muted-foreground">{t("status.sharingExplain")}</p>
+        <p className="text-xs text-muted-foreground">{phase === "paused" ? t("status.pausedExplain") : t("status.sharingExplain")}</p>
       </div>
     )
   }

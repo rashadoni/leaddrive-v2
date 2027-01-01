@@ -158,7 +158,8 @@ export default function CobrowseSessionPage() {
         // useCallback without `view` in deps).
         setView((prev) => {
           if (body.session.status === "paused") return "paused"
-          return prev === "live" ? "live" : "connecting"
+          // After «Resume» the connection is already there, and nothing more will say so.
+          return prev === "live" || peerRef.current?.getState() === "connected" ? "live" : "connecting"
         })
       } else if (body.session.status === "ended") {
         teardown()
@@ -214,13 +215,14 @@ export default function CobrowseSessionPage() {
         role: "offerer",
         sendSignal,
         onLifecycle: (event) => {
-          if (event.kind === "connected") setView("live")
+          // A pause outlives a dropped connection and a reload of this page.
+          if (event.kind === "connected") setView((now) => (now === "paused" ? now : "live"))
           if (event.kind === "remote-stream") {
             if (videoRef.current) {
               videoRef.current.srcObject = event.stream
               videoRef.current.play().catch(() => {/* autoplay may need a tap */})
             }
-            setView("live")
+            setView((now) => (now === "paused" ? now : "live"))
           }
           if (event.kind === "peer-paused") setView("paused")
           if (event.kind === "peer-resumed") setView("live")
@@ -429,7 +431,7 @@ export default function CobrowseSessionPage() {
           autoPlay
           playsInline
           muted
-          className={`w-full h-full object-contain ${view === "live" || view === "paused" ? "block" : "hidden"}`}
+          className={`w-full h-full object-contain ${view === "live" ? "block" : "hidden"}`}
         />
         {view === "waiting" ? (
           <div className="text-center space-y-2">
@@ -441,6 +443,8 @@ export default function CobrowseSessionPage() {
           </div>
         ) : view === "connecting" ? (
           <p className="text-sm">Customer accepted — negotiating peer connection…</p>
+        ) : view === "paused" ? (
+          <p className="text-sm">Paused — the customer&apos;s screen is not being sent.</p>
         ) : view === "ended" ? (
           <p className="text-sm">Session ended.</p>
         ) : null}
