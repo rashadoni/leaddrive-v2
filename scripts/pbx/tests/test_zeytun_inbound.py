@@ -640,7 +640,7 @@ class TransportTests(unittest.TestCase):
             self.assertEqual([r["action"] for r in requests], ["session"])
             self.answer_cancel(bridge, second, asked=bridge_class.CANCEL_ASK_AGAIN)
             self.assertEqual(self.cancel(bridge, key="b-%d" % key), cancelled, second)
-        # The caller goes on ordering: the order stays, and a later plain yes is a first yes again.
+        # The caller goes on ordering: the order stays, and from there a plain yes cancels nothing.
         for key, second in enumerate(["iki qutu", "Yox, yox!", ""]):
             bridge, requests = line()
             self.answer_cancel(bridge, "Bəli.")
@@ -648,8 +648,11 @@ class TransportTests(unittest.TestCase):
             self.answer_cancel(bridge, *([second] if second else []), asked=bridge_class.CANCEL_ASK_AGAIN)
             self.assertEqual(self.cancel(bridge, key="d-%d" % key), {"status": "not_confirmed"}, second)
             self.answer_cancel(bridge, "Bəli.")
-            self.assertEqual(self.cancel(bridge, key="e-%d" % key), asked)
+            self.assertEqual(self.cancel(bridge, key="e-%d" % key), {"status": "not_confirmed"} if second else asked)
             self.assertEqual([r["action"] for r in requests], ["session"])
+            # The word itself still cancels.
+            self.answer_cancel(bridge, "Bəli, ləğv edin.")
+            self.assertEqual(self.cancel(bridge, key="w-%d" % key), cancelled)
         # Called again without a new question: no answer, nothing cancelled.
         bridge, requests = line()
         self.answer_cancel(bridge, "Bəli.")
@@ -661,6 +664,15 @@ class TransportTests(unittest.TestCase):
         bridge.cancel_yes_at -= bridge_class.CANCEL_AGAIN_SECONDS + 1
         self.answer_cancel(bridge, "Bəli.")
         self.assertEqual(self.cancel(bridge, key="g-2"), asked)
+        self.assertEqual([r["action"] for r in requests], ["session"])
+        # As on the stand: the agent keeps asking, the caller keeps ordering, and a yes comes at last.
+        bridge, requests = line()
+        self.answer_cancel(bridge, "Bəli.")
+        self.assertEqual(self.cancel(bridge, key="h-1"), asked)
+        self.answer_cancel(bridge, "iki qutu", asked=bridge_class.CANCEL_ASK_AGAIN)
+        self.answer_cancel(bridge, "sirop")
+        self.answer_cancel(bridge, "Bəli.")
+        self.assertEqual(self.cancel(bridge, key="h-2"), {"status": "not_confirmed"})
         self.assertEqual([r["action"] for r in requests], ["session"])
 
     def test_the_question_is_followed_across_pieces_and_tool_waits_for_late_words(self):

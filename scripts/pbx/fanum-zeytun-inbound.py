@@ -2387,6 +2387,9 @@ class ZeytunInboundBridge:
         self.cancel_answer = None
         # When the caller's first plain yes was heard (CANCEL_ASK_AGAIN), or None.
         self.cancel_yes_at = None
+        # Asked again, the caller went on ordering: from there only the word itself cancels (line stand 2027-01-01,
+        # the same click: «iki qutu», «sirop», and a later «Bəli» about a product was the second yes).
+        self.cancel_needs_word = False
         self.model_turn_text = ""
         # The agent's last finished turn, lower case: what the caller is answering (caller_ends_order).
         self.last_agent_turn = ""
@@ -3842,6 +3845,9 @@ class ZeytunInboundBridge:
             if isinstance(heard, dict) and isinstance(heard.get("text"), str) and self.cancel_answer is not None:
                 self.cancel_answer = (self.cancel_answer + " " + heard["text"])[-500:]
             if isinstance(heard, dict) and isinstance(heard.get("text"), str) and heard["text"].strip():
+                if self.cancel_yes_at is not None and not self.cancel_confirmed(heard["text"]):
+                    self.cancel_yes_at = None
+                    self.cancel_needs_word = True
                 self.heard_log.append((time.monotonic(), heard["text"][:300]))
                 self._said_since_save("caller", heard["text"])
             if isinstance(output, dict) and isinstance(output.get("text"), str) and not synthetic:
@@ -3976,8 +3982,11 @@ class ZeytunInboundBridge:
             self.log("not_confirmed", asked=answer is not None)
             return {"status": "not_confirmed"}
         now = time.monotonic()
-        if (not any(word in answer.lower() for word in self.CANCEL_SAID)
-                and (first_yes is None or now - first_yes > self.CANCEL_AGAIN_SECONDS)):
+        said = any(word in answer.lower() for word in self.CANCEL_SAID)
+        if not said and self.cancel_needs_word:
+            self.log("not_confirmed", asked=True, needs="word")
+            return {"status": "not_confirmed"}
+        if (not said and (first_yes is None or now - first_yes > self.CANCEL_AGAIN_SECONDS)):
             self.cancel_yes_at = now
             self.log("ask_again")
             return {"status": "ask_again", "say": self.CANCEL_ASK_AGAIN}
