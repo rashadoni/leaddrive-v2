@@ -14,6 +14,8 @@ describe("a new organization's time zone", () => {
     const source = readFileSync("src/lib/tenant-provisioning.ts", "utf8")
     const create = source.slice(source.indexOf("tx.organization.create({"), source.indexOf("// 2. Create admin User"))
     // Whatever a self-registered company's settings start with (its trial, lib/trial), the zone is set — and last.
-    expect(create).toMatch(/settings: \{[^\n]*timezone: DEFAULT_ORGANIZATION_TIMEZONE \},/)
+    // — and it is Baku unless the company is abroad (src/lib/country/profile.ts).
+    expect(source).toContain("const timezone = abroad ? zoneFor(abroad, input.browserZone) : DEFAULT_ORGANIZATION_TIMEZONE")
+    expect(create).toMatch(/settings: \{[^\n]*self\?\.settings \?\? \{\}\), timezone,/)
   })
 })

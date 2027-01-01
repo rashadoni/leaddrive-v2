@@ -2,15 +2,15 @@
  * What «Настройки → Счета» says a new invoice starts with: the prefix of its number, its terms and its VAT rate. The page
  * kept all three from the first day and nothing read them (audit of «Финансы», 2026-12-27).
  */
+import { offeredVatRate } from "@/lib/country/profile"
 import { normalPaymentTerms, PAYMENT_TERMS } from "@/lib/invoices/payment-terms"
 import { normalizeTaxRate } from "@/lib/validation/numeric"
 
 const PREFIX = "INV-"
-const VAT = 0.18
 
 export interface InvoiceDefaults {
   numberPrefix: string; paymentTerms: string
-  /** Of an invoice with VAT. */
+  /** Of an invoice with VAT; nobody wrote one — the standard rate of the company's country, 0 where there is none to offer. */
   taxRate: number
   /** Whether a new invoice starts with VAT: only for a company that said itself that it pays it («ƏDV ödəyicisisiniz?»). */
   includeVat: boolean
@@ -30,7 +30,7 @@ export function invoiceDefaults(settings: unknown): InvoiceDefaults {
   return {
     numberPrefix: numberPrefixOf(invoice.numberPrefix),
     paymentTerms: (PAYMENT_TERMS as readonly string[]).includes(terms) ? terms : "net30",
-    taxRate: normalizeTaxRate(Number(invoice.defaultTaxRate) || 0) || VAT,
+    taxRate: normalizeTaxRate(Number(invoice.defaultTaxRate) || 0) || offeredVatRate(settings),
     includeVat: invoice.taxRegime === "vat",
   }
 }

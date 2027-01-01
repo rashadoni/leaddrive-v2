@@ -221,7 +221,7 @@ export function StartView({ initialWants = ["sales"], from = null, invite = null
     const weak = trialPasswordProblem(password)
     if (weak) return setProblem({ field: "password", text: t(weak === "short" ? "errors.passwordShort" : weak === "long" ? "errors.passwordLong" : "errors.passwordWeak") })
     setBusy(true)
-    const answer = await post("/api/v1/public/trial/finish", { invite: invited?.token, password })
+    const answer = await post("/api/v1/public/trial/finish", { invite: invited?.token, password, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone })
     if (!answer.success) { setBusy(false); return refused(answer) }
     setStep("ready")
     // The CRM opens in the language the person registered in.
