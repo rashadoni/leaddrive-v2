@@ -108,7 +108,7 @@ jobs:
           for setting in "jit = off" "max_locks_per_transaction = 1024" "shared_preload_libraries = 'pg_stat_statements'" "shared_buffers = '1GB'"; do psql "$ADMIN_DATABASE_URL" -Xqc "ALTER SYSTEM SET $setting"; done
           docker restart "$PG" > /dev/null
           for _ in $(seq 60); do psql "$ADMIN_DATABASE_URL" -Xqc 'SELECT 1' > /dev/null 2>&1 && break; sleep 1; done
-          psql "$ADMIN_DATABASE_URL" -X -v ON_ERROR_STOP=1 -qc 'CREATE EXTENSION IF NOT EXISTS vector; CREATE EXTENSION IF NOT EXISTS pg_trgm; CREATE EXTENSION IF NOT EXISTS pg_stat_statements'
+          psql "$ADMIN_DATABASE_URL" -X -v ON_ERROR_STOP=1 -qc 'CREATE EXTENSION IF NOT EXISTS vector; CREATE EXTENSION IF NOT EXISTS pg_trgm; CREATE EXTENSION IF NOT EXISTS pgcrypto; CREATE EXTENSION IF NOT EXISTS pg_stat_statements'
           DATABASE_URL="$ADMIN_DATABASE_URL" npx prisma db push --skip-generate --schema "$SITE_DIR/prisma/schema.prisma"
           base="$(openssl rand -hex 24)"; password="$(openssl rand -hex 16)"; secret="$(openssl rand -hex 32)"
           for hidden in "$base" "$password" "$secret"; do echo "::add-mask::$hidden"; done

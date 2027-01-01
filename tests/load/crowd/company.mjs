@@ -34,7 +34,7 @@ const FIRST = ["Aynur", "Kamran", "Leyla", "Rauf", "Nigar", "Elçin", "Sevda", "
 const LAST = ["Nümunəli", "Misalova", "Sınaqov", "Örnəkli", "Təcrübəli"]
 const person = (i) => `${FIRST[i % 10]} ${LAST[Math.floor(i / 10) % 5]} ${i}`
 
-const names = ["crm", "sales", "boards", "omnichannel", "finance", "mtm", "support", "analytics", "settings"]
+const names = ["crm", "sales", "boards", "omnichannel", "finance", "mtm", "support", "analytics", "voip", "contracts", "settings"]
 await db.organization.create({ data: {
   id: ORG, name: "Nümunə Distribusiya MMC", slug: SLUG, plan: "enterprise", maxUsers: 1000, maxContacts: 100_000,
   features: names, modules: Object.fromEntries(names.map((one) => [one, true])), settings: { language: "az", timezone: "Asia/Baku", invoice: { companyName: "Nümunə Distribusiya MMC", defaultCurrency: "AZN", defaultTaxRate: 0.18 } },
@@ -85,8 +85,9 @@ await put("bankStatementLine", list(3000, (i) => i).filter(paid).map((i) => ({ .
 await put("bankStatementLine", list(40, (i) => ({ ...org, bankAccountId: "load-bank", statementId: "load-statement", lineKey: `wait-${i}`, bookedAt: ago((1 + i % 6) * DAY), direction: i % 2 ? "in" : "out", amount: 90 + i, currency: "AZN", counterpartyName: `Nümunə Market ${i}`, purpose: "Ödəniş", status: "new" })))
 
 // The field
-await db.mtmAgent.create({ data: { ...org, id: "load-field-manager", userId: userId(0), name: person(0), role: "MANAGER", status: "ACTIVE" } })
-await put("mtmAgent", list(AGENTS, (i) => ({ ...org, id: agentId(i), name: `Agent ${person(i)}`, email: emailOf("agent", i), passwordHash, role: "AGENT", status: "ACTIVE", managerId: "load-field-manager", canSelfPublishRoutes: true })))
+// Everybody who opens the map has a card of their own there, and sees the whole field.
+await put("mtmAgent", list(OFFICE, (i) => i).filter((i) => officeRole(i) !== "sales").map((i) => ({ ...org, id: `load-field-${i}`, userId: userId(i), name: person(i), role: i ? "ADMIN" : "MANAGER", status: "ACTIVE" })))
+await put("mtmAgent", list(AGENTS, (i) => ({ ...org, id: agentId(i), name: `Agent ${person(i)}`, email: emailOf("agent", i), passwordHash, role: "AGENT", status: "ACTIVE", managerId: "load-field-0", canSelfPublishRoutes: true })))
 await put("mtmCustomer", list(900, (i) => ({ ...org, id: customerId(i), name: `Nümunə Aptek ${i}`, objectType: i % 2 ? "PHARMACY" : "CLINIC", status: "ACTIVE", address: `Bakı, Nümunə küçəsi ${i}`, city: "Bakı", ...customerAt(i) })))
 await put("mtmCustomerAgentAssignment", list(900, (i) => ({ ...org, customerId: customerId(i), agentId: agentId(i % AGENTS), effectiveFrom: daysBack(90) })))
 await put("mtmContact", list(3700, (i) => ({ ...org, id: `load-doctor-${i}`, firstName: FIRST[i % 10], lastName: LAST[i % 5], displayName: person(i), type: "DOCTOR", status: "ACTIVE", specialtyName: pick(["Terapevt", "Kardioloq", "Pediatr"]) })))
