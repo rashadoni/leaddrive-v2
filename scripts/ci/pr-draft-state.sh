@@ -30,7 +30,12 @@
 # cannot be read, the answer is "not a draft": a doubt runs the gate, it never
 # skips it.
 #
-# Environment: EVENT_NAME, EVENT_ACTION, EVENT_DRAFT, PR_NUMBER,
+# Since 2027-01-01 a commit pushed to a ready pull request turns it back into a
+# draft (the `back-to-draft` job). The event still says «not a draft» then, so
+# RETURNED_TO_DRAFT=true stands in for it — and the live pull request is asked
+# all the same: marked ready again in between, it gets the gate.
+#
+# Environment: RETURNED_TO_DRAFT (may be empty), EVENT_NAME, EVENT_ACTION, EVENT_DRAFT, PR_NUMBER,
 # GITHUB_REPOSITORY, GITHUB_OUTPUT, GH_TOKEN (for `gh`).
 set -Eeuo pipefail
 
@@ -47,7 +52,7 @@ if [ "${EVENT_NAME:-}" != "pull_request" ]; then
   exit 0
 fi
 
-if [ "${EVENT_DRAFT:-}" != "true" ]; then
+if [ "${EVENT_DRAFT:-}" != "true" ] && [ "${RETURNED_TO_DRAFT:-}" != "true" ]; then
   decide false "событие ${EVENT_ACTION:-?} само говорит, что PR не черновик"
   exit 0
 fi

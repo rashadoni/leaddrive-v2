@@ -247,6 +247,9 @@ Keep the guards that exist:
   expensive `static-checks` and `typecheck` jobs skip drafts. Mark the PR ready
   for review when the branch is finished; that fires `ready_for_review` and the
   gate runs once, before the merge it guards.
+  Since 2027-01-01 this is enforced: a commit pushed to a ready pull request turns
+  it back into a draft and the heavy jobs wait. Fix everything you know of, merge
+  `main` only on a conflict, then `gh pr ready <number>` — once.
   Whether a pull request is a draft is decided by `pr-scope` from the live pull
   request (`scripts/ci/pr-draft-state.sh`), not from
   `github.event.pull_request.draft`, which is a snapshot. On 2026-10-09 (#639) a

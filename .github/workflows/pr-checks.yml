@@ -37,12 +37,52 @@ env:
   NODE_VERSION: "24"
 
 jobs:
+  back-to-draft:
+    # A change is checked once, when it is finished (owner, 2027-01-01). A commit
+    # pushed to a ready pull request turns it back into a draft: the run under way
+    # is cancelled, as before, and the heavy jobs wait for «ready for review»
+    # instead of starting over. Nearly half of the checks' time was such repeats.
+    # No checkout and no repository code: this is the only job here that may write.
+    # Not done (a fork, Dependabot, no answer) — the pull request stays ready and
+    # everything runs, as it did.
+    name: back-to-draft
+    if: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' && !github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      pull-requests: write
+      # convertPullRequestToDraft answers «Resource not accessible by integration» without it.
+      contents: write
+    outputs:
+      returned: ${{ steps.convert.outputs.returned }}
+    steps:
+      - id: convert
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_ID: ${{ github.event.pull_request.node_id }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          answer="$(gh api graphql -f id="$PR_ID" -f query='mutation($id: ID!) { convertPullRequestToDraft(input: {pullRequestId: $id}) { pullRequest { isDraft } } }' --jq '.data.convertPullRequestToDraft.pullRequest.isDraft')" || answer=""
+          if [ "$answer" = true ]; then
+            echo "returned=true" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Back to draft::A new commit came. When the work is finished: gh pr ready $PR_NUMBER — the full checks run then, once."
+          else
+            echo "::warning title=Back to draft::The pull request could not be turned into a draft; everything runs."
+          fi
+
   pr-scope:
     # Решает, есть ли в PR что-то кроме документации. Сам по себе ничего не
     # проверяет — и именно поэтому он тоже обязателен: если он упадёт, джобы
     # ниже будут ПРОПУЩЕНЫ, а пропуск GitHub засчитывает как успех. Без
     # обязательности сломанный детектор молча открыл бы main для любого кода.
     name: pr-scope
+    needs: back-to-draft
+    # Runs whatever became of the job above, skipped and failed included. GitHub
+    # hands a skip on to every job further down that names no status function of
+    # its own: with this job in between, all the heavy jobs of a ready pull request
+    # were skipped (2027-01-01, run 53138695933; only the summary went red). Hence
+    # `!cancelled()` in each of them, held by ci-static-checks-skipped-on-main.test.ts.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -70,6 +110,7 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           EVENT_ACTION: ${{ github.event.action }}
           EVENT_DRAFT: ${{ github.event.pull_request.draft }}
+          RETURNED_TO_DRAFT: ${{ needs.back-to-draft.outputs.returned }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: bash scripts/ci/pr-draft-state.sh
       - id: scope
@@ -154,7 +195,7 @@ jobs:
     # "Draft" is pr-scope's answer, read from the live pull request — never
     # `github.event.pull_request.draft` here: a stale event skipped this job
     # on a ready pull request (#639). `!= 'true'`, so a missing answer runs it.
-    if: ${{ github.event_name == 'pull_request' && needs.pr-scope.outputs.draft != 'true' && needs.pr-scope.outputs.code == 'true' }}
+    if: ${{ !cancelled() && needs.pr-scope.result == 'success' && github.event_name == 'pull_request' && needs.pr-scope.outputs.draft != 'true' && needs.pr-scope.outputs.code == 'true' }}
     # Public repositories receive the standard 4-vCPU/16-GiB Linux runner.
     # This replaces the temporary Contabo CI pool.
     runs-on: ubuntu-24.04
@@ -626,7 +667,7 @@ jobs:
   static-checks-db-2:
     # Part 2 of the database gates; see static-checks-db for the rules and the cap.
     needs: pr-scope
-    if: ${{ github.event_name == 'pull_request' && needs.pr-scope.outputs.draft != 'true' && needs.pr-scope.outputs.code == 'true' }}
+    if: ${{ !cancelled() && needs.pr-scope.result == 'success' && github.event_name == 'pull_request' && needs.pr-scope.outputs.draft != 'true' && needs.pr-scope.outputs.code == 'true' }}
     runs-on: ubuntu-24.04
     services:
       event-platform-postgres:
@@ -1207,7 +1248,7 @@ jobs:
   static-checks-db-3:
     # Part 3 of the database gates; see static-checks-db for the rules and the cap.
     needs: pr-scope
-    if: ${{ github.event_name == 'pull_request' && needs.pr-scope.outputs.draft != 'true' && needs.pr-scope.outputs.code == 'true' }}
+    if: ${{ !cancelled() && needs.pr-scope.result == 'success' && github.event_name == 'pull_request' && needs.pr-scope.outputs.draft != 'true' && needs.pr-scope.outputs.code == 'true' }}
     runs-on: ubuntu-24.04
     services:
       event-platform-postgres:
@@ -1862,7 +1903,7 @@ jobs:
     # static-checks-db. Pull requests only, on pr-scope's reading, exactly as
     # static-checks-db — see the comment there.
     needs: pr-scope
-    if: ${{ github.event_name == 'pull_request' && needs.pr-scope.outputs.draft != 'true' && needs.pr-scope.outputs.code == 'true' }}
+    if: ${{ !cancelled() && needs.pr-scope.result == 'success' && github.event_name == 'pull_request' && needs.pr-scope.outputs.draft != 'true' && needs.pr-scope.outputs.code == 'true' }}
     runs-on: ubuntu-24.04
     # Measured 2026-11-21…26: the suite 8–14 min, plus 7–13 min of Prisma
     # generate on a pull request that changes the schema. 60, as for its other
@@ -1995,7 +2036,7 @@ jobs:
     # before the merge it guards.
     needs: pr-scope
     # Draft or not is pr-scope's answer, as for static-checks above.
-    if: ${{ (github.event_name == 'push' || needs.pr-scope.outputs.draft != 'true') && needs.pr-scope.outputs.code == 'true' }}
+    if: ${{ !cancelled() && needs.pr-scope.result == 'success' && (github.event_name == 'push' || needs.pr-scope.outputs.draft != 'true') && needs.pr-scope.outputs.code == 'true' }}
     # 60, а не 45: 2026-09-09 один прогон занял 44.7 минуты и умер по таймауту,
     # не напечатав ни строки — а пустой лог от убитого компилятора неотличим от
     # чистого прогона, ровно та ловушка, от которой написан check-typecheck-gate.

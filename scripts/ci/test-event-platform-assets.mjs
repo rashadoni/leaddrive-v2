@@ -662,7 +662,9 @@ assert.ok(
 assert.ok(
   gatedPrJobs.every((name) => /^ {4}if: .*needs\.pr-scope\.outputs\.draft != 'true'/mu.test(prChecksJob(name)))
     && (prChecksWorkflow.match(/needs\.pr-scope\.outputs\.draft != 'true'/g) ?? []).length === gatedPrJobs.length
-    && !/^ {4}if: .*github\.event\.pull_request\.draft/mu.test(prChecksWorkflow)
+    // back-to-draft makes a draft out of a ready pull request; it skips no gate.
+    && prChecksJob("back-to-draft").length > 0
+    && !/^ {4}if: .*github\.event\.pull_request\.draft/mu.test(prChecksWorkflow.replace(prChecksJob("back-to-draft"), ""))
     && prChecksWorkflow.includes("      draft: ${{ steps.draft.outputs.draft }}")
     && prChecksWorkflow.includes("        run: bash scripts/ci/pr-draft-state.sh"),
   "static-checks (both halves and the summary) and typecheck may skip a draft only on pr-scope's reading of the live pull request",

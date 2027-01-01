@@ -51,7 +51,7 @@ beforeEach(() => {
   rmSync(callsPath, { force: true })
 })
 
-type Event = { name?: string; action?: string; draft?: string }
+type Event = { name?: string; action?: string; draft?: string; returned?: string }
 type LivePullRequest = "draft" | "ready" | "unreachable" | "unreachable-once-then-draft" | "nonsense"
 
 function decide(event: Event, live: LivePullRequest) {
@@ -68,6 +68,7 @@ function decide(event: Event, live: LivePullRequest) {
         EVENT_NAME: event.name ?? "pull_request",
         EVENT_ACTION: event.action ?? "",
         EVENT_DRAFT: event.draft ?? "",
+        RETURNED_TO_DRAFT: event.returned ?? "",
         PR_NUMBER: event.name === "push" ? "" : "639",
         PR_DRAFT_RETRY_SLEEP_SECONDS: "0",
         FAKE_GH_MODE: live,
@@ -138,5 +139,36 @@ describe("pr-scope: is the pull request a draft right now", () => {
 
     expect(result.output).toBe("draft=false\n")
     expect(result.apiCalls).toEqual([])
+  })
+
+  it("waits when a new commit has just turned the ready pull request back into a draft", () => {
+    const result = decide({ action: "synchronize", draft: "false", returned: "true" }, "draft")
+
+    expect(result.output).toBe("draft=true\n")
+  })
+
+  it("runs the gate when it was marked ready again in between, or could not be read", () => {
+    expect(decide({ action: "synchronize", draft: "false", returned: "true" }, "ready").output).toBe("draft=false\n")
+    rmSync(outputPath, { force: true })
+    expect(decide({ action: "synchronize", draft: "false", returned: "true" }, "unreachable").output).toBe("draft=false\n")
+  })
+
+  it("runs the gate when the pull request could not be turned into a draft", () => {
+    expect(decide({ action: "synchronize", draft: "false", returned: "" }, "draft").output).toBe("draft=false\n")
+  })
+})
+
+describe("pr-checks.yml: a new commit on a ready pull request", () => {
+  const text = readFileSync(".github/workflows/pr-checks.yml", "utf8")
+  const job = (name: string) => text.split(/^(?= {2}[\w-]+:\n)/m).find((part) => part.startsWith(`  ${name}:\n`)) ?? ""
+
+  it("is turned back into a draft by a job that runs no repository code", () => {
+    expect(job("back-to-draft")).toContain("github.event.action == 'synchronize' && !github.event.pull_request.draft")
+    expect(job("back-to-draft")).not.toMatch(/uses:|scripts\//)
+    expect(text.replace(job("back-to-draft"), "")).not.toMatch(/: write$/m)
+  })
+
+  it("cannot take the required pr-scope down with it", () => {
+    expect(job("pr-scope")).toMatch(/^ {4}if: \$\{\{ !cancelled\(\) \}\}$/m)
   })
 })
