@@ -160,7 +160,12 @@ export function KanbanBoard({ stages, deals, onDealClick, onDealMove, onQuickAdd
   }, [stopAutoScroll])
 
   return (
-    <div className="grid grid-cols-6 gap-3 w-full">
+    // On a phone or a tablet six columns would be ~40 px each: there a stage keeps a readable width, the board is
+    // swiped sideways and the edge of the next stage shows that there is more. From 1024 px — the six columns.
+    <div
+      data-testid="deals-board"
+      className="grid w-full grid-cols-6 gap-3 max-lg:flex max-lg:snap-x max-lg:snap-proximity max-lg:overflow-x-auto max-lg:overflow-y-hidden max-lg:overscroll-x-contain max-lg:pb-2"
+    >
       {stages.map((stage, stageIdx) => {
         const stageDeals = deals.filter((d) => d.stage === stage.name)
         // Итог колонки раньше был `fmtAmount(сумма всех valueAmount)`: он
@@ -177,7 +182,7 @@ export function KanbanBoard({ stages, deals, onDealClick, onDealMove, onQuickAdd
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: stageIdx * 0.05, duration: 0.25 }}
-            className="flex min-w-0 flex-col"
+            className="flex min-w-0 flex-col max-lg:w-[min(300px,84%)] max-lg:shrink-0 max-lg:snap-start"
           >
             {/* Stage header — Ramp style with dots. Sticky so the stage name
                 stays pinned at the top of the scroller while you scroll down a
@@ -189,7 +194,7 @@ export function KanbanBoard({ stages, deals, onDealClick, onDealMove, onQuickAdd
                   className="h-2 w-2 rounded-full flex-shrink-0"
                   style={{ backgroundColor: stage.color }}
                 />
-                <span className="text-xs font-semibold truncate">{stage.displayName}</span>
+                <span className="text-xs font-semibold truncate max-lg:text-sm">{stage.displayName}</span>
                 {stage.hint && <InfoHint text={stage.hint} size={12} />}
                 {/* Счётчик в цвете стадии: единственное место, где цвет что-то
                     значит, раньше сжималось до точки в два пикселя. */}
@@ -202,7 +207,7 @@ export function KanbanBoard({ stages, deals, onDealClick, onDealMove, onQuickAdd
               </div>
               {stageTotal.value > 0 && (
                 <p
-                  className="text-[11px] text-muted-foreground mt-0.5 pl-4 tabular-nums"
+                  className="text-[11px] text-muted-foreground mt-0.5 pl-4 tabular-nums max-lg:text-[13px]"
                   title={stageBuckets.map((b) => formatBucket(b)).join(" · ")}
                 >
                   {formatBucket(stageTotal)}

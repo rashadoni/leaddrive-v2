@@ -1174,7 +1174,7 @@ export default function DealsPage() {
            переключатель режима идёт следом, действия прижаты вправо. */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
         <div className="min-w-0">
-          <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
+          <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2 max-sm:flex-wrap">
             {t("title")}
             <TourReplayButton tourId="deals" />
             <HelpButton slug="deals" variant="label" />
@@ -1187,15 +1187,15 @@ export default function DealsPage() {
         {/* Вкладки и действия — одна группа: при переносе на узком экране они
             уезжают вниз вместе и остаются прижатыми вправо, а не оставляют
             дыру посередине строки. */}
-        <div className="flex flex-wrap items-center gap-2 ml-auto">
-        <div data-crm-tabs="" className="flex border border-border rounded-lg p-1 bg-muted/30 w-fit">
+        <div className="flex flex-wrap items-center gap-2 ml-auto max-sm:w-full">
+        <div data-crm-tabs="" className="flex border border-border rounded-lg p-1 bg-muted/30 w-fit max-sm:w-full">
           {tabs.map(({ mode, Icon, label, tourId }) => (
             <button data-crm-tab="" data-state={tab === mode ? "active" : "inactive"}
               key={mode}
               data-tour-id={tourId}
               onClick={() => setTab(mode)}
               className={cn(
-                "flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-md transition-all",
+                "flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-md transition-all max-sm:flex-auto max-sm:justify-center max-sm:px-1.5 max-sm:[&_svg]:hidden",
                 tab === mode
                   ? "bg-background shadow-sm font-medium text-foreground"
                   : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
@@ -1208,13 +1208,13 @@ export default function DealsPage() {
         </div>
 
         {/* Right controls */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 max-sm:w-full max-sm:flex-wrap">
           {pipelines.length > 1 && (
             <select
               data-tour-id="deals-pipeline-select"
               value={selectedPipelineId}
               onChange={e => setSelectedPipelineId(e.target.value)}
-              className="border border-input rounded-lg py-2 px-3 text-sm bg-background text-foreground cursor-pointer focus:outline-none focus:ring-1 focus:ring-ring"
+              className="border border-input rounded-lg py-2 px-3 text-sm bg-background text-foreground cursor-pointer focus:outline-none focus:ring-1 focus:ring-ring max-sm:min-w-0 max-sm:flex-[1_1_96px] max-sm:px-2"
             >
               {pipelines.map(p => (
                 <option key={p.id} value={p.id}>{p.name}{p.isDefault ? " ★" : ""}</option>
@@ -1225,7 +1225,7 @@ export default function DealsPage() {
             <select
               value={sortBy}
               onChange={e => setSortBy(e.target.value)}
-              className="border border-input rounded-lg py-2 px-3 text-sm bg-background text-foreground cursor-pointer focus:outline-none focus:ring-1 focus:ring-ring"
+              className="border border-input rounded-lg py-2 px-3 text-sm bg-background text-foreground cursor-pointer focus:outline-none focus:ring-1 focus:ring-ring max-sm:min-w-0 max-sm:flex-[1_1_96px] max-sm:px-2"
             >
               <option value="newest">{t("sortNewest")}</option>
               <option value="oldest">{t("sortOldest")}</option>
@@ -1248,7 +1248,7 @@ export default function DealsPage() {
             data-tour-id="deals-new"
             onClick={() => { setEditDeal(undefined); setFormOpen(true) }}
             className={cn(
-              "flex items-center gap-1.5 px-4 py-2 text-sm font-medium transition-colors rounded-lg",
+              "flex items-center gap-1.5 px-4 py-2 text-sm font-medium transition-colors rounded-lg max-sm:flex-auto max-sm:justify-center max-sm:whitespace-nowrap",
               // while the first look carries the filled button, this one is an outline: one filled button a screen
               firstLook ? "border border-border text-foreground hover:bg-muted" : "bg-primary text-primary-foreground hover:bg-primary/90",
             )}

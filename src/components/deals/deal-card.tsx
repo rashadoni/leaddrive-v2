@@ -180,9 +180,9 @@ export function DealCard({ deal, onClick, onDragStart, onDragEnd, isDragging, ro
             title={TRAFFIC_TITLES[light]}
           />
           <div className="flex-1 min-w-0">
-            <p className="font-medium text-xs leading-tight truncate">{deal.name}</p>
+            <p className="font-medium text-xs leading-tight lg:truncate max-lg:line-clamp-2 max-lg:break-words max-lg:text-[15px] max-lg:leading-snug">{deal.name}</p>
             {companyLine && (
-              <p className="text-[10px] text-muted-foreground truncate mt-0.5">{companyLine}</p>
+              <p className="text-[10px] text-muted-foreground truncate mt-0.5 max-lg:text-[13px]">{companyLine}</p>
             )}
           </div>
         </div>
@@ -192,7 +192,7 @@ export function DealCard({ deal, onClick, onDragStart, onDragEnd, isDragging, ro
             {/* Сумма была оранжевой на каждой карточке — тем же цветом, что и
                 кнопка действия и полоса стадий: три разные вещи одним акцентом.
                 Деньги здесь — данные, а не действие. */}
-            <span className="text-xs font-semibold tabular-nums">
+            <span className="text-xs font-semibold tabular-nums max-lg:text-[15px]">
               {formatAmount(deal.valueAmount || 0, deal.currency)}
             </span>
             {deal.probability > 0 && (

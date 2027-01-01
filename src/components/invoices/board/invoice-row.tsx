@@ -46,6 +46,18 @@ const ROW = "relative flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl px
 export const rowClass = (first: boolean, className?: string) => cn(ROW, !first && "before:absolute before:left-[64px] before:right-2 before:top-0 before:h-px before:bg-border @[760px]:before:left-[74px] @[760px]:before:right-3.5", className)
 export const ROW_BUTTON = "order-3 h-10 !rounded-xl px-3 text-[14.5px] @[760px]:order-none @[760px]:w-full max-[759px]:[&_svg]:hidden"
 
+/**
+ * On a phone the menu leaves the list ~270 px: a sum beside the name left two letters of the customer. There the name takes
+ * its whole line, and under it stand the state and, at the right edge, the sum over its button.
+ */
+export const PHONE = {
+  row: "@max-[420px]:grid @max-[420px]:grid-cols-[44px_minmax(0,1fr)_auto]",
+  name: "@max-[420px]:col-span-2",
+  state: "@max-[420px]:col-[1/span_2] @max-[420px]:row-[2/span_2] @max-[420px]:self-start",
+  sum: "@max-[420px]:col-start-3 @max-[420px]:row-start-2",
+  button: "@max-[420px]:col-start-3 @max-[420px]:row-start-3",
+} as const
+
 const ACT: Record<BoardRow["group"], InvoiceAct | null> = { late: "remind", wait: "pay", draft: "send", paid: null, off: null }
 // A question is answered on the invoice itself; who says they have paid or named a day is not reminded.
 const actOf = (row: BoardRow): InvoiceAct | null => (saysNow(row) ? (row.said!.kind === "question" ? null : row.said!.passed ? "remind" : "pay") : ACT[row.group])
@@ -70,21 +82,21 @@ export function InvoiceRow({ row, first, open, canWrite, shipped, onOpen, onDone
   const href = `/invoices/${row.id}`
   return (
     <>
-      <div className={rowClass(first)} data-testid="invoice-row" data-invoice={row.id} data-group={row.group}>
+      <div className={rowClass(first, PHONE.row)} data-testid="invoice-row" data-invoice={row.id} data-group={row.group}>
         <Face name={row.customer.name} />
-        <Link href={href} className="group min-w-[33%] flex-1 basis-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <Link href={href} className={cn("group min-w-[33%] flex-1 basis-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", PHONE.name)}>
           <b className="block truncate text-[15.5px] font-semibold underline-offset-4 group-hover:underline">{row.customer.name ?? t("noCustomer")}</b>
-          <span className="flex min-w-0 items-center gap-1.5 text-[13.5px] leading-snug text-muted-foreground">
+          <span className="flex min-w-0 items-center gap-1.5 text-[13.5px] leading-snug text-muted-foreground @max-[420px]:flex-wrap">
             {row.recurring && <Repeat className="h-3.5 w-3.5 shrink-0" aria-label={t("state.bySchedule")} />}
             <span className="truncate">{row.number} · {row.title}</span>
             {shipped !== null && row.group !== "draft" && <ShipmentBadge shipped={shipped} />}
           </span>
         </Link>
-        <div className="order-2 min-w-0 flex-[1_1_calc(100%-176px)] @[760px]:order-none">
+        <div className={cn("order-2 min-w-0 flex-[1_1_calc(100%-176px)] @[760px]:order-none", PHONE.state)}>
           <b className={cn("flex items-center gap-2 text-[14.5px] font-semibold", toneOf(row))}><i aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-current" />{state.title}</b>
           {state.sub && <span className="block truncate text-[13.5px] leading-snug text-muted-foreground">{state.sub}</span>}
         </div>
-        <div className="order-1 text-right tabular-nums @[760px]:order-none">
+        <div className={cn("order-1 text-right tabular-nums @[760px]:order-none", PHONE.sum)}>
           <b className="whitespace-nowrap text-[16.5px] font-bold tracking-tight">{money(owed ? row.balance : row.total, row.currency)}</b>
           {part && <>
             <span className="block whitespace-nowrap text-[13px] text-muted-foreground">{t("leftOf", { total: money(row.total, row.currency) })}</span>
@@ -92,10 +104,10 @@ export function InvoiceRow({ row, first, open, canWrite, shipped, onOpen, onDone
           </>}
         </div>
         {act
-          ? <Button variant="outline" data-crm-color-role={act === "remind" ? "status" : undefined} data-testid={`row-${act}`} aria-expanded={open === act} onClick={() => onOpen(open === act ? null : act)} className={cn(ROW_BUTTON, act === "remind" && "border-orange-200 bg-orange-50 text-orange-800 hover:border-orange-700 hover:bg-orange-50 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300", open === act && "border-orange-700 text-orange-800 dark:text-orange-300")}>
+          ? <Button variant="outline" data-crm-color-role={act === "remind" ? "status" : undefined} data-testid={`row-${act}`} aria-expanded={open === act} onClick={() => onOpen(open === act ? null : act)} className={cn(ROW_BUTTON, PHONE.button, act === "remind" && "border-orange-200 bg-orange-50 text-orange-800 hover:border-orange-700 hover:bg-orange-50 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300", open === act && "border-orange-700 text-orange-800 dark:text-orange-300")}>
               {act === "remind" ? <Bell aria-hidden /> : act === "pay" ? <Check aria-hidden /> : <Send aria-hidden />}{t(`act.${act}`)}
             </Button>
-          : <Button asChild variant="outline" className={ROW_BUTTON}><Link href={href}><Eye aria-hidden />{t("act.open")}</Link></Button>}
+          : <Button asChild variant="outline" className={cn(ROW_BUTTON, PHONE.button)}><Link href={href}><Eye aria-hidden />{t("act.open")}</Link></Button>}
       </div>
       {open && <div className="mx-1 mb-2.5 mt-0.5 rounded-2xl bg-muted/60 p-4 @container @[760px]:mx-2 @[760px]:p-5"><InvoiceForm key={`${row.id}-${open}`} act={open} invoice={actionOf(row)} onClose={() => onOpen(null)} onDone={() => { onOpen(null); onDone() }} /></div>}
     </>
