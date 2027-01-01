@@ -1,22 +1,8 @@
 name: HRM tenant capability UI evidence
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-    paths:
-      - ".github/workflows/hrm-tenant-capability-ui.yml"
-      - "scripts/hrm-tenant-capability-ui-browser-evidence.mjs"
-      - "scripts/hrm-crm-withdrawal-browser-evidence.mjs"
-      - "src/lib/crm-product-availability.ts"
-      - "src/app/(dashboard)/settings/users/page.tsx"
-      - "src/app/(dashboard)/settings/roles/page.tsx"
-      - "scripts/ci/fixtures/hrm-tenant-capability-ui.sql"
-      - "src/app/admin/tenants/**"
-      - "src/app/api/v1/admin/tenants/**"
-      - "src/lib/admin-sidebar-catalog.ts"
-      - "src/lib/workforce/default-configuration-provisioning.ts"
-      - "src/__tests__/hrm-tenant-capability-ui.test.ts"
-      - "src/__tests__/api-admin-tenant-workforce-metadata.test.ts"
+  # Not on pull requests (owner, 2027-01-01): the night runs it on main (scripts/ci/nightly-module-checks.mjs) and a red
+  # night is told in Telegram. On a branch: gh workflow run hrm-tenant-capability-ui.yml --ref <branch>.
   workflow_dispatch:
     inputs:
       head_sha:

@@ -1,0 +1,9 @@
+# Installed by scripts/ci/install-nightly-checks-timer.sh.
+[Unit]
+Description=Tell Telegram when the night of leaddrive-v2 module checks was red
+
+[Service]
+Type=oneshot
+Environment=PATH=@PATH@
+ExecStart=@NODE@ %h/.local/share/ld-nightly-checks/nightly-report.mjs
+TimeoutStartSec=3min
