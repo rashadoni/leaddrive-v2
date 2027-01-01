@@ -1009,7 +1009,7 @@ pgDescribe("MTM sign-in by a WhatsApp code on a real Postgres", () => {
     const ask = () => call(forgotPassword, "forgot-password", { email })
     const tokenOf = (index: number) => {
       expect(recoveryMail.messages[index]).toMatchObject({ organizationId: company, to: email })
-      const token = recoveryMail.messages[index].html.match(/reset-password\?token=([a-zA-Z0-9_-]+)/)?.[1]
+      const token = recoveryMail.messages[index].html.match(/reset-password#token=([a-zA-Z0-9_-]+)/)?.[1]
       expect(token).toEqual(expect.any(String)); return token as string
     }
     const redeem = (token: string) => call(redeemPassword, "reset-password", { token, password: "Fictional-Email-Changed-2026!" })

@@ -3,23 +3,14 @@
 import { useState, useEffect } from "react"
 import Link from "next/link"
 import { useTranslations } from "next-intl"
+import { useLinkToken } from "@/lib/client/link-token"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Eye, EyeOff, CheckCircle, XCircle, Loader2 } from "lucide-react"
 
-/**
- * The link's token stands after «#», which a browser never sends. Letters sent before 2027-01-02 have it after «?»: it is
- * moved at once, or every next request would carry it to the server as the page it came from.
- */
-function tokenOfLink(): string | null {
-  const old = new URLSearchParams(window.location.search).get("token")
-  if (old) window.history.replaceState(null, "", `${window.location.pathname}#token=${encodeURIComponent(old)}`)
-  return old ?? new URLSearchParams(window.location.hash.slice(1)).get("token")
-}
-
 export default function SetPasswordPage() {
-  const [token, setToken] = useState<string | null>(null)
+  const token = useLinkToken()
   const t = useTranslations("portal")
 
   const [verifying, setVerifying] = useState(true)
@@ -37,8 +28,7 @@ export default function SetPasswordPage() {
   const [success, setSuccess] = useState(false)
 
   useEffect(() => {
-    const token = tokenOfLink()
-    setToken(token)
+    if (token === undefined) return
     if (!token) {
       setTokenError(t("invalidLink"))
       setVerifying(false)
@@ -58,12 +48,8 @@ export default function SetPasswordPage() {
       })
       .catch(() => setTokenError(t("linkExpired")))
       .finally(() => setVerifying(false))
-    // Once: the link is what the page was opened with. Another link pasted into this tab changes only the part after «#».
-    const reopen = () => window.location.reload()
-    window.addEventListener("hashchange", reopen)
-    return () => window.removeEventListener("hashchange", reopen)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [token])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
