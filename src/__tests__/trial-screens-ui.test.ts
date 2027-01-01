@@ -354,7 +354,7 @@ describe("the sign-up page", () => {
     expect(posts(FINISH)).toEqual([])
     await type("start-password", CHOSEN)
     await click("start-finish")
-    expect(posts(FINISH)).toEqual([{ invite: "row.9.mac", password: CHOSEN }])
+    expect(posts(FINISH)).toEqual([{ invite: "row.9.mac", password: CHOSEN, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }])
 
     // Nobody is sent a temporary password: the page signs in with the one just set, and enters.
     expect(entry.signIns).toHaveLength(1)

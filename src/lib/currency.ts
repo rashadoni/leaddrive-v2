@@ -7,6 +7,7 @@ export const CURRENCY_SYMBOLS: Record<string, string> = {
   AZN: "₼", USD: "$", EUR: "€", GBP: "£", RUB: "₽", PLN: "zł",
   TRY: "₺", JPY: "¥", CNY: "¥", CHF: "Fr", SEK: "kr", NOK: "kr",
   CAD: "CA$", AUD: "A$", INR: "₹", BRL: "R$", KRW: "₩",
+  GEL: "₾", KZT: "₸", UAH: "₴", ILS: "₪",
 }
 
 /**

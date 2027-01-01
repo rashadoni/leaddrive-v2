@@ -51,7 +51,7 @@ export function bodyOf(change: FactChange, vat: FinanceSettingsData["invoice"]["
   const { payer, ...fields } = change
   const body: Record<string, unknown> = Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, typeof value === "string" ? value.trim() : value]))
   if (typeof body.bankAccount === "string") body.bankAccount = body.bankAccount.replace(/\s+/g, "")
-  if (payer === true) Object.assign(body, { taxRegime: "vat", defaultTaxRate: (vat.rate || 18) / 100 })
+  if (payer === true) Object.assign(body, { taxRegime: "vat", defaultTaxRate: vat.rate / 100 })
   // A company on the simplified tax stays on it: it pays no VAT either.
   if (payer === false) Object.assign(body, { taxRegime: vat.regime === "simplified" ? "simplified" : "no_vat", defaultTaxRate: 0 })
   return body

@@ -1,5 +1,5 @@
 /**
- * POST /api/v1/public/trial/finish  body: { invite, password }
+ * POST /api/v1/public/trial/finish  body: { invite, password, timezone? }
  *
  * The last step, open only after the owner's «allow» (src/lib/access-gate): the invite from the letter
  * and the password the person sets make the company (src/lib/trial/signup-store.ts). The page signs in
@@ -20,9 +20,9 @@ const PER_ADDRESS = { maxRequests: 5, windowSeconds: 10 * 60 }
 export async function POST(req: NextRequest) {
   const limited = trialSlowDown(await consumePublicRateLimit("trial-finish", clientIp(req), PER_ADDRESS), PER_ADDRESS.windowSeconds)
   if (limited) return limited
-  const body = (await req.json().catch(() => null)) as { invite?: unknown; password?: unknown } | null
+  const body = (await req.json().catch(() => null)) as { invite?: unknown; password?: unknown; timezone?: unknown } | null
   try {
-    const outcome = await finishTrial({ invite: body?.invite, password: body?.password })
+    const outcome = await finishTrial({ invite: body?.invite, password: body?.password, browserZone: body?.timezone })
     switch (outcome.kind) {
       case "bad_invite":
         return trialAnswer(401, { success: false, code: "INVITE_OVER" })

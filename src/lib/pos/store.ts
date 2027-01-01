@@ -11,6 +11,7 @@
  * receipt of its own that names the one it returns.
  */
 import { Prisma } from "@prisma/client"
+import { unsaidVatRate } from "@/lib/country/profile"
 import { prisma } from "@/lib/prisma"
 import { containsInsensitive } from "@/lib/list-view"
 import { resolveOrgDefaultCurrency } from "@/lib/org-default-currency"
@@ -50,8 +51,8 @@ export async function posContext(orgId: string): Promise<PosContext> {
   ])
   const invoice = ((organization?.settings ?? {}) as { invoice?: Record<string, unknown> }).invoice ?? {}
   const rate = invoice.defaultTaxRate
-  // The company's default rate (Settings → Invoices, the set-up helper's tax step); unsaid — a payer's 18 %.
-  const vatPct = typeof rate === "number" && rate >= 0 && rate <= 1 ? Math.round(rate * 10000) / 100 : 18
+  // The company's default rate (Settings → Invoices, the set-up helper's tax step); unsaid — a payer's 18 %, nothing abroad.
+  const vatPct = typeof rate === "number" && rate >= 0 && rate <= 1 ? Math.round(rate * 10000) / 100 : unsaidVatRate(organization?.settings) * 100
   return {
     currency,
     vatPct,

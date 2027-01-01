@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { z } from "zod"
+import { unsaidVatRate } from "@/lib/country/profile"
 import { prisma } from "@/lib/prisma"
 import { withRls, withRlsAuth } from "@/lib/with-rls"
 import { resolveOrgDefaultCurrency } from "@/lib/org-default-currency"
@@ -96,7 +97,7 @@ export const GET = withRls(async (_req, { orgId }) => {
     const invoiceSettings = stored ? forPage(orgId, stored) : {
       numberPrefix: "INV-",
       defaultPaymentTerms: "net30",
-      defaultTaxRate: 0.18,
+      defaultTaxRate: unsaidVatRate(settings),
       // Nothing configured yet: show what new invoices will start in — the
       // organisation's base currency — not the deployment's constant.
       defaultCurrency: await resolveOrgDefaultCurrency(orgId),

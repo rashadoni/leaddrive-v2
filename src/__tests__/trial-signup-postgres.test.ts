@@ -597,7 +597,20 @@ async function solvedCheck() {
     expect((await askOwner(ticket, "emma@example.com")).status).toBe(200)
     expect(await bypass(() => prisma.trialSignup.findFirst({ where: { phone: "+447700900022" } }))).toMatchObject({ companyName: "Example Trading Ltd", voen: null, registryState: null, abroadCountry: "GB" })
     expect(lettersTo("info@leaddrivecrm.org").at(-1)!.html).toContain("Из-за рубежа: Великобритания")
-    await bypass(() => prisma.trialSignup.deleteMany({ where: { phone: "+447700900022" } }))
+
+    // Allowed, it starts with its own country: pounds and London's clock, in Routes and Personnel too, and no 18 % unasked.
+    expect((await decide(ownersToken("Example Trading Ltd"), "allow")).status).toBe(200)
+    expect((await setPassword(inviteOf("emma@example.com").searchParams.get("go")!, PASSWORD)).status).toBe(200)
+    const [abroad] = await orgNamed("Example Trading Ltd")
+    expect(abroad.settings).toMatchObject({ country: "GB", timezone: "Europe/London", language: "en" })
+    expect(await bypass(() => prisma.currency.findMany({ where: { organizationId: abroad.id }, select: { code: true, symbol: true, isBase: true } }))).toEqual([{ code: "GBP", symbol: "£", isBase: true }])
+    expect(await bypass(() => prisma.mtmSetting.findMany({ where: { organizationId: abroad.id, key: "timezone" }, select: { value: true } }))).toEqual([{ value: "Europe/London" }])
+    await bypass(async () => {
+      await prisma.trialSignup.deleteMany({ where: { phone: "+447700900022" } })
+      await prisma.tenantProvisioningStep.deleteMany({ where: { organizationId: abroad.id } })
+      await prisma.tenantProvisioningRun.deleteMany({ where: { organizationId: abroad.id } })
+      await prisma.organization.delete({ where: { id: abroad.id } })
+    })
   })
 
   it("the company is the trial's: the plan, its limits, what was ticked and nothing more, fourteen days, an administrator who signs in", async () => {
@@ -617,6 +630,7 @@ async function solvedCheck() {
     expect(Date.parse(state.endsAt) - Date.parse(state.startedAt)).toBe(14 * DAY)
     expect(Math.abs(Date.parse(state.startedAt) - Date.now())).toBeLessThan(120_000)
     expect(organization.settings).toMatchObject({ language: "az", timezone: "Asia/Baku" })
+    expect(organization.settings).not.toHaveProperty("country")
     // A company created from today on starts with «AI müştərini xatırlayır» on (lib/inbox/ai-memory);
     // the ones that existed before keep it off until their administrator switches it.
     expect(organization.settings).toMatchObject({ inboxAiMemory: { enabled: true } })

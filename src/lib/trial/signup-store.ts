@@ -368,7 +368,7 @@ export type TrialFinishOutcome =
  * of the last button — or two tabs with one invite — end in one company.
  */
 export async function finishTrial(
-  input: { invite: unknown; password: unknown },
+  input: { invite: unknown; password: unknown; browserZone?: unknown },
   now: Date = new Date(),
 ): Promise<TrialFinishOutcome> {
   const secret = trialSecret()
@@ -379,7 +379,7 @@ export async function finishTrial(
 
   const row = await runWithRlsBypass(() => prisma.trialSignup.findUnique({
     where: { id: rowId },
-    select: { id: true, phone: true, companyName: true, personName: true, wants: true, locale: true, email: true, cameFrom: true, decision: true, madeOrganizationId: true, ownerLeadId: true },
+    select: { id: true, phone: true, companyName: true, personName: true, wants: true, locale: true, email: true, cameFrom: true, decision: true, madeOrganizationId: true, ownerLeadId: true, abroadCountry: true },
   }))
   if (!row?.email || row.decision !== "ALLOWED") return { kind: "bad_invite" }
   const email: string = row.email
@@ -433,6 +433,8 @@ export async function finishTrial(
       channels: modules.channels,
       provisionedBy: SELF_SIGNUP,
       idempotencyKey: `trial:${row.id}`,
+      country: row.abroadCountry,
+      browserZone: typeof input.browserZone === "string" ? input.browserZone : null,
       selfSignup: {
         passwordHash,
         adminPhone: row.phone,

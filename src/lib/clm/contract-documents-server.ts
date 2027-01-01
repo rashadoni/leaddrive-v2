@@ -4,6 +4,7 @@
  * contract, both sides, the invoice an act closes. Runs inside the route's
  * tenant scope.
  */
+import { unsaidVatRate } from "@/lib/country/profile"
 import { prisma } from "@/lib/prisma"
 import { companySigner } from "@/lib/company-signer"
 import { toNumber, type DocumentFacts, type DocumentKind, type DocumentLine } from "@/lib/clm/contract-documents"
@@ -156,7 +157,7 @@ export function invoiceSettingsOf(org: { name: string; settings: unknown } | nul
   const settings = (org?.settings ?? {}) as Record<string, unknown>
   const inv = (settings.invoice ?? {}) as Record<string, unknown>
   const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null)
-  const rate = typeof inv.defaultTaxRate === "number" && inv.defaultTaxRate >= 0 && inv.defaultTaxRate <= 1 ? inv.defaultTaxRate : 0.18
+  const rate = typeof inv.defaultTaxRate === "number" && inv.defaultTaxRate >= 0 && inv.defaultTaxRate <= 1 ? inv.defaultTaxRate : unsaidVatRate(settings)
   // who signs — the settings page's signer, else the director an older save named (src/lib/company-signer.ts)
   const signer = companySigner(inv)
   return { ourName: text(inv.companyName) ?? org?.name ?? "", ourDirector: signer.name, ourDirectorTitle: signer.title, defaultVatRate: rate }

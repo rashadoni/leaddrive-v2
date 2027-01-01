@@ -1,5 +1,6 @@
 import { companyAddress, type Brand } from "@/lib/brand"
 import { productLineOf } from "@/lib/product-line"
+import { COUNTRY_SETTING, HOME_COUNTRY, startingCurrencies, zoneFor } from "@/lib/country/profile"
 import { switchAttendanceOn } from "@/lib/mtm/attendance-feature"
 import { prisma } from "@/lib/prisma"
 import { runWithRlsBypass } from "@/lib/rls-context"
@@ -59,6 +60,12 @@ export interface TenantInput {
   taskTypes?: Array<{ name: string; displayName: string; color: string; sortOrder: number }>
   eventTypes?: Array<{ name: string; displayName: string; color: string; sortOrder: number }>
   currencies?: Array<{ code: string; name: string; symbol: string; exchangeRate: number; isBase?: boolean }>
+  /**
+   * Where the company works, two letters (src/lib/country/profile.ts). Abroad it starts with its own clock and money;
+   * unsaid or Azerbaijan — as every company before 2027-01-01. `browserZone` is what the person's own browser says.
+   */
+  country?: string | null
+  browserZone?: string | null
   /** Stable key for the additive post-create bootstrap. */
   idempotencyKey?: string
   /** Tenant-owned identity used for subject-bound AI and monitoring. */
@@ -304,6 +311,8 @@ export async function provisionTenant(input: TenantInput): Promise<ProvisionResu
   const tempPassword = self ? "" : generateTempPassword()
   const passwordHash = self ? self.passwordHash : await bcrypt.hash(tempPassword, 12)
   const addons = self ? self.addons : planDefaults.addons
+  const abroad = input.country && input.country !== HOME_COUNTRY ? input.country : null
+  const timezone = abroad ? zoneFor(abroad, input.browserZone) : DEFAULT_ORGANIZATION_TIMEZONE
 
   // Create everything in a transaction (Prisma P2002 = unique constraint = slug or email taken)
   let result
@@ -330,10 +339,10 @@ export async function provisionTenant(input: TenantInput): Promise<ProvisionResu
         // Клиенты — в Баку. Без пояса сервер считает время по UTC, на 4 часа
         // позади: голосовые отчёты брали «сегодня» с 4 утра. 2026-11-09 пояс
         // не был задан ни у одной организации; владелец: «Да, пояс Баку».
-        // The zone is written last: whatever else a self-registered company's settings start with, it is Baku.
+        // The zone is written last: whatever else a self-registered company's settings start with, it is Baku — or, abroad, its own.
         // A new company's inbox AI remembers its customers from the first day (lib/inbox/ai-memory);
         // companies that existed before 2026-12-22 keep it off until an administrator switches it on.
-        settings: { [AI_MEMORY_SETTINGS_KEY]: AI_MEMORY_FOR_NEW_ORGANIZATION, ...(self?.settings ?? {}), timezone: DEFAULT_ORGANIZATION_TIMEZONE },
+        settings: { [AI_MEMORY_SETTINGS_KEY]: AI_MEMORY_FOR_NEW_ORGANIZATION, ...(self?.settings ?? {}), timezone, ...(abroad ? { [COUNTRY_SETTING]: abroad } : {}) },
       },
     })
 
@@ -351,7 +360,7 @@ export async function provisionTenant(input: TenantInput): Promise<ProvisionResu
     })
 
     // 3. Create pipeline + stages (custom from wizard if provided, else DEFAULT_*)
-    const scaffolding = resolveScaffolding(input)
+    const scaffolding = resolveScaffolding(abroad && !input.currencies ? { ...input, currencies: startingCurrencies(abroad) } : input)
     const defaultPipeline = await tx.pipeline.create({
       data: { organizationId: organization.id, name: "Sales Pipeline", isDefault: true, sortOrder: 0 },
     })
@@ -386,6 +395,9 @@ export async function provisionTenant(input: TenantInput): Promise<ProvisionResu
     for (const c of scaffolding.currencies) {
       await tx.currency.create({ data: { organizationId: organization.id, ...c } })
     }
+
+    // 5b. Routes and Personnel keep a clock of their own (`MTM_SETTING_DEFAULTS.timezone`, Baku): abroad it is the company's.
+    if (abroad) await tx.mtmSetting.create({ data: { organizationId: organization.id, key: "timezone", value: timezone } })
 
     // 6. Create MTM agent if the effective module set includes MTM (features ∪ addon→module).
     // Keyed off effective modules, NOT the plan name, so custom plans with an mtm addon work.
