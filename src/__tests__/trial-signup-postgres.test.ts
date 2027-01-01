@@ -965,8 +965,9 @@ async function solvedCheck() {
     const count = (funnel: typeof week, step: string) => funnel.steps.find((row) => row.step === step)!.count
     expect([count(week, "open"), count(week, "press"), count(month, "open")]).toEqual([3, 1, 4])
     expect(month.sources).toEqual([{ source: "instagram", count: 3 }, { source: "google", count: 1 }])
-    // Two companies were made; the first was moved to a plan.
-    expect([count(week, "started"), count(week, "paid")]).toEqual([2, 1])
+    // Four companies were made here by a registration; all but the second are off the trial by now: the first was moved
+    // to a plan, and the cases above made clients of the one for Personnel alone and of the one found after a lost answer.
+    expect([count(week, "started"), count(week, "paid")]).toEqual([4, 3])
     expect(count(week, "asked")).toBeGreaterThanOrEqual(count(week, "allowed"))
     expect(count(week, "allowed")).toBeGreaterThanOrEqual(2)
     expect(count(await readSiteFunnels(new Date(now.getTime() + 40 * DAY)).then((later) => later[1]), "asked")).toBe(0)
