@@ -111,16 +111,16 @@ export function InvoiceBoard() {
     <div role="tablist" aria-label={t("title")} className="inline-flex gap-1 rounded-[13px] bg-[#e4e1de] p-1 max-[640px]:w-full max-[480px]:grid max-[480px]:grid-cols-2 dark:bg-muted">
       {(["bills", "customers", "monthly", "reconcile"] as const).map((id) => (
         <button key={id} type="button" role="tab" data-crm-color-role="toggle" data-testid={`view-${id}`} aria-selected={view === id} onClick={() => { setTyped(""); pick({ view: id === "bills" ? null : id, group: null, age: null, currency: null, period: null }) }}
-          className={cn("min-h-10 flex-auto whitespace-nowrap rounded-[10px] px-3 text-[14.5px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-4", view === id ? "bg-card text-foreground shadow-sm dark:bg-white/15" : "text-muted-foreground hover:text-foreground")}
+          className={cn("min-h-10 flex-auto whitespace-nowrap rounded-[10px] px-3 text-[14.5px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-4 max-[480px]:min-w-0 max-[480px]:whitespace-normal max-[480px]:px-1.5 max-[480px]:text-sm max-[480px]:leading-tight max-[480px]:[overflow-wrap:anywhere]", view === id ? "bg-card text-foreground shadow-sm dark:bg-white/15" : "text-muted-foreground hover:text-foreground")}
         >{t(`view.${id}`)}</button>
       ))}
     </div>
   )
 
   return (
-    <div className="grid gap-4 @container" data-testid="invoice-board">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 @container" data-testid="invoice-board">
       <header className="flex flex-wrap items-center gap-2">
-        <h1 className="mr-auto flex items-center gap-2 text-2xl font-bold tracking-tight @max-[1080px]:basis-full">{t("title")}<TourReplayButton tourId="invoices" /><HelpButton slug={reconcile ? "invoices-reconcile" : monthly ? "invoices-recurring" : "invoices"} variant="label" /></h1>
+        <h1 className="mr-auto flex items-center gap-2 max-[640px]:flex-wrap text-2xl font-bold tracking-tight @max-[1080px]:basis-full">{t("title")}<TourReplayButton tourId="invoices" /><HelpButton slug={reconcile ? "invoices-reconcile" : monthly ? "invoices-recurring" : "invoices"} variant="label" /></h1>
         {!bare && <Button variant="ghost" className="h-11 !rounded-xl text-[15px]" aria-expanded={guide} data-testid="board-guide" onClick={() => setGuide(!guide)}><CircleHelp aria-hidden />{t("guide.name")}</Button>}
         {!bare && <>
           {!own && <>
