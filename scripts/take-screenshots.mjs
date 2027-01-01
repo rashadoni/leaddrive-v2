@@ -16,7 +16,7 @@ const {
 async function main() {
   const browser = await puppeteer.launch({
     executablePath: CHROME_PATH,
-    headless: "new",
+    headless: true,
     args: ["--no-sandbox", "--window-size=1920,1080"],
     defaultViewport: { width: 1920, height: 1080, deviceScaleFactor: 2 },
   })
