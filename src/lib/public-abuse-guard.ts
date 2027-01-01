@@ -2,6 +2,7 @@ import {
   getPublicGuardRedisConnection,
   waitForPublicGuardRedis,
 } from "@/lib/public-abuse-redis"
+import { addressNetwork } from "@/lib/request-ip"
 
 const REDIS_TIMEOUT_MS = 750
 const MAX_MEMORY_KEYS = 10_000
@@ -218,7 +219,7 @@ async function identifierHash(
 ): Promise<string> {
   const value = mode === "exact"
     ? identifier || "unknown"
-    : identifier.trim().toLowerCase() || "unknown"
+    : addressNetwork(identifier.trim().toLowerCase()) || "unknown"
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))
   return Array.from(new Uint8Array(digest))
     .map((byte) => byte.toString(16).padStart(2, "0"))

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { clientIp, isCloudflareIp } from "@/lib/request-ip"
+import { addressNetwork, clientIp, clientNetwork, isCloudflareIp } from "@/lib/request-ip"
 
 function request(headers: Record<string, string>) {
   return { headers: new Headers(headers) }
@@ -41,6 +41,22 @@ describe("clientIp", () => {
       "cf-connecting-ip": "203.0.113.13",
       "x-forwarded-for": "203.0.113.14",
     }))).toBe("unknown")
+  })
+})
+
+describe("what an attempts limit counts", () => {
+  it("counts one IPv6 subscriber once, whichever of its addresses asks", () => {
+    const from = (address: string) => clientNetwork(request({ "x-real-ip": "2606:4700::1234", "cf-connecting-ip": address }))
+    expect(from("2001:db8:0:7::1")).toBe("2001:db8:0:7::/64")
+    expect(from("2001:DB8:0:7:ffff:1:2:3")).toBe(from("2001:db8:0:7::1"))
+    expect(from("2001:db8:0:8::1")).not.toBe(from("2001:db8:0:7::1"))
+  })
+
+  it("leaves IPv4, also in IPv6 writing, and everything that is no address as it is", () => {
+    expect(addressNetwork("203.0.113.10")).toBe("203.0.113.10")
+    expect(addressNetwork("::ffff:203.0.113.10")).toBe("203.0.113.10")
+    expect(addressNetwork("unknown")).toBe("unknown")
+    expect(addressNetwork("user@example.com")).toBe("user@example.com")
   })
 })
 

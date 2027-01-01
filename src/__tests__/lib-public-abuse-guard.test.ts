@@ -34,6 +34,13 @@ describe("public abuse guard", () => {
     vi.unstubAllEnvs()
   })
 
+  it("counts a whole IPv6 network as one address", async () => {
+    const policy = { maxRequests: 1, windowSeconds: 60 }
+    expect((await consumePublicRateLimit("web-lead:ip", "2001:db8:0:7::1", policy)).allowed).toBe(true)
+    expect((await consumePublicRateLimit("web-lead:ip", "2001:db8:0:7::2", policy)).allowed).toBe(false)
+    expect((await consumePublicRateLimit("web-lead:ip", "2001:db8:0:8::1", policy)).allowed).toBe(true)
+  })
+
   it("fails closed in production when the shared Redis store is unavailable", async () => {
     vi.stubEnv("NODE_ENV", "production")
 

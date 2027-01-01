@@ -139,3 +139,19 @@ export function clientIp(req: RequestWithHeaders): string {
 
   return nginxPeer
 }
+
+/**
+ * What an attempts limit counts. One IPv6 subscriber is given a whole /64 — 2^64 addresses to rotate through — so it is
+ * counted as one network, like the single IPv4 address an office shares. Logs and audit rows keep the full address.
+ */
+export function addressNetwork(ip: string): string {
+  const value = ip.includes(":") ? parseIpv6(ip) : null
+  if (value === null) return ip
+  const low = Number(value & BigInt(0xffffffff))
+  // ::ffff:a.b.c.d is an IPv4 address in IPv6 writing.
+  if (value >> BigInt(32) === BigInt(0xffff)) return [24, 16, 8, 0].map((shift) => (low >>> shift) & 0xff).join(".")
+  const prefix = value >> BigInt(64)
+  return `${[48, 32, 16, 0].map((shift) => ((prefix >> BigInt(shift)) & BigInt(0xffff)).toString(16)).join(":")}::/64`
+}
+
+export const clientNetwork = (req: RequestWithHeaders): string => addressNetwork(clientIp(req))

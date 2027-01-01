@@ -4,12 +4,12 @@ import { runWithTenant } from "@/lib/rls-context"
 import { portalCompaniesOfEmail } from "@/lib/portal-companies"
 import { createPortalToken } from "@/lib/portal-auth"
 import bcrypt from "bcryptjs"
-import { checkRateLimit, hashForRateLimit } from "@/lib/rate-limit"
+import { checkRateLimit } from "@/lib/rate-limit"
+import { asksFromAnotherSite, portalPasswordLimits, rememberPortalDevice } from "@/lib/portal-login-guard"
 import { readJsonRequestWithinLimit } from "@/lib/request-body-limit"
 import { z } from "zod"
 import { clientIp } from "@/lib/request-ip"
 
-const PORTAL_LOGIN_RATE_LIMIT = { maxRequests: 5, windowMs: 60_000 }
 const MAX_PORTAL_LOGIN_BODY_SIZE = 8 * 1024
 const PortalLoginSchema = z.object({
   email: z.string().trim().toLowerCase().max(320).email(),
@@ -27,6 +27,7 @@ function invalidCredentials() {
 
 // POST /api/v1/public/portal-auth — login with email + password
 export async function POST(req: NextRequest) {
+  if (asksFromAnotherSite(req)) return NextResponse.json({ error: "Forbidden" }, { status: 403 })
   const requestBody = await readJsonRequestWithinLimit(req, MAX_PORTAL_LOGIN_BODY_SIZE)
   if (!requestBody.ok) {
     return NextResponse.json(
@@ -108,14 +109,12 @@ export async function POST(req: NextRequest) {
     return invalidCredentials()
   }
 
-  // Middleware supplies the coarse per-IP public bucket. This second bucket is
-  // keyed by the target principal as well, so rotating source IPs cannot turn
-  // one portal account into an unbounded bcrypt workload. Hash the composite
-  // key so email and tenant identifiers never enter the in-memory limiter/logs.
+  // The proxy's public limit is per network; this one is per account as well, so
+  // many networks cannot turn one portal account into an unbounded bcrypt load.
   // On the common address it is charged before anybody is looked up: an unknown
   // address meets the same wall, so the 429 does not say who is a customer.
-  const principalKey = await hashForRateLimit(`portal-login:${orgId ?? "any"}:${normalizedEmail}`)
-  if (!checkRateLimit(`portal-login:${principalKey}`, PORTAL_LOGIN_RATE_LIMIT)) {
+  const limits = await portalPasswordLimits(req, orgId ?? "any", normalizedEmail)
+  if (!limits.every(([key, config]) => checkRateLimit(key, config))) {
     return NextResponse.json(
       { error: "Слишком много попыток входа. Попробуйте позже." },
       { status: 429, headers: { "Retry-After": "60" } },
@@ -197,6 +196,7 @@ async function signInTo(orgId: string, normalizedEmail: string, password: string
     },
   })
   res.cookies.set("portal-token", token, { httpOnly: true, secure: true, path: "/", maxAge: 86400 * 7, sameSite: "lax" })
+  rememberPortalDevice(res, normalizedEmail)
   return res
   }) // end runWithTenant (tenant-scoped handler body)
 }
