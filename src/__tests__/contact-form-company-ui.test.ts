@@ -4,6 +4,8 @@ import { act, createElement } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+const reader = vi.hoisted(() => ({ role: "admin" }))
+vi.mock("next-auth/react", () => ({ useSession: () => ({ data: { user: { role: reader.role } } }) }))
 vi.mock("next-intl", () => ({
   useLocale: () => "ru",
   useTranslations: () => (key: string, values?: Record<string, unknown>) => (values ? `${key} ${JSON.stringify(values)}` : key),
@@ -201,5 +203,38 @@ describe("the company in the contact form", () => {
     }
     expect(words).toEqual(expect.arrayContaining(["brand", "category", "categoryVip", "categoryRegular", "website", "social"]))
     expect(document.querySelector<HTMLInputElement>("input#brand")!.placeholder).toBe("")
+  })
+})
+
+describe("the portal in the contact form", () => {
+  const customer = { id: "c-1", fullName: "Aynur Məmmədova", email: "aynur@customer.test", portalAccessEnabled: true }
+  const notice = () => document.querySelector('[data-testid="portal-email-notice"]')?.textContent ?? null
+  const portalSwitch = () => document.querySelector<HTMLInputElement>("input#portalAccess")!
+  const typeEmail = (text: string) => act(async () => {
+    const input = document.querySelector<HTMLInputElement>("input#email")!
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, text)
+    input.dispatchEvent(new Event("input", { bubbles: true }))
+  })
+  afterEach(() => { reader.role = "admin" })
+
+  it("tells an employee before he saves that a new e-mail closes the customer's portal", async () => {
+    reader.role = "sales"
+    await render(customer)
+    expect(portalSwitch().disabled).toBe(true)
+    expect(notice()).toBeNull()
+    await typeEmail("other@customer.test")
+    expect(notice()).toBe("portalEmailNotice")
+    await typeEmail("AYNUR@customer.test ")
+    expect(notice()).toBeNull()
+  })
+
+  it("tells an administrator that the old password stops working, and says nothing about a contact without the portal", async () => {
+    await render(customer)
+    expect(portalSwitch().disabled).toBe(false)
+    await typeEmail("other@customer.test")
+    expect(notice()).toBe("portalEmailNoticeAdmin")
+    await render({ ...customer, id: "c-2", portalAccessEnabled: false })
+    await typeEmail("third@customer.test")
+    expect(notice()).toBeNull()
   })
 })

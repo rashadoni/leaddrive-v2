@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
-import { runWithTenant, runWithRlsBypass } from "@/lib/rls-context"
+import { runWithTenant } from "@/lib/rls-context"
+import { portalCompaniesOfEmail } from "@/lib/portal-companies"
 import { createPortalToken } from "@/lib/portal-auth"
 import bcrypt from "bcryptjs"
 import { checkRateLimit, hashForRateLimit } from "@/lib/rate-limit"
@@ -59,6 +60,7 @@ export async function POST(req: NextRequest) {
     .map((value) => value.toLowerCase())
 
   let orgId: string | null = null
+  let unscoped = false
   if (hasTrustedTenantSlug) {
     // Fail closed if the trusted header is malformed or either supported body
     // alias disagrees. In particular, do this before any contact lookup or
@@ -97,23 +99,12 @@ export async function POST(req: NextRequest) {
     })
     orgId = org?.id ?? null
   } else {
-    // App/localhost compatibility fallback: resolve an otherwise unscoped
-    // login by the eligible contact. Tenant-host requests never reach this.
-    const contact = await runWithRlsBypass(() =>
-      prisma.contact.findFirst({
-        where: {
-          email: normalizedEmail,
-          isActive: true,
-          portalAccessEnabled: true,
-          organization: { isActive: true },
-        },
-        select: { organizationId: true },
-      })
-    )
-    orgId = contact?.organizationId ?? null
+    // The common address names no company: the password is tried in every one that has this customer, below.
+    orgId = null
+    unscoped = true
   }
 
-  if (!orgId) {
+  if (!orgId && !unscoped) {
     return invalidCredentials()
   }
 
@@ -121,7 +112,9 @@ export async function POST(req: NextRequest) {
   // keyed by the target principal as well, so rotating source IPs cannot turn
   // one portal account into an unbounded bcrypt workload. Hash the composite
   // key so email and tenant identifiers never enter the in-memory limiter/logs.
-  const principalKey = await hashForRateLimit(`portal-login:${orgId}:${normalizedEmail}`)
+  // On the common address it is charged before anybody is looked up: an unknown
+  // address meets the same wall, so the 429 does not say who is a customer.
+  const principalKey = await hashForRateLimit(`portal-login:${orgId ?? "any"}:${normalizedEmail}`)
   if (!checkRateLimit(`portal-login:${principalKey}`, PORTAL_LOGIN_RATE_LIMIT)) {
     return NextResponse.json(
       { error: "Слишком много попыток входа. Попробуйте позже." },
@@ -129,7 +122,16 @@ export async function POST(req: NextRequest) {
     )
   }
 
-  // RLS phase 2 — all remaining login work runs tenant-scoped.
+  const companies = orgId ? [orgId] : await portalCompaniesOfEmail(normalizedEmail, "set")
+  for (const company of companies) {
+    const entered = await signInTo(company, normalizedEmail, password, req)
+    if (entered) return entered
+  }
+  return invalidCredentials()
+}
+
+/** RLS phase 2 — one company, tenant-scoped. Null: no such customer there, or not their password. */
+async function signInTo(orgId: string, normalizedEmail: string, password: string, req: NextRequest): Promise<NextResponse | null> {
   return await runWithTenant(orgId, async () => {
   // SECURITY: Scope email lookup to the resolved organization
   const contact = await prisma.contact.findFirst({
@@ -138,18 +140,15 @@ export async function POST(req: NextRequest) {
       organizationId: orgId,
       isActive: true,
       portalAccessEnabled: true,
+      portalPasswordHash: { not: null },
       organization: { isActive: true },
     },
     include: { company: true },
   })
-  if (!contact || !contact.portalAccessEnabled || !contact.portalPasswordHash) {
-    return invalidCredentials()
-  }
+  if (!contact || !contact.portalAccessEnabled || !contact.portalPasswordHash) return null
 
   const valid = await bcrypt.compare(password, contact.portalPasswordHash)
-  if (!valid) {
-    return invalidCredentials()
-  }
+  if (!valid) return null
 
   // Update last login
   await prisma.contact.update({
