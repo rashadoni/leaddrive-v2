@@ -119,7 +119,8 @@ export const WALL_GROUPS: Readonly<Record<string, readonly WallGroupDef[]>> = {
   ],
   personnel: [
     { id: "day", work: ["personnelToday", "personnelTimesheet", "personnelLeave", "personnelExplanations"] },
-    { id: "people", work: ["personnelPeople", "personnelPositions", "personnelHiring", "personnelPayroll", "personnelDocuments", "personnelProperty", "personnelAnnouncements", "personnelAnalytics", "personnelReports"], setup: ["personnelCompany", "personnelSettings"] },
+    { id: "people", work: ["personnelPeople", "personnelPositions", "personnelHiring", "personnelPayroll", "personnelDocuments", "personnelProperty", "personnelAnnouncements"] },
+    { id: "results", work: ["personnelAnalytics", "personnelReports"], setup: ["personnelCompany", "personnelSettings"] },
   ],
   hrm: [
     { id: "day", work: ["workforceToday", "workforceRequests", "workforceCalendar", "workforceExceptions"], setup: ["workforceConfiguration"] },
@@ -137,17 +138,32 @@ export const WALL_GROUPS: Readonly<Record<string, readonly WallGroupDef[]>> = {
   ],
   // «Склад»: the documents a day is made of, then the reports and the directories the documents pick from (ERP cards 016–019).
   warehouse: [
-    { id: "documents", work: ["warehousePanel", "warehouseEqaime", "warehouseReceipts", "warehouseSales", "warehouseReturns", "warehouseProduction", "warehouseRequisitions", "warehouseTransfers", "warehouseSupply", "warehouseReserved", "warehousePrices", "warehouseLabels"] },
+    { id: "documents", work: ["warehousePanel", "warehouseEqaime", "warehouseReceipts", "warehouseSales", "warehouseReturns", "warehouseProduction", "warehouseRequisitions", "warehouseTransfers"] },
+    { id: "stock", work: ["warehouseSupply", "warehouseReserved", "warehousePrices", "warehouseLabels"] },
     { id: "stocktaking", work: ["warehouseStocktakings", "warehouseSurpluses", "warehouseWriteoffs", "warehouseOpeningStock"] },
     { id: "reports", work: ["warehouseStockReport", "warehouseTurnoverReport", "warehouseMovementReport", "warehouseNegativeReport", "warehouseCheckReport"] },
     { id: "directories", work: ["warehouseNomenclature", "warehouseWarehouses", "warehouseCounterparties"] },
   ],
-  // «Бухгалтерия»: what the accountant watches and writes, then what the books answer (ERP cards 019, 024, 027, 028).
+  // «Бухгалтерия»: money, then debts and taxes, the end of the month (owner 2027-01-01, docs/mockups/menu-section-tiles).
   accounting: [
-    { id: "books", work: ["accountingPanel", "accountingContracts", "accountingBank", "accountingCash", "accountingVat", "accountingWages", "accountingAccountable", "accountingCurrency", "accountingLanded", "accountingAssets", "accountingProfit", "accountingMonth", "accountingOperations"], setup: ["accountingSettings"] },
-    { id: "reports", work: ["accountingReports", "accountingEqaime"] },
+    { id: "money", work: ["accountingBank", "accountingCash", "accountingAccountable", "accountingCurrency"] },
+    { id: "debts", work: ["accountingContracts", "accountingWages", "accountingVat", "accountingProfit"] },
+    { id: "month", work: ["accountingMonth", "accountingReports", "accountingEqaime", "accountingOperations"] },
+    { id: "assets", work: ["accountingAssets", "accountingLanded"] },
+    { id: "panel", work: ["accountingPanel"], setup: ["accountingSettings"] },
+  ],
+  // The organization's own settings, unfolded from the strip under the blocks.
+  settings: [
+    { id: "company", work: ["organizationSettings", "setupHelper", "billingSettings", "marketplace"] },
+    { id: "people", work: ["users", "rolesSettings", "fieldPermissions", "securitySettings", "auditLogSettings"] },
+    { id: "connections", work: ["channelsNav", "smtp", "integrations", "apiKeys", "mcpConnect", "customDomainsSettings"] },
+    { id: "auto", work: ["aiAutomation", "aiSpend", "workflows", "workflowTemplates"] },
+    { id: "view", work: ["customFieldsSettings", "notificationSettings", "dashboardSettings"] },
   ],
 }
+
+/** Where «open the module» leads when it is not the first section of the first group. */
+const WALL_HOME: Readonly<Record<string, string>> = { accounting: "accountingPanel" }
 
 /** The organization's settings are not a module tile: they are the strip under the blocks. */
 export const WALL_SETTINGS_GROUP = "Settings"
@@ -178,7 +194,7 @@ export interface WallModule {
   sections: WallSection[]
   /** The same sections gathered by what one comes to do; empty for a module without groups (`WALL_GROUPS`). */
   groups: WallGroup[]
-  /** Where «open the module» leads: its first working section. */
+  /** Where «open the module» leads: its first working section, or the one `WALL_HOME` names. */
   home: NavItem
 }
 
@@ -190,6 +206,8 @@ export interface WallBlock {
 export interface ModuleWall {
   blocks: WallBlock[]
   settings: NavItem[]
+  /** The same settings gathered by what they are about. */
+  settingsGroups: WallGroup[]
 }
 
 export function isSetupHref(href: string): boolean {
@@ -302,7 +320,7 @@ export function buildModuleWall(items: readonly NavItem[]): ModuleWall {
     if (groups.length === 0) return { id, block, group, sections, groups, home: sections[0].item }
     const work = groups.flatMap((g) => g.work)
     const ordered = [...work, ...groups.flatMap((g) => g.setup)]
-    return { id, block, group, sections: ordered, groups, home: ordered[0].item }
+    return { id, block, group, sections: ordered, groups, home: (ordered.find((s) => s.item.tKey === WALL_HOME[id]) ?? ordered[0]).item }
   }
 
   const blocks: WallBlock[] = WALL_BLOCK_ORDER.map((id) => ({ id, modules: [] }))
@@ -316,7 +334,41 @@ export function buildModuleWall(items: readonly NavItem[]): ModuleWall {
     if (built) blockOf("industry").modules.push(built)
   }
 
-  return { blocks: blocks.filter((block) => block.modules.length > 0), settings }
+  return {
+    blocks: blocks.filter((block) => block.modules.length > 0),
+    settings,
+    settingsGroups: settings.length > 0 ? gather(WALL_GROUPS.settings, settings.map((item) => ({ item, setup: false }))) : [],
+  }
+}
+
+/** A row of section tiles is twelve parts wide and holds at most four of them. */
+const ROW_PARTS = 12
+const ROW_TILES = 4
+
+/**
+ * How wide each of `count` tiles is, so that no row is left with a hole: five are 3 + 2,
+ * seven are 4 + 3, nine are 3 + 3 + 3.
+ */
+export function tileSpans(count: number): number[] {
+  const rows = Math.ceil(count / ROW_TILES)
+  return Array.from({ length: rows }, (_, row) => Math.floor(count / rows) + (row < count % rows ? 1 : 0))
+    .flatMap((inRow) => Array<number>(inRow).fill(ROW_PARTS / inRow))
+}
+
+/**
+ * How wide each group is: neighbours that fill one row together share it (2 + 2, 1 + 3),
+ * every other group takes the whole width.
+ */
+export function groupSpans(counts: readonly number[]): number[] {
+  const spans: number[] = []
+  for (let i = 0; i < counts.length; i++) {
+    const pair = counts[i] + (counts[i + 1] ?? ROW_TILES)
+    if (pair <= ROW_TILES) {
+      spans.push((ROW_PARTS * counts[i]) / pair, (ROW_PARTS * counts[i + 1]) / pair)
+      i++
+    } else spans.push(ROW_PARTS)
+  }
+  return spans
 }
 
 /** The file of a module's icon; a group without a module of its own gets the common one. */

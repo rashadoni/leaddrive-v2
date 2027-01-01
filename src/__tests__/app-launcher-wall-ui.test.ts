@@ -131,7 +131,7 @@ describe("«Bütün modullar»: the wall of modules", () => {
     expect(tile("contracts")!.getAttribute("aria-expanded")).toBe("true")
     expect(text(panel())).toContain("Müqavilələr")
     expect(text(panel())).toContain("Modulu aç")
-    const links = [...panel()!.querySelectorAll<HTMLAnchorElement>("a.mw-sec")].map((a) => a.getAttribute("href"))
+    const links = [...panel()!.querySelectorAll<HTMLAnchorElement>("a.mw-sec-tile")].map((a) => a.getAttribute("href"))
     expect(links).toContain("/contracts")
     expect(links).toContain("/contracts/templates")
     // The sections row follows its own block, not the end of the page.
@@ -140,7 +140,7 @@ describe("«Bütün modullar»: the wall of modules", () => {
     // Another module takes the row over; the same one pressed again folds it.
     await click(tile("sales"))
     expect(tile("contracts")!.getAttribute("aria-expanded")).toBe("false")
-    expect(panel()!.querySelector('a.mw-sec[href="/deals"]')).toBeTruthy()
+    expect(panel()!.querySelector('a.mw-sec-tile[href="/deals"]')).toBeTruthy()
     await click(tile("sales"))
     expect(panel()).toBeNull()
   })
@@ -151,34 +151,50 @@ describe("«Bütün modullar»: the wall of modules", () => {
     const groups = [...panel()!.querySelectorAll<HTMLElement>("[data-group]")]
     expect(groups.map((g) => text(g.querySelector("h4")))).toEqual(["Yeni müştəri tapmaq", "Satışı aparmaq", "Planı və nəticəni görmək"])
     const hrefs = (g: HTMLElement, setup: boolean) =>
-      [...g.querySelectorAll(`a.mw-sec[data-setup="${setup}"]`)].map((a) => a.getAttribute("href"))
+      [...g.querySelectorAll(`a.mw-sec-tile[data-setup="${setup}"]`)].map((a) => a.getAttribute("href"))
     expect(hrefs(groups[0], false)).toEqual(["/leads", "/ai-scoring"])
     expect(hrefs(groups[0], true)).toEqual(["/settings/web-to-lead", "/settings/lead-rules"])
     expect(text(groups[2])).toContain("Dövr ərzində nə dəyişdi")
-    expect(text(groups[2])).toContain("Tənzimləmə")
+    expect([...groups[2].querySelectorAll('[role="img"]')].map((mark) => mark.getAttribute("aria-label"))).toEqual(["Tənzimləmə", "Tənzimləmə"])
 
     await click(tile("field"))
-    const setup = [...panel()!.querySelectorAll('a.mw-sec[data-setup="true"]')].map((a) => a.getAttribute("href"))
+    const setup = [...panel()!.querySelectorAll('a.mw-sec-tile[data-setup="true"]')].map((a) => a.getAttribute("href"))
     expect(setup).toContain("/mtm/settings")
+  })
+
+  it("draws every section as a tile with a picture of its own (owner 2027-01-01)", async () => {
+    await mount()
+    await click(tile("accounting"))
+    const tiles = [...panel()!.querySelectorAll<HTMLElement>("a.mw-sec-tile")]
+    expect(tiles).toHaveLength(16)
+    const pictures = tiles.map((a) => a.querySelector("img")!.getAttribute("src"))
+    expect(new Set(pictures).size).toBe(16)
+    const bank = panel()!.querySelector('a.mw-sec-tile[href="/accounting/bank"]')!
+    expect(bank.querySelector("img")!.getAttribute("src")).toBe("/icons/accounting/bank.svg")
+    expect(text(bank)).toContain("Bank hesablarımızda nə qədər pul var")
+    expect([...panel()!.querySelectorAll("h4")].map((h) => text(h)))
+      .toEqual(["Pul", "Borclar və vergilər", "Ayın sonu və hesabatlar", "Əmlak və gömrük", "Panel və sazlanmalar"])
+    // «Modulu aç» still leads to the panel, though money stands first.
+    expect(panel()!.querySelector("a.mw-btn-main")!.getAttribute("href")).toBe("/accounting")
   })
 
   it("a small module stays one list, its set-up pages after the working ones", async () => {
     await mount()
     await click(tile("boards"))
     expect(panel()!.querySelector("[data-group]")).toBeNull()
-    const links = [...panel()!.querySelectorAll("a.mw-sec")].map((a) => a.getAttribute("data-setup"))
+    const links = [...panel()!.querySelectorAll("a.mw-sec-tile")].map((a) => a.getAttribute("data-setup"))
     expect(links).toEqual(["false", "false", "true"])
   })
 
   it("following a section closes the wall and remembers the visit; the star only pins", async () => {
     await mount()
     await click(tile("contracts"))
-    const star = panel()!.querySelector('a.mw-sec[href="/contracts/templates"]')!.parentElement!.querySelector("button.mw-pin")
+    const star = panel()!.querySelector('a.mw-sec-tile[href="/contracts/templates"]')!.parentElement!.querySelector("button.mw-pin")
     await click(star)
     expect(prefs.toggled).toEqual(["/contracts/templates"])
     expect(closed).toEqual([])
 
-    await click(panel()!.querySelector('a.mw-sec[href="/contracts/templates"]'))
+    await click(panel()!.querySelector('a.mw-sec-tile[href="/contracts/templates"]'))
     expect(prefs.visited).toEqual(["/contracts/templates"])
     expect(closed).toEqual([false])
   })
@@ -224,7 +240,8 @@ describe("«Bütün modullar»: the wall of modules", () => {
     expect(strip.querySelector('a[href="/settings/users"]')).toBeTruthy()
     const all = [...strip.querySelectorAll("button")].find((b) => /^Bütün parametrlər · \d+$/.test(text(b)))
     await click(all)
-    expect(panel()!.querySelectorAll("a.mw-sec").length).toBeGreaterThan(10)
+    expect(panel()!.querySelectorAll("a.mw-sec-tile").length).toBeGreaterThan(10)
+    expect(text(panel()!.querySelector("h4"))).toBe("Şirkət")
     expect(strip.nextElementSibling).toBe(panel())
   })
 
@@ -234,7 +251,7 @@ describe("«Bütün modullar»: the wall of modules", () => {
     await mount()
     const chips = [...screen().querySelectorAll<HTMLAnchorElement>('[data-testid="module-wall-shortcuts"] a')]
     expect(chips.map((a) => a.getAttribute("href"))).toEqual(["/deals", "/contracts"])
-    expect(chips[0].querySelector("img")!.getAttribute("src")).toBe("/icons/modules/sales.svg")
+    expect(chips[0].querySelector("img")!.getAttribute("src")).toBe("/icons/sections/deal.svg")
   })
 
   it("draws nothing the role may not open: a seller without settings gets no settings strip", async () => {

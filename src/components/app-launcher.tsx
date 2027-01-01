@@ -10,7 +10,8 @@
  *
  * Three levels, one screen: opaque blocks over the person's live wallpaper → the
  * modules of a block, each with its own icon → the sections of the module that
- * was pressed, as a full row under its pair of blocks. What goes where is
+ * was pressed, each a tile with its own picture too (owner 2027-01-01, mock
+ * `docs/mockups/menu-section-tiles`), as a full row under its pair of blocks. What goes where is
  * `src/lib/module-wall.ts`; the entries are the ones the sidebar already shows
  * this person (`accessibleNavItems`), so the wall grants nothing.
  */
@@ -29,9 +30,10 @@ import { usePageBrand } from "@/components/brand-context"
 import { menuAtAddress } from "@/lib/brand-menu"
 import { accessibleNavItems, isMenuEntry, type NavItem, type OrgNavContext } from "@/lib/nav-items"
 import {
-  buildModuleWall, foldWallText, moduleIconSrc, WALL_SETTINGS_FIRST,
+  buildModuleWall, foldWallText, groupSpans, moduleIconSrc, tileSpans, WALL_SETTINGS_FIRST,
   type WallGroup, type WallModule, type WallSection,
 } from "@/lib/module-wall"
+import { sectionIconSrc } from "@/lib/section-icons"
 import { useLauncherPrefs } from "@/contexts/launcher-prefs-context"
 import { useWallpaper } from "@/hooks/use-wallpaper"
 
@@ -158,13 +160,14 @@ export function AppLauncher({ org, open, onOpenChange, userName, className }: Ap
   const moduleName = (m: WallModule) => (m.group ? t(`groups.${m.group}`) : tw(`modules.${m.id}.name`))
   const moduleDesc = (m: WallModule) => (m.group ? "" : tw(`modules.${m.id}.desc`))
 
-  /** Which icon stands for a section: its module's. */
+  /** A section's own picture; one nobody has drawn yet carries its module's. */
   const iconByHref = useMemo(() => {
     const map = new Map<string, string>()
-    for (const m of modules) for (const s of m.sections) map.set(s.item.href, moduleIconSrc(m.id))
-    for (const item of wall.settings) map.set(item.href, moduleIconSrc(SETTINGS_ID))
+    for (const m of modules) for (const s of m.sections) map.set(s.item.href, sectionIconSrc(s.item.tKey) ?? moduleIconSrc(m.id))
+    for (const item of wall.settings) map.set(item.href, sectionIconSrc(item.tKey) ?? moduleIconSrc(SETTINGS_ID))
     return map
   }, [modules, wall.settings])
+  const sectionIcon = (href: string) => iconByHref.get(href) ?? moduleIconSrc("group:")
   const byHref = useMemo(() => new Map(items.map((item) => [item.href, item])), [items])
 
   const shortcuts = [...favorites, ...recents.filter((href) => !favorites.includes(href))]
@@ -194,13 +197,13 @@ export function AppLauncher({ org, open, onOpenChange, userName, className }: Ap
       }
       for (const { item } of m.sections) {
         if ([item.tKey, ...(item.searchKeys ?? [])].some((key) => has(t(key)))) {
-          found.push({ key: `s:${item.href}`, href: item.href, icon: moduleIconSrc(m.id), name: sectionName(item), sub: name })
+          found.push({ key: `s:${item.href}`, href: item.href, icon: sectionIcon(item.href), name: sectionName(item), sub: name })
         }
       }
     }
     for (const item of wall.settings) {
       if ([item.tKey, ...(item.searchKeys ?? [])].some((key) => has(t(key)))) {
-        found.push({ key: `s:${item.href}`, href: item.href, icon: moduleIconSrc(SETTINGS_ID), name: sectionName(item), sub: tw("settings") })
+        found.push({ key: `s:${item.href}`, href: item.href, icon: sectionIcon(item.href), name: sectionName(item), sub: tw("settings") })
       }
     }
     return found
@@ -239,34 +242,30 @@ export function AppLauncher({ org, open, onOpenChange, userName, className }: Ap
     )
   }
 
-  const sectionRow = ({ item, setup }: WallSection) => {
+  /** One section: the same kind of tile as a module's. A page where things are set up says so with a small mark. */
+  const sectionTile = ({ item, setup }: WallSection, span: number) => {
     const desc = sectionDesc(item)
     return (
-      <li key={item.href} className="mw-sec-row">
-        <Link className="mw-sec" href={item.href} data-setup={setup} title={desc || undefined} onClick={(e) => onFollow(e, item.href)}>
-          <span className="mw-sec-text">
-            <b>{sectionName(item)}</b>
-            {desc ? <small>{desc}</small> : null}
+      <li key={item.href} className="mw-sec-cell" style={{ "--mw-span": span } as CSSProperties}>
+        <Link className="mw-tile mw-sec-tile" href={item.href} data-setup={setup} onClick={(e) => onFollow(e, item.href)}>
+          <span className="mw-ico"><ModuleIcon src={sectionIcon(item.href)} size={34} /></span>
+          <span className="mw-tile-text">
+            <span className="mw-tile-name">{sectionName(item)}</span>
+            {desc ? <span className="mw-tile-desc">{desc}</span> : null}
           </span>
         </Link>
+        {setup ? <span className="mw-setup-mark" role="img" aria-label={tw("groupSetup")} title={tw("groupSetup")}><SlidersHorizontal aria-hidden="true" /></span> : null}
         {pin(item.href)}
       </li>
     )
   }
-  /** A set-up page under the work it belongs to: one quiet line, what it is for is in the tooltip. */
-  const setupRow = ({ item }: WallSection) => (
-    <li key={item.href} className="mw-sec-row">
-      <Link className="mw-sec mw-sec-quiet" href={item.href} data-setup="true" title={sectionDesc(item) || undefined} onClick={(e) => onFollow(e, item.href)}>
-        {sectionName(item)}
-      </Link>
-      {pin(item.href)}
-    </li>
-  )
-  const setupHeading = <h5><SlidersHorizontal aria-hidden="true" />{tw("groupSetup")}</h5>
+  const sectionTiles = (sections: WallSection[]) => {
+    const spans = tileSpans(sections.length)
+    return <ul className="mw-sec-tiles">{sections.map((section, index) => sectionTile(section, spans[index]))}</ul>
+  }
 
   const panel = (id: string, name: string, desc: string, sections: WallSection[], home: NavItem, groups: WallGroup[] = []) => {
-    const work = sections.filter((s) => !s.setup)
-    const setup = sections.filter((s) => s.setup)
+    const spans = groupSpans(groups.map((group) => group.work.length + group.setup.length))
     return (
       <section
         ref={panelRef}
@@ -291,22 +290,15 @@ export function AppLauncher({ org, open, onOpenChange, userName, className }: Ap
           </div>
         </div>
         {groups.length > 1 ? (
-          <div className="mw-groups" style={{ "--mw-groups": groups.length } as CSSProperties}>
-            {groups.map((group) => (
-              <div key={group.id} className="mw-group" data-group={group.id}>
+          <div className="mw-groups">
+            {groups.map((group, index) => (
+              <div key={group.id} className="mw-group" data-group={group.id} style={{ "--mw-span": spans[index] } as CSSProperties}>
                 <h4>{tw(`groups.${id}.${group.id}`)}</h4>
-                <ul>{group.work.map(sectionRow)}</ul>
-                {group.setup.length > 0 ? <div className="mw-group-setup">{setupHeading}<ul>{group.setup.map(setupRow)}</ul></div> : null}
+                {sectionTiles([...group.work, ...group.setup])}
               </div>
             ))}
           </div>
-        ) : (
-          <div className="mw-secs">
-            {work.length > 0 ? <ul className="mw-sec-list">{work.map(sectionRow)}</ul> : null}
-            {setup.length > 0 && work.length > 0 ? setupHeading : null}
-            {setup.length > 0 ? <ul className="mw-sec-list">{setup.map(work.length > 0 ? setupRow : sectionRow)}</ul> : null}
-          </div>
-        )}
+        ) : sectionTiles(sections)}
       </section>
     )
   }
@@ -385,7 +377,7 @@ export function AppLauncher({ org, open, onOpenChange, userName, className }: Ap
                       <span className="mw-recent-label">{tw("recent")}</span>
                       {shortcuts.map((item) => (
                         <Link key={item.href} className="mw-chip" href={item.href} onClick={(e) => onFollow(e, item.href)}>
-                          <ModuleIcon src={iconByHref.get(item.href) ?? moduleIconSrc("group:")} size={22} />
+                          <ModuleIcon src={sectionIcon(item.href)} size={22} />
                           {sectionName(item)}
                         </Link>
                       ))}
@@ -507,7 +499,7 @@ export function AppLauncher({ org, open, onOpenChange, userName, className }: Ap
                         </div>
                       </section>
                       {opened?.id === SETTINGS_ID
-                        ? panel(SETTINGS_ID, tw("settings"), tw("settingsDesc"), wall.settings.map((item) => ({ item, setup: false })), wall.settings[0])
+                        ? panel(SETTINGS_ID, tw("settings"), tw("settingsDesc"), wall.settings.map((item) => ({ item, setup: false })), wall.settings[0], wall.settingsGroups)
                         : null}
                     </>
                   ) : null}

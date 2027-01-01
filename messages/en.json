@@ -58578,12 +58578,23 @@
       "warehouse": {
         "reports": "Reports",
         "stocktaking": "Stocktaking and stock",
-        "documents": "Documents",
+        "documents": "Goods in and out",
+        "stock": "Stock levels and prices",
         "directories": "Directories"
       },
       "accounting": {
-        "books": "Books",
-        "reports": "Reports"
+        "money": "Money",
+        "debts": "Debts and taxes",
+        "month": "Month end and reports",
+        "assets": "Assets and customs",
+        "panel": "Panel and settings"
+      },
+      "settings": {
+        "company": "Company",
+        "people": "Users and security",
+        "connections": "Channels and connections",
+        "auto": "AI and automation",
+        "view": "Fields, notifications, dashboard"
       },
       "sales": {
         "find": "Find a customer",
@@ -58620,7 +58631,8 @@
       },
       "personnel": {
         "day": "Every day",
-        "people": "People and results"
+        "people": "Employees",
+        "results": "Results and settings"
       },
       "hrm": {
         "day": "Every day",
