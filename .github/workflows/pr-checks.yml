@@ -37,12 +37,46 @@ env:
   NODE_VERSION: "24"
 
 jobs:
+  back-to-draft:
+    # A change is checked once, when it is finished (owner, 2027-01-01). A commit
+    # pushed to a ready pull request turns it back into a draft: the run under way
+    # is cancelled, as before, and the heavy jobs wait for «ready for review»
+    # instead of starting over. Nearly half of the checks' time was such repeats.
+    # No checkout and no repository code: this is the only job here that may write.
+    # Not done (a fork, Dependabot, no answer) — the pull request stays ready and
+    # everything runs, as it did.
+    name: back-to-draft
+    if: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' && !github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      pull-requests: write
+    outputs:
+      returned: ${{ steps.convert.outputs.returned }}
+    steps:
+      - id: convert
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_ID: ${{ github.event.pull_request.node_id }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          answer="$(gh api graphql -f id="$PR_ID" -f query='mutation($id: ID!) { convertPullRequestToDraft(input: {pullRequestId: $id}) { pullRequest { isDraft } } }' --jq '.data.convertPullRequestToDraft.pullRequest.isDraft')" || answer=""
+          if [ "$answer" = true ]; then
+            echo "returned=true" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Back to draft::A new commit came. When the work is finished: gh pr ready $PR_NUMBER — the full checks run then, once."
+          else
+            echo "::warning title=Back to draft::The pull request could not be turned into a draft; everything runs."
+          fi
+
   pr-scope:
     # Решает, есть ли в PR что-то кроме документации. Сам по себе ничего не
     # проверяет — и именно поэтому он тоже обязателен: если он упадёт, джобы
     # ниже будут ПРОПУЩЕНЫ, а пропуск GitHub засчитывает как успех. Без
     # обязательности сломанный детектор молча открыл бы main для любого кода.
     name: pr-scope
+    needs: back-to-draft
+    # Runs whatever became of the job above, skipped and failed included.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -70,6 +104,7 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           EVENT_ACTION: ${{ github.event.action }}
           EVENT_DRAFT: ${{ github.event.pull_request.draft }}
+          RETURNED_TO_DRAFT: ${{ needs.back-to-draft.outputs.returned }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: bash scripts/ci/pr-draft-state.sh
       - id: scope

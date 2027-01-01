@@ -89,7 +89,8 @@ describe("pr-checks static-checks is redundant on a main push", () => {
     // джобы на готовом PR; пропуск GitHub засчитал как успех. Поэтому джобы
     // спрашивают pr-scope, который читает живой PR (поведение —
     // ci-pr-draft-state.test.ts), а событию на слово не верит ни одна.
-    const jobIfs = jobNames(prChecks).map((name) => jobIf(jobBlock(prChecks, name)))
+    // `back-to-draft` is asked by nobody's gate: it makes the draft, it does not skip for one.
+    const jobIfs = jobNames(prChecks).filter((name) => name !== "back-to-draft").map((name) => jobIf(jobBlock(prChecks, name)))
     expect(jobIfs.filter((condition) => condition.includes("github.event.pull_request.draft"))).toEqual([])
     expect(jobIf(typecheck)).toBe(
       "${{ (github.event_name == 'push' || needs.pr-scope.outputs.draft != 'true') && needs.pr-scope.outputs.code == 'true' }}",
