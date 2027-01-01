@@ -34715,6 +34715,7 @@
       "sharingLive": "Canlı paylaşılır",
       "pausedByAgent": "Operator tərəfindən fasilə verildi",
       "sharingExplain": "Operator seçdiyiniz ekranı, tabı və ya pəncərəni görür.",
+      "pausedExplain": "Fasilə zamanı ekranınız operatora göndərilmir.",
       "stopSharing": "Paylaşmağı dayandır",
       "ended": "Sessiya bitdi. Bu tabı təhlükəsiz şəkildə bağlaya bilərsiniz.",
       "cancelled": "Hələ heç nə seçməmisiniz. Ekran, tab və ya pəncərə seçmək üçün «Təkrar» düyməsinə basın.",
@@ -58573,12 +58574,23 @@
       "warehouse": {
         "reports": "Hesabatlar",
         "stocktaking": "İnventarlaşdırma və qalıqlar",
-        "documents": "Sənədlər",
+        "documents": "Mal hərəkəti",
+        "stock": "Qalıq və qiymət",
         "directories": "Məlumat kitabçaları"
       },
       "accounting": {
-        "books": "Uçot",
-        "reports": "Hesabatlar"
+        "money": "Pul",
+        "debts": "Borclar və vergilər",
+        "month": "Ayın sonu və hesabatlar",
+        "assets": "Əmlak və gömrük",
+        "panel": "Panel və sazlanmalar"
+      },
+      "settings": {
+        "company": "Şirkət",
+        "people": "İstifadəçilər və təhlükəsizlik",
+        "connections": "Kanallar və qoşulmalar",
+        "auto": "AI və avtomatlaşdırma",
+        "view": "Sahələr, bildirişlər, panel"
       },
       "sales": {
         "find": "Yeni müştəri tapmaq",
@@ -58615,7 +58627,8 @@
       },
       "personnel": {
         "day": "Hər gün",
-        "people": "Əməkdaşlar və nəticə"
+        "people": "Əməkdaşlar",
+        "results": "Nəticə və parametrlər"
       },
       "hrm": {
         "day": "Hər gün",

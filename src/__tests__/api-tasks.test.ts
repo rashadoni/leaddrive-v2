@@ -187,6 +187,23 @@ describe("GET /api/v1/tasks", () => {
     expect(unscoped.status).toBe(400)
   })
 
+  // The boards read a thousand at a time; counting the same tasks again was the database's most frequent heavy work.
+  it("counts the tasks only when the page cannot say itself how many there are", async () => {
+    vi.mocked(getSession).mockResolvedValue(SESSION as any)
+    vi.mocked(prisma.task.count).mockResolvedValue(41)
+    const total = async (rows: number, query: string) => {
+      vi.mocked(prisma.task.count).mockClear()
+      vi.mocked(prisma.task.findMany).mockResolvedValue(Array.from({ length: rows }, (_, i) => ({ id: `t${i}`, title: "Task" })) as any)
+      const body = await (await GET(makeRequest(`http://localhost/api/v1/tasks?${query}`))).json()
+      return [body.data.total, vi.mocked(prisma.task.count).mock.calls.length]
+    }
+    expect(await total(3, "limit=10")).toEqual([3, 0])
+    expect(await total(0, "limit=10")).toEqual([0, 0])
+    expect(await total(1, "limit=10&offset=40")).toEqual([41, 0])
+    expect(await total(10, "limit=10")).toEqual([41, 1])
+    expect(await total(0, "limit=10&offset=90")).toEqual([41, 1])
+  })
+
   it("returns tasks with filters (assignedTo, status)", async () => {
     vi.mocked(getSession).mockResolvedValue(SESSION as any)
     const mockTasks = [{ id: "t1", title: "Task 1", status: "pending", assignedTo: "user-1" }]

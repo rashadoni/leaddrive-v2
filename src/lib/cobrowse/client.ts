@@ -20,8 +20,10 @@
  * `env.kind`.
  *
  * Pause/resume + ended are user-level lifecycle signals, not WebRTC
- * negotiation events — they ride through the same channel but the
- * peer wrapper just forwards them via `onLifecycle`.
+ * negotiation events — they ride through the same channel. «ended» is only
+ * forwarded via `onLifecycle`; pause and resume also switch what this side
+ * sends, BEFORE the UI hears of them: the customer may open something private
+ * the moment the page says «paused» (until 2027-01-01 it only said so).
  */
 
 import type { SignalEnvelope } from "./channels"
@@ -95,6 +97,11 @@ export function createCobrowsePeer(opts: CobrowsePeerOptions): CobrowsePeerHandl
   let closed = false
   let remoteSet = false
   const pendingIce: RTCIceCandidateInit[] = []
+
+  /** A disabled track stays in the connection and sends black frames, so «resume» needs no new negotiation. */
+  const sendPicture = (on: boolean) => {
+    for (const track of opts.localStream?.getTracks() ?? []) track.enabled = on
+  }
 
   const emit = (event: CobrowseLifecycle) => {
     try {
@@ -218,9 +225,11 @@ export function createCobrowsePeer(opts: CobrowsePeerOptions): CobrowsePeerHandl
           await handleIce(env.payload)
           break
         case "pause":
+          sendPicture(false)
           emit({ kind: "peer-paused" })
           break
         case "resume":
+          sendPicture(true)
           emit({ kind: "peer-resumed" })
           break
         case "ended":

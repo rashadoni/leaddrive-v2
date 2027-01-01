@@ -98,7 +98,7 @@
     "playwright": "^1.58.2",
     "polygon-clipping": "0.15.7",
     "pptxgenjs": "^4.0.1",
-    "puppeteer-core": "^24.40.0",
+    "puppeteer-core": "^26.3.0",
     "qrcode": "^1.5.4",
     "react": "19.2.3",
     "react-dom": "19.2.3",
@@ -144,6 +144,23 @@
     },
     "next-auth": {
       "nodemailer": "$nodemailer"
+    },
+    "semver@^7": "^7.8.6",
+    "exceljs": {
+      "unzipper": "^0.12.5",
+      "uuid": "^11.1.1"
+    },
+    "pptxgenjs": {
+      "image-size": "^2.0.3"
+    },
+    "@sentry/bundler-plugins": {
+      "glob": "^15.0.14"
+    },
+    "@serwist/build": {
+      "glob": "^15.0.14"
+    },
+    "@serwist/next": {
+      "glob": "^15.0.14"
     }
   }
 }

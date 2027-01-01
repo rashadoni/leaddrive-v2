@@ -237,6 +237,19 @@ describe("createCobrowsePeer — lifecycle signals", () => {
     expect(onLifecycle).toHaveBeenCalledWith(expect.objectContaining({ kind: "peer-paused" }))
   })
 
+  it("stops sending the picture before the page says «paused», and sends it again on resume", async () => {
+    const track = { enabled: true } as MediaStreamTrack
+    const seen: Array<[string, boolean]> = []
+    const { peer } = makePeer("answerer", {
+      localStream: { getTracks: () => [track] } as unknown as MediaStream,
+      onLifecycle: (event) => { seen.push([event.kind, track.enabled]) },
+    })
+    await peer.connect()
+    await peer.handleIncomingSignal(env("pause", null))
+    await peer.handleIncomingSignal(env("resume", null))
+    expect(seen.slice(-2)).toEqual([["peer-paused", false], ["peer-resumed", true]])
+  })
+
   it("emits peer-resumed on incoming resume", async () => {
     const { peer, onLifecycle } = makePeer("offerer")
     await peer.connect()
