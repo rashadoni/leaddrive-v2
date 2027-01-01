@@ -49,12 +49,12 @@ export async function refuseDemoRequest(input: { id: string; actor: string; reas
   }))
 }
 
-/** One open demo per company: allowing a new request closes what the company had open before. */
-export async function closeOtherDemosOfCompany(input: { voen: string | null; exceptRequestId: string; actor: string; now?: Date }): Promise<number> {
-  const voen = input.voen
-  if (!voen) return 0
+/** One open demo per company: allowing a new request closes what the company had open before. A company abroad has no VÖEN and is known by the address. */
+export async function closeOtherDemosOfCompany(input: { voen: string | null; emailAbroad?: string | null; exceptRequestId: string; actor: string; now?: Date }): Promise<number> {
+  const company = input.voen ? { voen: input.voen } : input.emailAbroad ? { voen: null, email: input.emailAbroad } : null
+  if (!company) return 0
   return await runWithRlsBypass(() => prisma.$transaction(async (tx: Tx) => {
-    const others = await tx.demoRequest.findMany({ where: { voen, id: { not: input.exceptRequestId } }, select: { id: true } })
+    const others = await tx.demoRequest.findMany({ where: { ...company, id: { not: input.exceptRequestId } }, select: { id: true } })
     if (!others.length) return 0
     return await revokeDemosOf(tx, others.map((row) => row.id), { actor: input.actor, reason: "Another request of the same company was allowed", trail: "superseded" }, input.now ?? new Date())
   }))

@@ -24760,6 +24760,8 @@ model TrialSignup {
   /// Null: a registration from before 2026-12-27.
   voen                String?
   registryState       String?   // active | unchecked (the registry did not answer)
+  /// Where a company abroad came from: it has no VÖEN, so none was asked (src/lib/access-gate/abroad.ts).
+  abroadCountry       String?
   noCopyAt            DateTime?
   /// Where the owner's answer goes; the login once the company is made.
   email               String?
@@ -24845,6 +24847,8 @@ model DemoRequest {
   /// Null: a request from before 2026-12-27.
   voen             String?
   registryState    String?   // active | unchecked (the registry did not answer)
+  /// Where a company abroad came from: it has no VÖEN, so none was asked (src/lib/access-gate/abroad.ts).
+  abroadCountry    String?
   /// «Will not copy the program, record the screen or pass the access on» — ticked with the request.
   noCopyAt         DateTime?
   createdAt        DateTime  @default(now())

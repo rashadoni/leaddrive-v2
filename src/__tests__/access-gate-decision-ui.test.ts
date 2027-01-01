@@ -9,7 +9,7 @@ import { DecisionView } from "@/components/access-gate/decision-view"
 import type { AskView } from "@/lib/access-gate/rules"
 
 const ASK: AskView = {
-  kind: "demo", state: "waiting", company: "«Nümunə Ticarət» MMC", checked: true, person: "Aysel Məmmədova", jobTitle: "Satış direktoru",
+  kind: "demo", state: "waiting", company: "«Nümunə Ticarət» MMC", checked: true, abroad: null, person: "Aysel Məmmədova", jobTitle: "Satış direktoru",
   email: "aysel@numune.test", freeMail: false, phone: "+994 50 000 00 01", phoneProven: false, wants: ["Satış", "Kadr uçotu"], message: null, site: "biznesdoktoru.az",
   askedAt: "2026-12-27T10:00:00.000Z", decidedAt: null, earlier: { count: 0, openNow: false },
 }

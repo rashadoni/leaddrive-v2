@@ -191,12 +191,17 @@ function migrationRules(): string {
   if (from < 0) throw new Error("the migration's CHECKs and policy were not found")
   const rules = text.slice(from)
   if ((rules.match(/_check" CHECK \(/g) ?? []).length !== 2 || !rules.includes("FORCE ROW LEVEL SECURITY")) throw new Error("the migration's rules have changed shape")
-  return `${rules}\n${gateRules("20270408100000_trial_company_gate", 4)}\n${gateRules("20270408090000_demo_company_gate", 2)}\n${siteStepRules()}`
+  return `${rules}\n${gateRules("20270408100000_trial_company_gate", 4)}\n${gateRules("20270408090000_demo_company_gate", 2)}\n${abroadRules()}\n${siteStepRules()}`
 }
 /** The CHECKs and the policy of the site's counter (src/lib/site-steps). */
 function siteStepRules(): string {
   const text = readFileSync(path.join(ROOT, "prisma/migrations/20270516090000_site_step_counts/migration.sql"), "utf8")
   return text.slice(text.indexOf("ALTER TABLE"))
+}
+/** The CHECKs of a request from abroad (src/lib/access-gate/abroad.ts). */
+function abroadRules(): string {
+  const text = readFileSync(path.join(ROOT, "prisma/migrations/20270517090000_asks_from_abroad/migration.sql"), "utf8")
+  return text.slice(text.indexOf('ALTER TABLE "demo_requests"\n'))
 }
 /** The CHECKs of the gate's own migrations: the last statement of each. */
 function gateRules(migration: string, count: number): string {
@@ -251,10 +256,10 @@ async function solvedCheck() {
   }
 
   /** Every call from its own address, so the per-address limit never decides a case it does not test. */
-  async function call(handler: (req: NextRequest, ctx: never) => Promise<Response>, method: string, url: string, body?: unknown, params?: Record<string, string>) {
+  async function call(handler: (req: NextRequest, ctx: never) => Promise<Response>, method: string, url: string, body?: unknown, params?: Record<string, string>, country?: string) {
     const req = new NextRequest(`http://localhost:3000${url}`, {
       method,
-      headers: { "content-type": "application/json", "x-real-ip": `10.1.${Math.floor(address / 250)}.${(address++ % 250) + 1}` },
+      headers: { "content-type": "application/json", "x-real-ip": `10.1.${Math.floor(address / 250)}.${(address++ % 250) + 1}`, ...(country ? { "cf-ipcountry": country } : {}) },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     })
     const res = await handler(req, { params: Promise.resolve(params ?? {}) } as never)
@@ -575,6 +580,29 @@ async function solvedCheck() {
     expect((await askOwner(ticket, "yoxlanmamis@numune.test")).status).toBe(200)
     expect(lettersTo("info@leaddrivecrm.org").at(-1)!.html).toContain("Налоговая не ответила, компания не проверена")
     await bypass(() => prisma.trialSignup.deleteMany({ where: { phone: "+994500000022" } }))
+  })
+
+  // Owner, 2027-01-01: «если кто-то не из Азербайджана заходит, чтоб для них не спрашивал».
+  it("a company abroad registers by its name, with a number that says its country; at home the VÖEN is asked", async () => {
+    const ask = async (fields: Record<string, unknown>, country?: string) => call(codeRoute.POST as never, "POST", "/api/v1/public/trial/code", {
+      locale: "en", noCopy: true, challenge: await solvedCheck(), company: "Example Trading Ltd", name: "Emma Example", phone: "+44 7700 900022", ...fields,
+    }, undefined, country)
+    const needs = (country?: string) => call(checkRoute.GET as never, "GET", "/api/v1/public/company-check", undefined, undefined, country)
+    expect((await needs()).body).toEqual({ success: true, voen: true })
+    expect((await needs("AZ")).body).toEqual({ success: true, voen: true })
+    expect((await needs("GB")).body).toEqual({ success: true, voen: false })
+
+    expect((await ask({}, "AZ")).body).toMatchObject({ code: "VOEN_REQUIRED" })
+    expect((await ask({ phone: "050 000 00 23" }, "GB")).body).toMatchObject({ code: "BAD_PHONE", field: "phone" })
+    expect((await ask({ company: "" }, "GB")).body).toMatchObject({ code: "BAD_COMPANY", field: "company" })
+    const asked = registry.asked.length
+    expect((await ask({}, "GB")).status).toBe(200)
+    expect(registry.asked).toHaveLength(asked)
+    const ticket = (await verify("+447700900022", codeFor("+447700900022"))).body.ticket as string
+    expect((await askOwner(ticket, "emma@example.com")).status).toBe(200)
+    expect(await bypass(() => prisma.trialSignup.findFirst({ where: { phone: "+447700900022" } }))).toMatchObject({ companyName: "Example Trading Ltd", voen: null, registryState: null, abroadCountry: "GB" })
+    expect(lettersTo("info@leaddrivecrm.org").at(-1)!.html).toContain("Из-за рубежа: Великобритания")
+    await bypass(() => prisma.trialSignup.deleteMany({ where: { phone: "+447700900022" } }))
   })
 
   it("the company is the trial's: the plan, its limits, what was ticked and nothing more, fourteen days, an administrator who signs in", async () => {

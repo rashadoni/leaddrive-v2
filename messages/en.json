@@ -11989,6 +11989,12 @@
       "language": "Language",
       "headline": "{days} days <em>free.</em> No card needed.",
       "lead": "Enter the VÖEN and your WhatsApp number. We look at the request and open access; the answer comes by email.",
+      "abroad": {
+        "lead": "Enter your company name and WhatsApp number. We look at the request and open access; the answer comes by email.",
+        "staffLead": "Enter your company name and WhatsApp number. We look at the request and open personnel records: attendance, leave, orders, pay.",
+        "text": "Enter your company name. Then a code comes to WhatsApp.",
+        "phoneError": "Write the number with its country code: +1 555 000 0000."
+      },
       "staff": {
         "lead": "Enter the VÖEN and your WhatsApp number. We look at the request and open personnel records: attendance, leave, orders, pay.",
         "nowText": "We look at every request ourselves. Once access is open, you add employees and start: they take no user seats.",
@@ -19232,6 +19238,7 @@
       "companyCheck": "Tax registry",
       "companyChecked": "The company exists and is active",
       "companyUnchecked": "Did not answer, not checked",
+      "companyAbroad": "From abroad ({country}), no VÖEN asked",
       "sitePartnerTitle": "Requests from partner sites",
       "sitePartnerBody": "When someone sends a demo request from a partner site's form, an email goes to this address at once: which site, which company, when, and the prospect's name, phone and email. A reply to it does not reach the prospect.",
       "sitePartnerLabel": "Who gets requests from {site}",
@@ -25588,6 +25595,8 @@
     "startTrial": "Start free trial"
   },
   "accessGate": {
+    "inAzerbaijan": "My company is in Azerbaijan",
+    "notInAzerbaijan": "My company is not in Azerbaijan",
     "voen": "Company VÖEN (tax ID)",
     "voenPlaceholder": "10 digits",
     "voenHint": "We find the company's name ourselves.",

@@ -183,7 +183,7 @@ export default async function DemoRequestDetailPage({ params }: { params: Promis
             <h2 className="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500">{t("prospect")}</h2>
             <dl className="mt-4 space-y-4 text-sm">
               <ContactRow icon={Building2} label={t("company")} value={request.company} />
-              {request.voen ? <ContactRow icon={ShieldCheck} label={t("companyCheck")} value={t(request.registryState === "active" ? "companyChecked" : "companyUnchecked")} /> : null}
+              {request.voen ? <ContactRow icon={ShieldCheck} label={t("companyCheck")} value={t(request.registryState === "active" ? "companyChecked" : "companyUnchecked")} /> : request.abroadCountry ? <ContactRow icon={ShieldCheck} label={t("companyCheck")} value={t("companyAbroad", { country: request.abroadCountry })} /> : null}
               <ContactRow icon={UserRound} label={t("contact")} value={`${request.name}${request.jobTitle ? ` · ${request.jobTitle}` : ""}`} />
               <ContactRow icon={Mail} label={t("corporateEmail")} value={request.email} href={`mailto:${request.email}`} />
               <ContactRow icon={Phone} label={t("phone")} value={request.phone || t("notProvided")} href={request.phone ? `tel:${request.phone}` : undefined} />

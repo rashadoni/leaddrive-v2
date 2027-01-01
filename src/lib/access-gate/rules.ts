@@ -12,6 +12,8 @@
 
 export const VOEN_LENGTH = 10
 export const COMPANY_CHECK_ENDPOINT = "/api/v1/public/company-check"
+/** Where Cloudflare writes the country of a visitor (./abroad.ts). */
+export const CLOUDFLARE_COUNTRY_HEADER = "cf-ipcountry"
 
 /** What a typed VÖEN is, letter noise dropped: at most its ten digits. */
 export const voenDigits = (typed: string): string => typed.replace(/\D/g, "").slice(0, VOEN_LENGTH)
@@ -45,6 +47,8 @@ export type AskView = {
   company: string
   /** The registry confirmed the company; false — it did not answer that day. */
   checked: boolean
+  /** The country, in Russian, of a company abroad: it has no VÖEN, so none was asked. */
+  abroad: string | null
   person: string
   jobTitle: string | null
   email: string
@@ -74,7 +78,8 @@ export const DECISIONS_OF: Record<AskState, readonly AskDecision[]> = {
 /** What the owner is told at a glance; his letter and his page say the same. */
 export function askTags(view: AskView): Array<{ text: string; good: boolean }> {
   return [
-    view.checked ? { text: "Есть в налоговой, работает", good: true } : { text: "Налоговая не ответила, компания не проверена", good: false },
+    view.abroad ? { text: `Из-за рубежа: ${view.abroad}. VÖEN нет, компания не проверена`, good: false }
+      : view.checked ? { text: "Есть в налоговой, работает", good: true } : { text: "Налоговая не ответила, компания не проверена", good: false },
     view.freeMail ? { text: "Почта личная, не компании", good: false } : { text: "Почта компании", good: true },
     ...(view.phoneProven ? [{ text: "Номер подтверждён кодом", good: true }] : []),
     ...(view.earlier.count ? [{ text: view.earlier.openNow ? "У этой компании доступ уже открыт" : `Компания уже просила: ${view.earlier.count}`, good: false }] : []),

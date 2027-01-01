@@ -5,12 +5,16 @@
  * registry, and does it work (src/lib/access-gate/company.ts). The answer is the company's name and
  * one word — the address, the director and the rest the registry knows are not given to a public page.
  *
+ * GET → { success, voen }: does this visitor have a VÖEN to ask for? One who comes from abroad does not
+ * (src/lib/access-gate/abroad.ts), and the form asks for the company's name instead.
+ *
  * The registry is somebody else's public site, asked through the station in Baku, so the questions are
  * counted: this address may ask fifteen in ten minutes, the whole platform three hundred a day. An
  * answer kept from the last minutes costs nothing and is not counted. Past a limit the form is told
  * `unchecked`, and the request may still go: the owner decides on every one.
  */
 import { NextRequest, NextResponse } from "next/server"
+import { abroadCountry } from "@/lib/access-gate/abroad"
 import { checkCompany, keptCompany } from "@/lib/access-gate/company"
 import { voenDigits, VOEN_LENGTH, type CompanyAnswer } from "@/lib/access-gate/rules"
 import { DEMO_REQUEST_ALLOWED_HEADERS, DEMO_REQUEST_ALLOWED_METHODS, DEMO_REQUEST_PREFLIGHT_MAX_AGE_SECONDS, withDemoRequestCors } from "@/lib/demo-request-cors"
@@ -36,6 +40,10 @@ export function OPTIONS(request: NextRequest) {
       "Access-Control-Max-Age": String(DEMO_REQUEST_PREFLIGHT_MAX_AGE_SECONDS),
     },
   }))
+}
+
+export function GET(request: NextRequest) {
+  return answer(request, 200, { success: true, voen: abroadCountry(request.headers) === null })
 }
 
 export async function POST(request: NextRequest) {

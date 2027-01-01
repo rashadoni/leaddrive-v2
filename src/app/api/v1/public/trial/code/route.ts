@@ -2,7 +2,8 @@
  * POST /api/v1/public/trial/code  body: { voen, company?, name, phone, noCopy, wants?, locale?, challenge, website? }
  *
  * The first step of registering a company for a trial (src/lib/trial): the company is checked at the
- * tax registry by its VÖEN (`company` is read only when the registry does not answer), and the code
+ * tax registry by its VÖEN (`company` is read only when the registry does not answer, or from a
+ * visitor abroad, who has no VÖEN), and the code
  * that proves the phone number is sent in WhatsApp from LeadDrive's own number.
  *
  * Each code is a paid message to a number a stranger typed, so four things stand before it: the bot
@@ -14,6 +15,7 @@ import { NextRequest } from "next/server"
 import { consumePublicRateLimit } from "@/lib/public-abuse-guard"
 import { verifyDemoFormSolution } from "@/lib/demo-center/form-challenge"
 import { requestTrialCode } from "@/lib/trial/signup-store"
+import { abroadCountry } from "@/lib/access-gate/abroad"
 import { clientIp } from "@/lib/request-ip"
 import { trialAnswer, trialSlowDown } from "@/lib/trial/public-answer"
 
@@ -48,7 +50,7 @@ export async function POST(req: NextRequest) {
   if (!everyone.allowed) return trialAnswer(503, { success: false, code: "FULL" })
 
   try {
-    const outcome = await requestTrialCode({ voen: body.voen, noCopy: body.noCopy, company: body.company, name: body.name, phone: body.phone, wants: body.wants, locale: body.locale, challengeSalt })
+    const outcome = await requestTrialCode({ voen: body.voen, noCopy: body.noCopy, company: body.company, name: body.name, phone: body.phone, wants: body.wants, locale: body.locale, country: abroadCountry(req.headers), challengeSalt })
     switch (outcome.kind) {
       case "bad_voen":
         return trialAnswer(400, { success: false, code: "VOEN_REQUIRED", field: "voen" })

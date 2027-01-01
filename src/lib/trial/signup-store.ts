@@ -1,4 +1,5 @@
 import { CAME_FROM_SETTING, readCameFrom } from "@/lib/came-from"
+import { askedWithoutVoen } from "@/lib/access-gate/abroad"
 import { checkCompany } from "@/lib/access-gate/company"
 import type { StoredRegistryState } from "@/lib/access-gate/rules"
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto"
@@ -159,24 +160,28 @@ export type TrialCodeOutcome =
  * Send the code that proves the number. The company comes first: without a VÖEN the tax registry
  * confirms there is no paid message. When the registry does not answer, the name is the typed one and
  * the owner is told it was not checked. The limits are decided on the number's locked row before
- * anything is sent. `challengeSalt` is the solved bot check: one check lets one number in.
+ * anything is sent. `country`: where a visitor from abroad comes from — such a company has no VÖEN and
+ * goes by its typed name. `challengeSalt` is the solved bot check: one check lets one number in.
  */
 export async function requestTrialCode(
-  input: { voen: unknown; company?: unknown; name: unknown; phone: unknown; wants: unknown; locale: unknown; noCopy: unknown; challengeSalt: string },
+  input: { voen: unknown; company?: unknown; name: unknown; phone: unknown; wants: unknown; locale: unknown; noCopy: unknown; country?: string | null; challengeSalt: string },
   now: Date = new Date(),
 ): Promise<TrialCodeOutcome> {
   const personName = readTrialName(input.name, 80)
   if (!personName) return { kind: "bad_name" }
-  const phone = signerPhone(input.phone, "994")
+  const country = input.country ?? null
+  const abroad = askedWithoutVoen(input.voen, country) ? country : null
+  // A number without its country is ours at home only; from abroad it would be a guess.
+  const phone = signerPhone(input.phone, abroad ? null : "994")
   if (!phone) return { kind: "bad_phone" }
   if (input.noCopy !== true) return { kind: "no_consent" }
-  const company = await checkCompany(input.voen)
+  const company = abroad ? { voen: null, state: null, name: null } : await checkCompany(input.voen)
   if (!company) return { kind: "bad_voen" }
   if (company.state === "missing") return { kind: "company_missing" }
   if (company.state === "closed") return { kind: "company_closed" }
   const companyName = readTrialName(company.name ?? input.company)
   if (!companyName) return { kind: "bad_company" }
-  const registryState: StoredRegistryState = company.state
+  const registryState: StoredRegistryState | null = company.state
   const secret = trialSecret()
   const sender = await signingSender().catch(() => null)
   if (!secret || !sender || !signingCodeAvailable(sender)) return { kind: "unavailable" }
@@ -187,7 +192,7 @@ export async function requestTrialCode(
   const wants = readTrialWants(input.wants)
   const claim = await runWithRlsBypass(() => prisma.$transaction(async (tx: Tx) => {
     // Through the ORM: the columns are `timestamp`, a raw Date would be shifted by the session zone.
-    await tx.trialSignup.createMany({ data: [{ phoneKey, phone, companyName, personName, wants, locale, voen: company.voen, registryState, noCopyAt: now }], skipDuplicates: true })
+    await tx.trialSignup.createMany({ data: [{ phoneKey, phone, companyName, personName, wants, locale, voen: company.voen, registryState, abroadCountry: abroad, noCopyAt: now }], skipDuplicates: true })
     const row = (await lockedRow(tx, { phoneKey }))!
     const decision = codeSendDecision(row, now)
     if (!decision.ok) return { kind: "refused", reason: decision.reason, retryAfterSeconds: decision.retryAfterSeconds } as const
@@ -196,7 +201,7 @@ export async function requestTrialCode(
       where: { id: row.id },
       data: {
         // What the person typed this time — until the owner has it: he answers what he has read.
-        ...(row.madeOrganizationId || row.askedAt ? {} : { companyName, personName, wants, locale, voen: company.voen, registryState, noCopyAt: now }),
+        ...(row.madeOrganizationId || row.askedAt ? {} : { companyName, personName, wants, locale, voen: company.voen, registryState, abroadCountry: abroad, noCopyAt: now }),
         formChallengeSalt: input.challengeSalt,
         codeHash: codeHash(secret, row.id, code),
         codeExpiresAt: new Date(now.getTime() + SIGNING_CODE_TTL_MS),

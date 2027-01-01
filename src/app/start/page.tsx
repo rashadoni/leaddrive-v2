@@ -2,6 +2,7 @@ import { headers } from "next/headers"
 import { isStaffDriveHost } from "@/lib/brand"
 import type { Metadata } from "next"
 import { StartView, type StartInvite } from "@/components/trial/start-view"
+import { abroadCountry } from "@/lib/access-gate/abroad"
 import { readCameFrom } from "@/lib/came-from"
 import { readTrialInvite } from "@/lib/trial/signup-store"
 import { readTrialWants } from "@/lib/trial/trial"
@@ -31,7 +32,7 @@ async function cameFrom(from: string | string[] | undefined) {
 export default async function StartPage({ searchParams }: { searchParams: Search }) {
   const { for: asked, from, go } = await searchParams
   const invite = typeof go === "string" ? await inviteOf(go) : null
-  return <StartView initialWants={readTrialWants(invite?.wants ?? [asked].flat())} from={await cameFrom(from)} invite={invite} />
+  return <StartView initialWants={readTrialWants(invite?.wants ?? [asked].flat())} from={await cameFrom(from)} invite={invite} abroad={abroadCountry(await headers()) !== null} />
 }
 
 async function inviteOf(token: string): Promise<(StartInvite & { wants: string[] }) | null> {

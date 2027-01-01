@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { tellOwnerOfAsk } from "@/lib/access-gate/asks"
+import { abroadCountry, askedWithoutVoen } from "@/lib/access-gate/abroad"
 import { checkCompany } from "@/lib/access-gate/company"
 import type { CompanyRefusal } from "@/lib/access-gate/rules"
 import {
@@ -85,7 +86,10 @@ export async function POST(request: Request) {
   // A demo is asked for in a real company's name (owner, 2026-12-27: «я хочу, чтоб без VÖEN они не
   // могли запрашивать демо»). The registry silent today — the request goes with the name as typed,
   // and the owner is told that it was not checked: he decides on every one.
-  const company = await checkCompany(parsed.data.voen)
+  // A company abroad has none and is asked for its name instead; the owner is told the country.
+  const country = abroadCountry(request.headers)
+  const abroad = askedWithoutVoen(parsed.data.voen, country) ? country : null
+  const company = abroad ? { voen: null, state: null, name: null } : await checkCompany(parsed.data.voen)
   if (!company) return companyRefused(request, "VOEN_REQUIRED", "VÖEN-i yazın: 10 rəqəm.")
   if (company.state === "missing") return companyRefused(request, "VOEN_NOT_FOUND", "Vergi orqanında bu VÖEN ilə şirkət tapılmadı. Rəqəmləri yoxlayın.")
   if (company.state === "closed") return companyRefused(request, "COMPANY_CLOSED", "Bu şirkət fəaliyyətini dayandırıb, demo açmaq olmur.")
@@ -115,6 +119,7 @@ export async function POST(request: Request) {
         company: companyName,
         voen: company.voen,
         registryState: company.state,
+        abroadCountry: abroad,
         jobTitle: parsed.data.jobTitle || null,
         email: parsed.data.email,
         emailNormalized: parsed.data.email,
