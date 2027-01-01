@@ -19652,6 +19652,33 @@
         }
       }
     },
+    "siteSteps": {
+      "title": "From the site to a sale",
+      "subtitle": "How often it was opened and where people stopped. No cookies; names and IP addresses are not kept.",
+      "days": "{days} days",
+      "of": "{percent}% of the step before",
+      "worst": "The biggest loss: “{from}” → “{to}”",
+      "empty": "Nothing counted yet. The numbers appear once the counter is connected to the site.",
+      "sources": "Where they came from",
+      "note": "Requests are companies from all our sites: one VÖEN is counted once.",
+      "steps": {
+        "open": "Opened the site",
+        "press": "Pressed the button",
+        "asked": "Sent a request",
+        "allowed": "Access allowed",
+        "started": "Started the trial",
+        "paid": "Moved to a plan"
+      },
+      "source": {
+        "instagram": "Instagram",
+        "facebook": "Facebook",
+        "google": "Google",
+        "whatsapp": "WhatsApp",
+        "tiktok": "TikTok",
+        "direct": "Direct",
+        "other": "Other"
+      }
+    },
     "trials": {
       "title": "Trials: {count}",
       "subtitle": "Companies that registered themselves: which day it is, what they did, what they ask for.",

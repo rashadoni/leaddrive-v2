@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="az"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Страница продаж LeadDrive</title>
+<meta name="claude:search" content="Clickable mock-up of a LeadDrive landing page that sells one thing: no WhatsApp or Instagram message is lost. It has a live inbox to press, a loss calculator, a price card whose price is typed in, and a second tab showing the visitor-to-customer step counter. White page with an orange button, in Azerbaijani and Russian.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap">
+<style>
+:root{--ink:#15171a;--mut:#5b6068;--line:#e3e4e7;--soft:#f5f5f6;--or:#f95516;--ord:#c93c05;--peach:#fff0e9;--gr:#0b6b46;--grs:#e3f4ec;--red:#b3261e;--reds:#fdeceb;--dark:#0b231a}
+*{box-sizing:border-box;min-width:0}html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:#fff;color:var(--ink);font:16px/1.55 Manrope,Arial,sans-serif;color-scheme:light;overflow-x:clip}
+h1,h2,h3,p,ul,ol{margin:0;padding:0}ul,ol{list-style:none}h1,h2,h3{font-weight:600;letter-spacing:-.035em;line-height:1.1;text-wrap:balance}
+button,input{font:inherit;color:inherit}button{border:0;background:none;cursor:pointer}a{color:inherit}
+:focus-visible{outline:3px solid var(--or);outline-offset:3px}
+[hidden]{display:none!important}
+.w{max-width:1240px;margin:auto;padding-inline:clamp(16px,4vw,44px)}
+.owner{background:#fff4c7;border-bottom:1px solid #e8d98e;font-size:14px}
+.owner .w{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding-block:10px}
+.owner label{display:flex;align-items:center;gap:8px;font-weight:600}.owner input{width:84px;height:40px;border:1px solid #b9a955;border-radius:8px;padding:0 10px;background:#fff;font-size:16px}
+.seg{display:inline-flex;background:#fff;border:1px solid #b9a955;border-radius:10px;padding:3px}.seg button{min-height:38px;padding:0 14px;border-radius:7px;font-weight:600}.seg [aria-pressed=true]{background:var(--ink);color:#fff}
+header{position:sticky;top:0;background:#fffffff2;border-bottom:1px solid var(--line);z-index:5}
+header .w{display:flex;align-items:center;justify-content:space-between;gap:14px;height:68px}
+.logo{display:flex;align-items:center;gap:10px;font-size:22px;font-weight:600;letter-spacing:-.04em}.logo i{width:30px;height:30px;border-radius:8px;background:var(--ink);color:var(--or);display:grid;place-items:center;font:italic 700 15px Manrope}
+.lang button{min-height:40px;padding:0 10px;font-size:14px;font-weight:600;color:var(--mut);border-radius:8px}.lang [aria-pressed=true]{background:var(--soft);color:var(--ink)}
+.cta{display:inline-flex;align-items:center;justify-content:center;min-height:54px;padding:10px 28px;border-radius:30px;background:var(--or);color:#fff;font-weight:700;font-size:17px;text-align:center;background:#e0450a}.cta:hover{background:var(--ord)}
+.cta.s{min-height:44px;font-size:15px;padding:8px 20px}
+.alt{display:inline-flex;align-items:center;min-height:54px;padding:10px 24px;border-radius:30px;border:1.5px solid var(--ink);font-weight:600}.alt:hover{background:var(--soft)}
+.row{display:flex;flex-wrap:wrap;gap:12px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:clamp(24px,4vw,56px);align-items:center;padding-block:clamp(28px,4.5vw,64px)}
+h1{font-size:clamp(34px,4.6vw,56px)}.hero .lead{font-size:18px;color:var(--mut);margin:18px 0 24px;max-width:34em}
+.note{font-size:14px;color:var(--mut);margin-top:14px;max-width:36em}
+.from{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:22px;font-weight:600}.from b{font-size:28px;letter-spacing:-.03em}
+.need{border-bottom:2px dashed var(--or);color:var(--ord)}
+.who{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}.who button{min-height:44px;padding:0 18px;border-radius:24px;border:1px solid var(--line);font-weight:600;background:#fff}.who [aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.app{border:1px solid var(--line);border-radius:22px;background:#fff;box-shadow:0 24px 60px #15171a1f;overflow:hidden}
+.app>div:first-child{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line);font-weight:600}
+.chip{font-size:13px;font-weight:700;padding:4px 10px;border-radius:14px;background:var(--reds);color:var(--red);white-space:nowrap}.chip.ok{background:var(--grs);color:var(--gr)}
+.two{display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr)}
+.list{border-right:1px solid var(--line)}.list button{display:grid;grid-template-columns:36px minmax(0,1fr);gap:10px;width:100%;text-align:left;padding:13px 14px;border-bottom:1px solid var(--line);align-items:start}.list button:hover{background:var(--soft)}.list [aria-current=true]{background:var(--peach)}
+.ch{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;color:#fff}.ch svg{width:20px;height:20px}
+.list b{display:block;line-height:1.3}.list small{display:block;font-size:13px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:5px}
+.th{display:flex;flex-direction:column;gap:9px;padding:16px;min-height:350px;background:#faf8f6}
+.th p{max-width:88%;padding:9px 13px;border-radius:14px;background:#fff;border:1px solid var(--line);font-size:15px;align-self:flex-start}.th .me{align-self:flex-end;background:var(--peach);border-color:#ffd9c6}.th small{font-size:13px;color:var(--mut)}.th .me+small{align-self:flex-end}
+.th .row{margin-top:auto}
+section{padding-block:clamp(40px,6vw,84px)}h2{font-size:clamp(28px,3.4vw,42px);max-width:22em}.sub{color:var(--mut);margin-top:12px;max-width:44em;font-size:17px}
+.calc{background:var(--dark);color:#fff}.calc .g{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:clamp(24px,5vw,72px);align-items:center;margin-top:30px}.calc .sub{color:#c7d3cd}
+.calc label{display:block;margin-bottom:20px;font-weight:600}.calc label span{display:flex;justify-content:space-between;gap:12px;margin-bottom:6px}.calc output{font-size:20px;font-weight:700;white-space:nowrap}
+input[type=range]{width:100%;height:32px;accent-color:var(--or)}
+.sum b{display:block;font-size:clamp(46px,7vw,84px);line-height:1;letter-spacing:-.05em;margin:10px 0 14px;font-variant-numeric:tabular-nums}.sum p{color:#c7d3cd;max-width:30em}
+.gives{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:34px}
+.gives li{border:1px solid var(--line);border-radius:20px;padding:24px;display:grid;grid-template-columns:52px minmax(0,1fr);gap:4px 18px;align-content:start}
+.gives svg{width:52px;height:52px;grid-row:span 2}.gives h3{font-size:21px}.gives p{color:var(--mut)}
+.price{background:var(--peach)}.price .g{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,5vw,64px);align-items:center}
+.card{background:#fff;border-radius:24px;padding:clamp(22px,3vw,36px)}.card .n{font-size:clamp(44px,6vw,68px);font-weight:600;letter-spacing:-.05em;line-height:1.05;margin:6px 0 18px;overflow-wrap:anywhere}.card .n small{font-size:20px;letter-spacing:-.01em;color:var(--mut);white-space:nowrap}
+.card li{padding:9px 0 9px 30px;position:relative;border-top:1px solid var(--line)}.card li::before{content:"";position:absolute;left:4px;top:16px;width:12px;height:6px;border:solid var(--gr);border-width:0 0 2.5px 2.5px;transform:rotate(-45deg)}.card .cta{width:100%;margin-top:18px}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:32px;counter-reset:s}.steps li{counter-increment:s;border-top:3px solid var(--ink);padding-top:16px}.steps h3{font-size:20px;margin-bottom:6px}.steps h3::before{content:counter(s) ". "}.steps p{color:var(--mut)}
+details{border-bottom:1px solid var(--line)}summary{min-height:60px;padding:17px 0;font-weight:600;font-size:18px;cursor:pointer}details p{padding:0 0 20px;color:var(--mut);max-width:48em}
+.end{background:var(--ink);color:#fff;text-align:center}.end h2{margin:auto}.end .row{justify-content:center;margin-top:26px}.end .alt{border-color:#fff}.end .alt:hover{background:#2b2e33}
+footer{font-size:14px;color:var(--mut);padding-block:22px}footer .w{display:flex;flex-wrap:wrap;gap:6px 22px}
+#count{background:var(--soft);min-height:80vh}.box{background:#fff;border:1px solid var(--line);border-radius:18px;padding:clamp(18px,2.6vw,30px);margin-top:18px}
+.top{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;align-items:end}.top .seg{border-color:var(--line)}
+.fun li{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr) 11em;gap:6px 18px;align-items:center;padding:11px 0;border-top:1px solid var(--line)}.fun li:first-child{border:0}.fun i{display:block;height:28px;border-radius:7px;background:var(--ink);min-width:5px}.fun .bad i{background:var(--or)}.fun .m b{font-size:20px;font-variant-numeric:tabular-nums}.fun .m span{font-size:14px;color:var(--mut);margin-left:8px}.fun .bad .m span{color:var(--ord);font-weight:700}
+.say{background:var(--peach);border-radius:12px;padding:14px 18px;font-weight:600;margin-bottom:14px}
+.src{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:16px}.src li{border:1px solid var(--line);border-radius:12px;padding:14px}.src b{font-size:24px;display:block}.src span{font-size:14px;color:var(--mut)}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:14px;padding:14px 20px;width:max-content;max-width:min(92vw,520px);z-index:9;box-shadow:0 10px 34px #0005}
+.bar{display:none}
+@media(max-width:860px){.hero,.calc .g,.price .g{grid-template-columns:minmax(0,1fr)}.gives,.steps{grid-template-columns:minmax(0,1fr)}.fun li{grid-template-columns:minmax(0,1fr) auto}.fun li>div:nth-child(2){grid-row:2;grid-column:1/-1}
+.bar{display:block;position:sticky;bottom:0;background:#fffffff5;border-top:1px solid var(--line);padding:10px 16px;z-index:4}.bar .cta{width:100%}}
+@media(max-width:560px){header .cta{display:none}.hero .cta,.hero .alt{width:100%;justify-content:center}.two{grid-template-columns:minmax(0,1fr)}.list{border:0}.th{min-height:270px}.list button{padding:10px 14px}.gives li{padding:18px;grid-template-columns:44px minmax(0,1fr);gap:4px 14px}.gives svg{width:44px;height:44px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style></head><body>
+<div class="owner"><div class="w"><span class="seg" id="tabs"><button data-v="page" aria-pressed="true">Страница</button><button data-v="count" aria-pressed="false">Счётчик</button></span>
+<label>Цена от, AZN в месяц <input id="p" inputmode="numeric" maxlength="5" placeholder="?"></label><label>Сотрудников до <input id="u" inputmode="numeric" maxlength="3" value="5"></label><span>Жёлтая полоса только для вас, на сайте её не будет</span></div></div>
+<div id="page"></div><div id="count" hidden></div><div id="toast" role="status" hidden></div>
+<script>{
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ic={wa:['#1f9d57','<path d="M4 20l1.3-4A8 8 0 1 1 8.300 19z"/><path d="M9 9c0 3.500 2.500 6 6 6"/>'],ig:['#b93a8c','<rect x="4" y="4" width="16" height="16" rx="5"/><circle cx="12" cy="12" r="3.600"/>'],tg:['#3b3f46','<path d="M4 12l16-7-3 14-5-4-2 4-1-6z"/>']};
+const ch=k=>`<span class="ch" style="background:${ic[k][0]}"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${ic[k][1]}</svg></span>`;
+const g=d=>`<svg viewBox="0 0 52 52" fill="none" stroke="#15171a" stroke-width="2.400" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${d}</svg>`;
+const pic=[g('<rect x="5" y="9" width="42" height="34" rx="7" fill="#fff0e9"/><path d="M5 20h42M20 20v23"/><circle cx="12.500" cy="28" r="2" fill="#f95516"/><circle cx="12.500" cy="36" r="2" fill="#f95516"/>'),g('<circle cx="26" cy="28" r="17" fill="#fff0e9"/><path d="M26 18v10l7 5M19 6h14"/><circle cx="42" cy="12" r="6" fill="#f95516" stroke="none"/>'),g('<path d="M8 9h36v26H24l-9 8v-8H8z" fill="#fff0e9"/><path d="M17 22h.1M26 22h.1M35 22h.1" stroke="#f95516" stroke-width="5"/>'),g('<rect x="6" y="10" width="40" height="34" rx="7" fill="#fff0e9"/><path d="M6 21h40M16 6v8M36 6v8"/><path d="M18 32l6 6 11-11" stroke="#f95516" stroke-width="3.500"/>')];
+const T={
+az:{login:'Daxil ol',h1:'WhatsApp və Instagram-da bir mesaj da itməsin',lead:'Bütün yazışmalar bir pəncərədə. Kim cavab gözləyir, kim cavab verməlidir, dərhal görünür. Sizə vaxt çatmayanda AI cavab verir.',from:'Ayda',fromEnd:'AZN-dən',noPrice:'qiymət',cta:'14 gün pulsuz sınayın',ask:'WhatsApp-da soruşun',note:'Kart lazım deyil. Qeydiyyat üçün VÖEN lazımdır: sorğunuza baxırıq və giriş keçidini e-poçtunuza göndəririk.',
+who:['Klinika','Salon','Mağaza'],inbox:'Gələnlər',wait:n=>n?`Cavab gözləyir: ${n}`:'Hamıya cavab verildi',min:n=>`${n} dəq gözləyir`,done:'Cavab verildi',ai:'AI cavab versin',aiSaid:'AI cavab verdi · indi',fake:'Nümunə: adlar və qiymətlər uydurmadır. Söhbətə toxunun.',
+ch:[['Aysel','wa','Salam, sabah diş həkiminə yer var?','Salam, Aysel! Sabah 11:00 və 15:30 boşdur. Hansı uyğundur?',14],['Murad','ig','Uşaq həkimi şənbə işləyir?','Salam! Bəli, şənbə 10:00–14:00. Yazım sizi?',6],['Kəmalə','tg','Müayinə neçəyədir?','Salam! İlk müayinə 40 AZN-dir. Hansı gün rahatdır?',3]],
+ss:[['Nigar','ig','Salam, bu gün manikürə yer var?','Salam, Nigar! Bu gün 17:00 boşdur. Yazım?',18],['Leyla','wa','Saç boyamaq neçəyədir?','Salam! Orta uzunluqda saç 80 AZN-dən başlayır. Şəkil göndərə bilərsiniz?',7],['Günel','tg','Vaxtımı sabaha keçirmək olar?','Salam! Sabah 12:00 və 16:00 boşdur. Hansını seçirsiniz?',2]],
+ms:[['Rauf','wa','Bu model 42 ölçüdə var?','Salam, Rauf! Bəli, 42 ölçü var, 95 AZN. Çatdırılma lazımdır?',21],['Səbinə','ig','Qiymət?','Salam! Bu çanta 60 AZN-dir. Hansı rəngi istəyirsiniz?',9],['Elvin','tg','Sifarişim nə vaxt gəlir?','Salam! Sifariş nömrənizi yazın, dərhal yoxlayım.',4]],
+ct:'Cavabsız mesaj sizə neçəyə başa gəlir?',cs:'Öz rəqəmlərinizi qoyun.',c:['Gündə neçə nəfər yazır','10 nəfərdən neçəsi cavabı gec alır və ya almır','Cavab alan 10 nəfərdən neçəsi alış edir','Orta çek'],cr:'Ayda itə biləcək satış',cn:'Hesab sizin rəqəmlərinizlədir: 26 iş günü, gec cavab alanların hamısı gedərsə. Bu, vəd deyil.',
+gt:'Nə dəyişir',gs:[['Bütün mesajlar bir yerdə','WhatsApp, Instagram, Messenger və Telegram. Hər söhbətin məsul şəxsi var, əməkdaş gedəndə yazışma sizdə qalır.'],['Gecikəndə rəhbər bilir','Müştəri seçdiyiniz dəqiqədən çox gözləyirsə, rəhbərə bildiriş gəlir.'],['AI sizin sözlərinizlə yazır','Özü cavab verir və ya qaralama hazırlayır, göndərən siz olursunuz. Hər kanal üçün ayrıca seçirsiniz.'],['Müştəri özü yazılır','Klinika və salon üçün: WhatsApp-da boş vaxtı görür, seçir, təqvimdə görünür. Xatırlatma da gedir.']],
+pt:'Qiymət aydındır',ps:'Kiçik komanda ilə başlayın. Kadrlar, müqavilələr, maliyyə lazım olanda əlavə olunur.',plan:'Mesajlar',mon:'AZN-dən / ay',inc:u=>[`${u} əməkdaşa qədər`,'WhatsApp, Instagram, Messenger, Telegram','Gecikən cavab bildirişi','AI cavabları, aylıq limitlə','Görüşlər və xatırlatmalar','Qoşulmada kömək, Azərbaycan dilində'],ex:'Meta-nın pullu mesajları qiymətə daxil deyil, onları Meta-ya birbaşa ödəyirsiniz.',
+st:'Necə başlayırsınız',ss3:[['Qeydiyyat','VÖEN, ad və WhatsApp nömrəsi. Bir neçə dəqiqə.'],['Giriş keçidi','Sorğunuza baxırıq, keçid e-poçtunuza gəlir. Parol qoyub daxil olursunuz.'],['Nömrəni qoşun','Addım-addım göstəririk. WhatsApp Business telefonunuzda qalır.']],
+qt:'Tez-tez soruşulur',q:[['WhatsApp telefonumda qalacaq?','Bəli. WhatsApp Business tətbiqi telefonda qalır, son 6 ayın yazışmaları da köçürülə bilər.'],['AI səhv qiymət yazsa?','AI qiyməti yalnız sizin verdiyiniz məlumatdan götürür. Məlumatda yoxdursa, sualı əməkdaşa ötürür.'],['14 gündən sonra nə olur?','Avtomatik pul çıxılmır. Tarif seçməsəniz, giriş bağlanır, məlumatlar daha 30 gün saxlanılır.']],
+e:'Bu gün sınayın, sabah kimin gözlədiyini görün',t1:'Burada qeydiyyat açılacaq (VÖEN, ad, WhatsApp). Sayğac bu toxunuşu saydı.',t2:'Burada WhatsApp açılacaq. Sayğac bu toxunuşu saydı.',
+k:'Saytdan satışa',ks:'Neçə nəfər gəldi, harada dayandı. Cookie yoxdur, ad və IP yazılmır.',d:['7 gün','30 gün'],f:['Səhifə açıldı','Düyməyə basıldı','Sorğu göndərildi','İcazə verildi','Sınağa başlandı','Tarifə keçildi'],worst:(a,b)=>`Ən böyük itki: «${a}» → «${b}»`,of:'əvvəlkindən',sr:'Haradan gəldilər',sn:['Instagram','Google','WhatsApp','Facebook','Birbaşa'],vis:'açılış',ex2:'Nümunə rəqəmlər. Səhifədəki düyməyə basın, burada artacaq.'},
+ru:{login:'Войти',h1:'Чтобы ни одно сообщение в WhatsApp и Instagram не потерялось',lead:'Вся переписка в одном окне. Сразу видно, кто ждёт ответа и кто должен ответить. Когда вам некогда, отвечает ИИ.',from:'От',fromEnd:'AZN в месяц',noPrice:'цена',cta:'Попробовать 14 дней бесплатно',ask:'Спросить в WhatsApp',note:'Карта не нужна. Для регистрации нужен VÖEN: мы смотрим заявку и присылаем ссылку для входа на почту.',
+who:['Клиника','Салон','Магазин'],inbox:'Входящие',wait:n=>n?`Ждут ответа: ${n}`:'Всем ответили',min:n=>`ждёт ${n} мин`,done:'Ответили',ai:'Пусть ответит ИИ',aiSaid:'Ответил ИИ · сейчас',fake:'Пример: имена и цены выдуманы. Нажмите на разговор.',
+ch:[['Айсель','wa','Здравствуйте, на завтра к стоматологу есть место?','Здравствуйте, Айсель! Завтра свободно в 11:00 и 15:30. Что удобнее?',14],['Мурад','ig','Детский врач в субботу работает?','Здравствуйте! Да, в субботу 10:00–14:00. Записать вас?',6],['Кямаля','tg','Сколько стоит приём?','Здравствуйте! Первый приём 40 AZN. Какой день удобен?',3]],
+ss:[['Нигяр','ig','Здравствуйте, на маникюр сегодня есть место?','Здравствуйте, Нигяр! Сегодня свободно в 17:00. Записать?',18],['Лейла','wa','Сколько стоит окрашивание?','Здравствуйте! Средняя длина от 80 AZN. Пришлёте фото?',7],['Гюнель','tg','Можно перенести мою запись на завтра?','Здравствуйте! Завтра свободно в 12:00 и 16:00. Что выбираете?',2]],
+ms:[['Рауф','wa','Эта модель есть в 42 размере?','Здравствуйте, Рауф! Да, 42 есть, 95 AZN. Нужна доставка?',21],['Сабина','ig','Цена?','Здравствуйте! Эта сумка 60 AZN. Какой цвет хотите?',9],['Эльвин','tg','Когда придёт мой заказ?','Здравствуйте! Напишите номер заказа, сразу проверю.',4]],
+ct:'Во сколько вам обходится сообщение без ответа?',cs:'Поставьте свои цифры.',c:['Сколько человек пишет в день','Скольким из 10 отвечают поздно или никак','Сколько из 10 получивших ответ покупают','Средний чек'],cr:'Продажи, которые можно терять за месяц',cn:'Считаем по вашим цифрам: 26 рабочих дней, если уйдут все, кому ответили поздно. Это не обещание.',
+gt:'Что меняется',gs:[['Все сообщения в одном месте','WhatsApp, Instagram, Messenger и Telegram. У каждого разговора есть ответственный; сотрудник ушёл, переписка осталась у вас.'],['Руководитель знает об опоздании','Если клиент ждёт дольше выбранных вами минут, руководителю приходит уведомление.'],['ИИ пишет вашими словами','Отвечает сам или готовит черновик, а отправляете вы. Выбираете отдельно для каждого канала.'],['Клиент записывается сам','Для клиник и салонов: видит в WhatsApp свободное время, выбирает, запись уже в календаре. Напоминание тоже уходит.']],
+pt:'Понятная цена',ps:'Начните с небольшой команды. Кадры, договоры и финансы добавляются, когда понадобятся.',plan:'Сообщения',mon:'AZN в месяц, от',inc:u=>[`До ${u} сотрудников`,'WhatsApp, Instagram, Messenger, Telegram','Уведомление об опоздавшем ответе','Ответы ИИ с месячным лимитом','Запись и напоминания','Помощь с подключением'],ex:'Платные сообщения Meta в цену не входят, вы платите за них напрямую Meta.',
+st:'Как начать',ss3:[['Регистрация','VÖEN, имя и номер WhatsApp. Несколько минут.'],['Ссылка для входа','Мы смотрим заявку, ссылка приходит на почту. Ставите пароль и входите.'],['Подключите номер','Показываем по шагам. WhatsApp Business остаётся в телефоне.']],
+qt:'Частые вопросы',q:[['WhatsApp останется в телефоне?','Да. Приложение WhatsApp Business остаётся в телефоне, переписку за последние 6 месяцев тоже можно перенести.'],['А если ИИ назовёт неверную цену?','ИИ берёт цену только из того, что дали вы. Если её там нет, передаёт вопрос сотруднику.'],['Что после 14 дней?','Деньги сами не списываются. Не выбрали тариф, вход закрывается, данные хранятся ещё 30 дней.']],
+e:'Попробуйте сегодня и увидите, кто ждёт ответа',t1:'Здесь откроется регистрация (VÖEN, имя, WhatsApp). Счётчик это нажатие посчитал.',t2:'Здесь откроется WhatsApp. Счётчик это нажатие посчитал.',
+k:'С сайта до продажи',ks:'Сколько пришло и где остановились. Без cookie, имя и IP не записываются.',d:['7 дней','30 дней'],f:['Открыли страницу','Нажали кнопку','Отправили заявку','Доступ разрешён','Начали пробу','Перешли на тариф'],worst:(a,b)=>`Больше всего теряем здесь: «${a}» → «${b}»`,of:'от прошлого шага',sr:'Откуда пришли',sn:['Instagram','Google','WhatsApp','Facebook','Напрямую'],vis:'открытий',ex2:'Цифры для примера. Нажмите кнопку на странице, и здесь прибавится.'}};
+let L='az',who=0,cur=0,ans={},v=[20,2,3,40],per=0,tab='page',add=0,timer;
+const data=[[412,61,17,14,9,2],[1630,254,71,60,38,8]],src=[[221,88,41,25,37],[870,350,160,98,152]];
+const price=()=>$('#p').value.replace(/\D/g,''),users=()=>$('#u').value.replace(/\D/g,'')||'5',fmt=n=>Math.round(n).toLocaleString('ru-RU').replace(/,/g,' ');
+const app=()=>{const t=T[L],c=t[['ch','ss','ms'][who]],a=c[cur],k=i=>who+'-'+i,left=c.filter((_,i)=>!ans[k(i)]).length;
+return `<div><span>${t.inbox}</span><span class="chip ${left?'':'ok'}">${t.wait(left)}</span></div><div class="two"><div class="list">${c.map((m,i)=>`<button data-c="${i}" aria-current="${i===cur}">${ch(m[1])}<span><b>${m[0]}</b><small>${m[2]}</small><span class="chip ${ans[k(i)]?'ok':''}">${ans[k(i)]?t.done:t.min(m[4])}</span></span></button>`).join('')}</div><div class="th"><small>${a[0]}</small><p>${a[2]}</p>${ans[k(cur)]?`<p class="me">${a[3]}</p><small>${t.aiSaid}</small>`:`<div class="row"><button class="cta s" data-ai>${t.ai}</button></div>`}</div></div>`};
+const num=()=>{const p=price(),t=T[L];return p?fmt(p):`<span class="need">${t.noPrice}</span>`};
+const lost=()=>v[0]*v[1]/10*v[2]/10*v[3]*26;
+function page(){const t=T[L],rg=[[1,200],[0,10],[1,10],[5,500]];document.documentElement.lang=L;
+$('#page').innerHTML=`<header><div class="w"><span class="logo"><i>lD</i>LeadDrive</span><div class="row" style="align-items:center;flex-wrap:nowrap"><span class="lang">${['az','ru'].map(x=>`<button data-l="${x}" aria-pressed="${x===L}">${x.toUpperCase()}</button>`).join('')}</span><button class="cta s" data-go>${t.cta}</button></div></div></header>
+<main><div class="w hero"><div><h1>${t.h1}</h1><p class="lead">${t.lead}</p><p class="from">${t.from} <b data-n>${num()}</b> ${t.fromEnd}</p><div class="row"><button class="cta" data-go>${t.cta}</button><button class="alt" data-wa>${t.ask}</button></div><p class="note">${t.note}</p></div>
+<div><div class="who">${t.who.map((x,i)=>`<button data-w="${i}" aria-pressed="${i===who}">${x}</button>`).join('')}</div><div class="app" id="app">${app()}</div><p class="note">${t.fake}</p></div></div>
+<section class="calc"><div class="w"><h2>${t.ct}</h2><p class="sub">${t.cs}</p><div class="g"><div>${t.c.map((x,i)=>`<label><span>${x}<output id="o${i}">${v[i]}${i===3?' AZN':''}</output></span><input type="range" id="r${i}" min="${rg[i][0]}" max="${rg[i][1]}" ${i===3?'step="5"':''} value="${v[i]}"></label>`).join('')}</div><div class="sum">${t.cr}<b id="lost">${fmt(lost())} AZN</b><p>${t.cn}</p></div></div></div></section>
+<section><div class="w"><h2>${t.gt}</h2><ul class="gives">${t.gs.map((x,i)=>`<li>${pic[i]}<h3>${x[0]}</h3><p>${x[1]}</p></li>`).join('')}</ul></div></section>
+<section class="price"><div class="w g"><div><h2>${t.pt}</h2><p class="sub">${t.ps}</p><p class="note">${t.ex}</p></div><div class="card"><h3>${t.plan}</h3><p class="n"><span data-n>${num()}</span> <small>${t.mon}</small></p><ul id="inc"></ul><button class="cta" data-go>${t.cta}</button></div></div></section>
+<section><div class="w"><h2>${t.st}</h2><ol class="steps">${t.ss3.map(x=>`<li><h3>${x[0]}</h3><p>${x[1]}</p></li>`).join('')}</ol></div></section>
+<section style="padding-top:0"><div class="w"><h2>${t.qt}</h2><div style="margin-top:20px">${t.q.map((x,i)=>`<details ${i?'':'open'}><summary>${x[0]}</summary><p>${x[1]}</p></details>`).join('')}</div></div></section>
+<section class="end"><div class="w"><h2>${t.e}</h2><div class="row"><button class="cta" data-go>${t.cta}</button><button class="alt" data-wa>${t.ask}</button></div></div></section></main>
+<footer><div class="w"><span>"FANUM" MMC</span><span>VÖEN 1704197981</span><span>+994 51 206 08 38</span><span>info@fanumsec.com</span></div></footer><div class="bar"><button class="cta" data-go>${t.cta}</button></div>`;inc()}
+function inc(){$('#inc').innerHTML=T[L].inc(users()).map(x=>`<li>${esc(x)}</li>`).join('');document.querySelectorAll('[data-n]').forEach(e=>e.innerHTML=num())}
+function count(){const t=T[L],d=data[per].map((x,i)=>x+(i===1?add:0)),r=d.map((x,i)=>i?x/d[i-1]:1);let w=1;for(let i=2;i<r.length;i++)if(d[i-1]-d[i]>0&&r[i]<r[w]&&i<5)w=i;
+$('#count').innerHTML=`<div class="w" style="padding-block:clamp(26px,4vw,48px)"><div class="top"><div><h2>${t.k}</h2><p class="sub">${t.ks}</p></div><div class="row"><span class="seg">${['az','ru'].map(x=>`<button data-l="${x}" aria-pressed="${x===L}">${x.toUpperCase()}</button>`).join('')}</span><span class="seg">${t.d.map((x,i)=>`<button data-d="${i}" aria-pressed="${i===per}">${x}</button>`).join('')}</span></div></div>
+<div class="box"><p class="say">${t.worst(t.f[w-1],t.f[w])}</p><ol class="fun">${d.map((x,i)=>`<li class="${i===w?'bad':''}"><div>${t.f[i]}</div><div><i style="width:${x/d[0]*100}%"></i></div><div class="m"><b>${fmt(x)}</b>${i?`<span>${Math.round(r[i]*100)}%</span>`:''}</div></li>`).join('')}</ol><p class="note">% ${t.of}. ${t.ex2}</p></div>
+<div class="box"><h3>${t.sr}</h3><ul class="src">${t.sn.map((x,i)=>`<li><b>${src[per][i]}</b>${x} <span>${t.vis}</span></li>`).join('')}</ul></div></div>`}
+function toast(s){const e=$('#toast');e.textContent=s;e.hidden=false;clearTimeout(timer);timer=setTimeout(()=>e.hidden=true,4200)}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const s=b.dataset;
+if(s.v){tab=s.v;$('#toast').hidden=true;for(const x of['page','count'])$('#'+x).hidden=x!==tab;document.querySelectorAll('#tabs button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===tab));if(tab==='count')count();scrollTo(0,0)}
+else if(s.l){L=s.l;page();count()}else if(s.d){per=+s.d;count()}
+else if(s.w){who=+s.w;cur=0;document.querySelectorAll('[data-w]').forEach(x=>x.setAttribute('aria-pressed',+x.dataset.w===who));$('#app').innerHTML=app()}
+else if(s.c){cur=+s.c;$('#app').innerHTML=app()}else if('ai' in s){ans[who+'-'+cur]=1;$('#app').innerHTML=app()}
+else if('go' in s){add++;toast(T[L].t1)}else if('wa' in s){add++;toast(T[L].t2)}});
+document.addEventListener('input',e=>{const i=e.target.id;if(i==='p'||i==='u')inc();else if(/^r\d$/.test(i)){const n=+i[1];v[n]=+e.target.value;$('#o'+n).textContent=v[n]+(n===3?' AZN':'');$('#lost').textContent=fmt(lost())+' AZN'}});
+page();count()}
+</script></body></html>
