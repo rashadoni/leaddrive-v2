@@ -3,7 +3,7 @@ name: Crowd load test
 # How many people at once the CRM holds, and what slows first (owner, 2027-01-01). The site exactly as deployed and a
 # made-up company on the runner; production, clients' data, mail, WhatsApp and paid AI are not reachable from here.
 # tests/load/crowd/README.md says what is measured. A pull request that touches the test runs it with five people;
-# the whole climb to 200 is started by hand, or by the label «crowd-test» on such a pull request.
+# so does the night (steps = 5); the whole climb to 200 is started by hand, or by the label «crowd-test» on such a pull request.
 
 on:
   pull_request:
@@ -42,10 +42,10 @@ jobs:
       fail-fast: false
       matrix:
         # Twice, on two machines: one run can deceive.
-        run: ${{ (github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'crowd-test')) && fromJSON('[1, 2]') || fromJSON('[1]') }}
+        run: ${{ ((github.event_name == 'workflow_dispatch' && inputs.steps != '5') || contains(github.event.pull_request.labels.*.name, 'crowd-test')) && fromJSON('[1, 2]') || fromJSON('[1]') }}
     env:
       LOAD_SITE: http://localhost:4560
-      LOAD_TRIAL: ${{ (github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'crowd-test')) && '0' || '1' }}
+      LOAD_TRIAL: ${{ ((github.event_name == 'workflow_dispatch' && inputs.steps != '5') || contains(github.event.pull_request.labels.*.name, 'crowd-test')) && '0' || '1' }}
       STEPS: ${{ inputs.steps || '10,25,50,100,200' }}
       SECONDS_OF_STEP: ${{ inputs.seconds || '300' }}
       NEXT_TELEMETRY_DISABLED: '1'
