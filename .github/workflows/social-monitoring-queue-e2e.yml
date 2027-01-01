@@ -1,21 +1,8 @@
 name: Social Monitoring queue E2E
 
 on:
-  pull_request:
-    paths:
-      - "prisma/migrations/20260801160000_social_monitoring_server_run_queue/**"
-      - "scripts/social-monitoring-server-queue-e2e.mjs"
-      - "src/app/(dashboard)/social-monitoring/**"
-      - "src/app/api/cron/social-monitoring-run-jobs/**"
-      - "src/app/api/v1/social/monitoring-run-jobs/**"
-      - "src/__tests__/api-social-monitoring-*.test.ts"
-      - "src/__tests__/lib-social-*.test.ts"
-      - "src/__tests__/social-monitoring-*.test.ts"
-      - "src/auth.ts"
-      - "src/components/social/monitoring-profile-list.tsx"
-      - "src/components/social/monitoring-source-watchlist.tsx"
-      - "src/lib/social/**"
-      - ".github/workflows/social-monitoring-queue-e2e.yml"
+  # Not on pull requests (owner, 2027-01-01): the night runs it on main (scripts/ci/nightly-module-checks.mjs) and a red
+  # night is told in Telegram. On a branch: gh workflow run social-monitoring-queue-e2e.yml --ref <branch>.
   workflow_dispatch:
 
 concurrency:

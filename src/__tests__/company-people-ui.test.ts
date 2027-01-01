@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 const toastSuccess = vi.fn()
 const toastError = vi.fn()
 const push = vi.fn()
+vi.mock("next-auth/react", () => ({ useSession: () => ({ data: { user: { role: "admin" } } }) }))
 vi.mock("sonner", () => ({
   toast: {
     success: (message: string, options?: unknown) => toastSuccess(message, options),

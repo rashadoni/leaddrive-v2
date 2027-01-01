@@ -1,0 +1,12 @@
+# Installed by scripts/ci/install-nightly-checks-timer.sh.
+[Unit]
+Description=Every morning at 05:30 UTC: was the night of module checks red
+
+[Timer]
+# The night starts at 01:20 UTC and its job gives up after four hours.
+OnCalendar=*-*-* 05:30:00 UTC
+AccuracySec=1min
+Unit=ld-nightly-checks-report.service
+
+[Install]
+WantedBy=timers.target

@@ -1,27 +1,8 @@
 name: Booking isolated role browser stand
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-    paths:
-      - '.github/workflows/booking-role-sandbox.yml'
-      - 'scripts/booking/role-browser-*.mjs'
-      - 'scripts/ci/fixtures/booking-role-sandbox.sql'
-      - 'scripts/ci/pr-draft-state.sh'
-      - 'scripts/ci/prepare-hosted-build-runner.sh'
-      - 'scripts/ci/patch-next-build-worker-trace.mjs'
-      - 'src/lib/booking/**'
-      - 'src/components/booking/**'
-      - 'src/components/tasks/task-meeting-notice.tsx'
-      - 'src/components/tasks/task-detail-view.tsx'
-      - 'src/app/api/v1/bookings/**'
-      - 'src/app/api/v1/booking-pages/**'
-      - 'src/app/api/v1/tasks/**'
-      - 'src/app/api/v1/users/me/preferences/**'
-      - 'src/app/api/v1/public/csp-report/**'
-      - 'src/app/(dashboard)/meetings/**'
-      - 'src/app/(dashboard)/tasks/**'
-      - 'prisma/migrations/*booking*/migration.sql'
+  # Not on pull requests (owner, 2027-01-01): the night runs it on main (scripts/ci/nightly-module-checks.mjs) and a red
+  # night is told in Telegram. On a branch: gh workflow run booking-role-sandbox.yml --ref <branch>.
   workflow_dispatch:
 
 permissions:

@@ -1,4 +1,5 @@
 import { namedDealData } from "@/lib/deals/deal-naming-store"
+import { portalAfterEmailChange } from "@/lib/portal-access"
 import { prisma, logAudit } from "@/lib/prisma"
 import { DEFAULT_CURRENCY } from "@/lib/constants"
 import { decimalToNumber } from "@/lib/prisma-decimal"
@@ -297,7 +298,7 @@ async function executeUpdateContact(input: any, orgId: string, userId: string): 
 
   await prisma.contact.update({
     where: { id: input.contactId },
-    data: updateData,
+    data: { ...updateData, ...("email" in updateData ? portalAfterEmailChange(contact.email, updateData.email, false) : {}) },
   })
   logAudit(orgId, "ai_action", "update_contact", input.contactId, `AI: updated ${Object.keys(updateData).join(", ")}`, { userId })
   return { success: true, data: { contactId: input.contactId, updatedFields: Object.keys(updateData) } }

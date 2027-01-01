@@ -10303,6 +10303,9 @@
     }
   },
   "forms": {
+    "portalEmailNotice": "Bu müştəri portaldan istifadə edir. Yeni e-poçtla saxlasanız, onun portala girişi bağlanacaq və onu yalnız administrator yenidən aça bilər.",
+    "portalEmailNoticeAdmin": "Bu müştəri portaldan istifadə edir. Yeni e-poçtla köhnə şifrə və keçidlər işləməyəcək: «Portal istifadəçiləri» səhifəsindən yeni keçid göndərin.",
+    "portalAccessByAdmin": "bunu administrator dəyişir",
     "fieldTypeMultiselect": "Siyahı — bir neçə seçim",
     "fieldTypeMultiselectHint": "Hər qeyddə siyahıdan bir neçə dəyər seçmək olar — məsələn, sövdələşmədəki bütün məhsullar.",
     "toMultiHint": "Seçilmiş dəyərlər saxlanılır: hər qeyddəki dəyər yeni siyahıda seçilmiş qalır, əlavələrini sonra seçmək olar.",

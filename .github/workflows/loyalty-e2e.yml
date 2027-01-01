@@ -11,20 +11,8 @@ name: Loyalty authenticated E2E
 # Scenarios: scripts/loyalty-browser-evidence.mjs.
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-    paths:
-      - '.github/workflows/loyalty-e2e.yml'
-      - 'scripts/loyalty-browser-evidence.mjs'
-      - 'src/app/(dashboard)/loyalty/**'
-      - 'src/app/api/v1/loyalty-*/**'
-      - 'src/app/api/v1/public/loyalty-card/**'
-      - 'src/app/api/v1/public/portal-loyalty/**'
-      - 'src/app/api/v1/public/portal-redeem/**'
-      - 'src/app/k/**'
-      - 'src/app/portal/loyalty/**'
-      - 'src/components/loyalty/**'
-      - 'src/lib/loyalty/**'
+  # Not on pull requests (owner, 2027-01-01): the night runs it on main (scripts/ci/nightly-module-checks.mjs) and a red
+  # night is told in Telegram. On a branch: gh workflow run loyalty-e2e.yml --ref <branch>.
   workflow_dispatch:
 
 permissions:

@@ -48,6 +48,7 @@ interface Contact {
   category?: string
   tags: string[]
   isActive: boolean
+  portalAccessEnabled?: boolean
   createdAt?: string
   companyId?: string
   company?: { id: string; name: string }

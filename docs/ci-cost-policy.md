@@ -33,6 +33,17 @@ does not want Hetzner), paid monthly and measured first, GitHub Pro for branch p
 The billing history below is why the macOS ban is absolute: it is what the old
 arrangement actually cost.
 
+### Closing the code: no longer waiting for a client (owner, 2027-01-01)
+
+«да, идём этим путём, не ждём клиента», and a server for $250 a month is too much for him: the checks are cut first, then
+one small rented machine takes them, then the repository is closed. December used about 228,000 billed minutes (a sample
+of 500 of 13,776 runs, ±15 %). Measured on a pull request of 2027-01-01, cores in use on average and memory at the peak:
+type check 1.7 and 13.7 GB, production build 1.5 and 13.1 GB, unit tests 3.5 and 6.1 GB, database gates 2.6, 1.9 and 1.35
+and under 5 GB each. The agreed list: module browser checks at night only; gates of a section when that section changed,
+all of them when shared code or the schema did and before every deploy; nothing heavy for texts, pictures and films; at
+most about ten deploys a day, an urgent one at once. Contabo on that day: every dedicated server out of stock, Cloud VPS
+18 (18 vCPU, 96 GB) about $59 a month.
+
 ### The limit is places, not minutes (owner, 2026-12-13)
 
 Standard runners cost nothing on a public repository, but the account runs at most 20 jobs at once across all its

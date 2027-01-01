@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma"
 import { PAGE_SIZE } from "@/lib/constants"
 import { withRlsSessionAuth } from "@/lib/with-rls"
 import { readJsonRequestWithinLimit } from "@/lib/request-body-limit"
+import { PORTAL_CREDENTIALS_CLEARED } from "@/lib/portal-access"
 import { issuePortalPasswordLink } from "@/lib/portal-password-link"
 import { passwordPolicyError } from "@/lib/password-policy"
 import bcrypt from "bcryptjs"
@@ -141,15 +142,6 @@ async function clearPortalChatHistory(orgId: string, contactId: string) {
   return sessions.length
 }
 
-function revokePortalCredentials() {
-  return {
-    portalPasswordHash: null,
-    portalVerificationToken: null,
-    portalVerificationExpires: null,
-    portalLastLoginAt: null,
-  }
-}
-
 async function writePortalAudit(params: {
   orgId: string
   action: string
@@ -266,7 +258,7 @@ export const PATCH = withRlsSessionAuth(async (req, auth) => {
           email: profile.email,
           phone: profile.phone,
           portalAccessEnabled: profile.portalAccessEnabled,
-          ...(accessRevoked ? revokePortalCredentials() : {}),
+          ...(accessRevoked ? PORTAL_CREDENTIALS_CLEARED : {}),
         },
       })
       if (updated.count !== 1) return NextResponse.json({ error: "Contact not found" }, { status: 404 })
@@ -347,7 +339,7 @@ export const PATCH = withRlsSessionAuth(async (req, auth) => {
         ] : []),
         prisma.contact.updateMany({
           where: { id: contactId, organizationId: orgId },
-          data: { portalAccessEnabled: false, ...revokePortalCredentials() },
+          data: { portalAccessEnabled: false, ...PORTAL_CREDENTIALS_CLEARED },
         }),
       ]
       const results = await prisma.$transaction(operations)
@@ -372,7 +364,7 @@ export const PATCH = withRlsSessionAuth(async (req, auth) => {
         return NextResponse.json({ error: "Activate the CRM contact before enabling portal access", code: "PORTAL_CONTACT_INACTIVE" }, { status: 409 })
       }
       updateData.portalAccessEnabled = portalAccessEnabled
-      if (!portalAccessEnabled) Object.assign(updateData, revokePortalCredentials())
+      if (!portalAccessEnabled) Object.assign(updateData, PORTAL_CREDENTIALS_CLEARED)
     }
 
     if (Object.keys(updateData).length === 0) {
@@ -415,7 +407,7 @@ export const PATCH = withRlsSessionAuth(async (req, auth) => {
       where: { id: { in: uniqueContactIds }, organizationId: orgId },
       data: {
         portalAccessEnabled: enableValue,
-        ...(!enableValue ? revokePortalCredentials() : {}),
+        ...(!enableValue ? PORTAL_CREDENTIALS_CLEARED : {}),
       },
     })
     const auditRecorded = await writePortalAudit({
