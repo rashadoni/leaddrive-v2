@@ -13,6 +13,9 @@ import { throughTemplates } from "./helpers/database-template"
 const admin = process.env.DATABASE_TEMPLATE_TEST_DATABASE_URL
 if (!admin && process.env.DATABASE_TEMPLATE_DB_GATE === "required") throw new Error("DATABASE_TEMPLATE_TEST_DATABASE_URL is required")
 
+// With the copies switched on, the `spawnSync` below would copy too, and a copy would be compared with a copy.
+if (admin && process.env.TEST_DATABASE_TEMPLATES === "1") throw new Error("run this file with TEST_DATABASE_TEMPLATES=0")
+
 const CLI = path.join(process.cwd(), "node_modules/prisma/build/index.js")
 const mark = randomBytes(4).toString("hex")
 const made: string[] = []
