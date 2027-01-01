@@ -51,6 +51,8 @@ jobs:
     timeout-minutes: 3
     permissions:
       pull-requests: write
+      # convertPullRequestToDraft answers «Resource not accessible by integration» without it.
+      contents: write
     outputs:
       returned: ${{ steps.convert.outputs.returned }}
     steps:

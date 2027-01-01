@@ -165,7 +165,7 @@ describe("pr-checks.yml: a new commit on a ready pull request", () => {
   it("is turned back into a draft by a job that runs no repository code", () => {
     expect(job("back-to-draft")).toContain("github.event.action == 'synchronize' && !github.event.pull_request.draft")
     expect(job("back-to-draft")).not.toMatch(/uses:|scripts\//)
-    expect(text.match(/: write$/gm)).toHaveLength(1)
+    expect(text.replace(job("back-to-draft"), "")).not.toMatch(/: write$/m)
   })
 
   it("cannot take the required pr-scope down with it", () => {
