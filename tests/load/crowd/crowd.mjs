@@ -20,6 +20,7 @@ const SECONDS = Number(process.env.LOAD_STEP_SECONDS || 90)
 const COMING = Math.min(60, SECONDS / 3)
 const SITE_PID = process.env.LOAD_SITE_PID
 const PASSWORD = process.env.LOAD_PASSWORD
+const TRIAL = process.env.LOAD_TRIAL === "1"
 if (!STEPS.every((n) => Number.isInteger(n) && n > 0 && Math.round(n * 0.7) <= OFFICE && Math.round(n * 0.3) <= AGENTS)) throw new Error(`LOAD_STEPS: up to ${OFFICE + AGENTS} people`)
 
 /** How often a screen is opened: what people opened on the site on 23–31 December 2026. Money and the map are not for sellers. */
@@ -29,7 +30,7 @@ const NAMES = { board: "Доска", mine: "Мои задачи", dashboard: "Г
 let step = 0, counting = false, over = false
 const samples = [] // { step, what: "screen" | "request", name, ms, ok, status }
 const recent = []
-const broken = new Map()
+const broken = new Map(), happened = new Set()
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
 const between = (a, b) => a + Math.random() * (b - a)
 const plain = (path) => path.split("?")[0].replace(/load-[a-z]+(-\d+)+/g, ":id")
@@ -37,6 +38,7 @@ const plain = (path) => path.split("?")[0].replace(/load-[a-z]+(-\d+)+/g, ":id")
 function note(name, answer, good = answer.status >= 200 && answer.status < 300) {
   recent.push({ at: performance.now(), ms: answer.ms, ok: good })
   if (!good) { const key = `${answer.status} ${name}`; broken.set(key, (broken.get(key) ?? 0) + 1) }
+  if (good) happened.add(name)
   if (counting) samples.push({ step, what: "request", name, ms: answer.ms, ok: good })
   return good
 }
@@ -69,7 +71,7 @@ async function onTheSite(i, person) {
     // The first screen of the day and one in five later ones load the whole page, the rest are opened from the menu.
     keep(name, await openScreen(person, screens[`${role}/${name}/${first || Math.random() < 0.2 ? "whole" : "inside"}`], swap))
     await sleep(between(8_000, 25_000))
-    if (!over && (name === "mine" || name === "board") && Math.random() < 0.4) {
+    if (!over && (name === "mine" || name === "board") && (TRIAL || Math.random() < 0.4)) {
       const task = `load-task-${i + OFFICE * Math.floor(Math.random() * 50)}`
       await ask(person, "PATCH /api/v1/tasks/:id", `/api/v1/tasks/${task}`, { method: "PATCH", body: { priority: Math.random() < 0.5 ? "high" : "medium" } })
     }
@@ -98,7 +100,7 @@ async function inTheField(i, person) {
   }
   await timed("start", async () => good(await ask(person, "GET mobile/bootstrap", "/api/v1/mtm/mobile/bootstrap")) && (await pull()) && (await notices()))
   let visit = null
-  for (let tick = Math.floor(Math.random() * 10); !over; tick += 1) {
+  for (let tick = TRIAL ? 1 : Math.floor(Math.random() * 10); !over; tick += 1) {
     const began = performance.now()
     void timed("place", async () => good(await ask(person, "POST mobile/location", "/api/v1/mtm/mobile/location", { method: "POST", body: { latitude: here.latitude + between(0, 0.0002), longitude: here.longitude + between(0, 0.0002), accuracy: 10, battery: 80, recordedAt: new Date().toISOString(), clientLocationId: `load-${i}-${Date.now()}` } })))
     if (tick % 4 === 3) void timed("notices", notices)
@@ -189,10 +191,9 @@ writeFileSync(`${folder}/result.md`, lines.join("\n") + "\n")
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n")
 console.log(lines.join("\n"))
 // A small trial proves the test itself: nothing may fail in it, and every kind of work must have happened.
-if (process.env.LOAD_TRIAL === "1") {
-  const missing = ["place", "start", "visit"].filter((name) => !samples.some((one) => one.what === "screen" && one.name === name) && ![...broken.keys()].length)
+if (TRIAL) {
+  const wanted = ["PATCH /api/v1/tasks/:id", "GET mobile/sync/pull", "POST mobile/location", "POST mobile/sync/push (create)", "POST mobile/sync/push (update)"], missing = wanted.filter((name) => !happened.has(name))
   if (broken.size) { console.error("::error::something failed with a handful of people: the test or the stand is wrong, not the load"); process.exit(1) }
-  if (!samples.some((one) => one.what === "screen")) { console.error("::error::no screen was opened"); process.exit(1) }
-  if (missing.length) console.log("not seen in so short a trial:", missing.join(", "))
+  if (missing.length) { console.error(`::error::never happened: ${missing.join(", ")}`); process.exit(1) }
 }
 process.exit(process.exitCode ?? 0)

@@ -142,7 +142,7 @@ jobs:
         run: |
           set -euo pipefail
           psql postgresql://postgres:postgres@127.0.0.1:5432/crowd -Xqc 'SELECT pg_stat_statements_reset()' > /dev/null
-          if [ "$LOAD_TRIAL" = 1 ]; then export LOAD_STEPS=5 LOAD_STEP_SECONDS=240; else export LOAD_STEPS="$STEPS" LOAD_STEP_SECONDS="$SECONDS_OF_STEP"; fi
+          if [ "$LOAD_TRIAL" = 1 ]; then export LOAD_STEPS=5 LOAD_STEP_SECONDS=300; else export LOAD_STEPS="$STEPS" LOAD_STEP_SECONDS="$SECONDS_OF_STEP"; fi
           node tests/load/crowd/crowd.mjs "$RUNNER_TEMP/screens.json" crowd-results
       - name: What the database was busy with
         if: ${{ !cancelled() }}
