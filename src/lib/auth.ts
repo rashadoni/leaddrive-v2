@@ -38,6 +38,7 @@ import { readTenantLandingPath } from "./tenant-landing"
 import { applyVerifiedTwoFactorSessionUpdate } from "./two-factor-nonce"
 import { requiresTwoFactorSetup, resolveTwoFactorMethod } from "./two-factor-policy"
 import { checkRateLimit, hashForRateLimit, RATE_LIMIT_CONFIG } from "./rate-limit"
+import { recordUnknownAccount, recordWrongPassword } from "./sign-in-journal"
 import { REVIEWER_ROLE, reviewerAccessOpen } from "./reviewer-grant"
 import { crmSessionRole } from "./platform-admin/password-sign-in"
 import { PLATFORM_VISIT_PROVIDER, PLATFORM_VISIT_ROLE, takeVisitTicket, visitUntil } from "./platform-admin/visits"
@@ -182,7 +183,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         password: { label: "Password", type: "password" },
         organizationSlug: { label: "Organization", type: "text" },
       },
-      async authorize(credentials) {
+      async authorize(credentials, request) {
         const parsed = loginSchema.safeParse(credentials)
         if (!parsed.success) {
           console.warn("[Auth] credentials_rejected reason=schema_invalid")
@@ -226,6 +227,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           // immutable id. The bypass path remains only for legacy clients that
           // do not send an organization slug and may legitimately match users
           // across tenants before bcrypt selects the correct row.
+          let company: string | null = null
           const candidates = parsed.data.organizationSlug
             ? await (async () => {
                 const organization = await prisma.organization.findUnique({
@@ -236,6 +238,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
                   console.warn("[Auth] credentials_rejected reason=organization_not_found")
                   return []
                 }
+                company = organization.id
                 const users = await runWithTenant(organization.id, () => prisma.user.findMany({
                   where: buildTenantLoginUserWhere(parsed.data.email, organization.id),
                 }))
@@ -253,6 +256,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
 
           if (candidates.length === 0) {
             console.warn(`[Auth] credentials_rejected reason=no_candidates scope=${parsed.data.organizationSlug ? "tenant" : "legacy"}`)
+            if (company) await recordUnknownAccount(company, parsed.data.email, request)
             return null
           }
 
@@ -274,6 +278,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           }
           if (!user) {
             console.warn(`[Auth] credentials_rejected reason=password_mismatch candidates=${candidates.length}`)
+            await recordWrongPassword(candidates, request)
             return null
           }
 

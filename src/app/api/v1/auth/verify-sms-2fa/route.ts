@@ -5,6 +5,7 @@ import { auth } from "@/lib/auth"
 import { verifyOtp } from "@/lib/sms"
 import { runWithRlsBypass } from "@/lib/rls-context"
 import { createTwoFactorNonce } from "@/lib/two-factor-nonce"
+import { TOO_MANY_CODES, trySecondFactor } from "@/lib/sign-in-journal"
 
 const schema = z.object({
   code: z.string().regex(/^\d{4,8}$/, "Code must be 4-8 digits"),
@@ -36,14 +37,18 @@ export async function POST(req: NextRequest) {
 
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { id: true, smsAuthEnabled: true, verifiedPhone: true },
+    select: { id: true, email: true, organizationId: true, smsAuthEnabled: true, verifiedPhone: true },
   })
   if (!user || !user.smsAuthEnabled || !user.verifiedPhone) {
     return NextResponse.json({ error: "SMS 2FA not enabled" }, { status: 400 })
   }
 
-  const ok = await verifyOtp(user.verifiedPhone, parsed.data.code, "2fa", user.id)
-  if (!ok.success) {
+  // A code allows five tries by itself, but a new one can be asked for: the account's own limit stands above them all.
+  const phone = user.verifiedPhone
+  let ok: Awaited<ReturnType<typeof verifyOtp>> = { success: false }
+  const outcome = await trySecondFactor(user, req, async () => (ok = await verifyOtp(phone, parsed.data.code, "2fa", user.id)).success)
+  if (outcome === "locked") return NextResponse.json(TOO_MANY_CODES, { status: 429 })
+  if (outcome === "wrong") {
     const status = ok.error === "Too many attempts" ? 429 : 400
     return NextResponse.json({ error: ok.error || "Invalid code" }, { status })
   }

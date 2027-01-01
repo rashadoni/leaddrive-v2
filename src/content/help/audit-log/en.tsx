@@ -32,12 +32,12 @@ export default function AuditLogHelpEn() {
         <p>
           The header shows a shield icon next to the <HelpKey>Audit Log</HelpKey> title, a button to
           replay the page tour, a «View all system activity» subtitle, and a one-line hint — «History
-          of all changes made in the system by users». Below it sits a search box and a five-column
+          of all changes made in the system by users». Below it sits a search box and a six-column
           table. While the table loads, a brief <HelpKey>Loading...</HelpKey> message is shown.
         </p>
         <p>
           The table columns are: <strong>Date</strong>, <strong>Action</strong>, <strong>Entity</strong>,{" "}
-          <strong>Name</strong> and <strong>User</strong>. Click any column header to sort by it.
+          <strong>Name</strong>, <strong>User</strong> and <strong>IP address</strong>. Click any column header to sort by it.
           Records are listed newest first. The search box filters by the <strong>Name</strong> column.
         </p>
         <dl className="rounded-md border p-3">
@@ -46,6 +46,7 @@ export default function AuditLogHelpEn() {
           <HelpDef term="Entity">The type of record the event relates to (for example lead, deal, user).</HelpDef>
           <HelpDef term="Name">The name of the specific record that was affected; left blank if there is no name.</HelpDef>
           <HelpDef term="User">Who triggered the event. If the system itself triggered it, this reads <strong>System</strong>.</HelpDef>
+          <HelpDef term="IP address">Where the request came from. Shown for failed sign-ins: <strong>Sign-in failed</strong> — a wrong password or no such e-mail, <strong>Wrong second code</strong> — the password was right, the code was not. After five wrong codes the account takes no codes for 15 minutes.</HelpDef>
         </dl>
         <p>
           The <strong>Action</strong> badges are color-coded by action: delete is red, update is gray,
@@ -61,7 +62,7 @@ export default function AuditLogHelpEn() {
             load.
           </p>
           <HelpCallout kind="see" label="What you'll see">
-            First a brief <HelpKey>Loading...</HelpKey> message, then the five-column table. Each row
+            First a brief <HelpKey>Loading...</HelpKey> message, then the six-column table. Each row
             is one event; the newest record sits at the top. Next to the search box, a count shows how
             many results were found (for example «50 results»).
           </HelpCallout>
