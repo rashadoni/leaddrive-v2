@@ -8,6 +8,8 @@ export const NIGHTLY = {
   "boards-e2e.yml": {},
   "booking-role-sandbox.yml": {},
   "contracts-e2e.yml": {},
+  // Five people: the test itself still works. The climb to 200 is started by hand.
+  "crowd-load-test.yml": { steps: "5", seconds: "300" },
   "hrm-tenant-capability-ui.yml": { head_sha: "sha" },
   "identity-crm-auth-e2e.yml": {},
   "identity-snapshot-contract.yml": {},
