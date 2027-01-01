@@ -207,6 +207,20 @@ jobs:
       # tests past their 5 s budget. 4 reproduces the hosted parallelism.
       VITEST_MAX_WORKERS: "4"
     steps:
+      - name: Load sensor (measurement branch only)
+        run: |
+          cat > /tmp/load.py <<'PY'
+          import time
+          def cpu():
+              v=list(map(int,open('/proc/stat').readline().split()[1:9])); return sum(v),v[3]+v[4],v[7]
+          a=cpu(); f=open('/tmp/load.tsv','w')
+          while True:
+              time.sleep(2); b=cpu(); m={k:int(x.split()[0]) for k,x in (l.split(':') for l in open('/proc/meminfo'))}
+              t=b[0]-a[0] or 1
+              f.write(f"{time.time():.0f} {(t-(b[1]-a[1]))/t:.3f} {(m['MemTotal']-m['MemAvailable'])/1048576:.2f} {(m['SwapTotal']-m['SwapFree'])/1048576:.2f} {(b[2]-a[2])/t:.3f}\n"); f.flush(); a=b
+          PY
+          RUNNER_TRACKING_ID="" nohup python3 /tmp/load.py >/dev/null 2>&1 &
+
       - name: Checkout code
         uses: actions/checkout@v6
 
@@ -612,6 +626,21 @@ jobs:
           LEGACY_RUNTIME_DATABASE_URL: postgresql://event_app:event-app-password@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           LEGACY_VERIFY_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
 
+      - name: Load report (measurement branch only)
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import os
+          n=os.cpu_count(); r=[list(map(float,l.split())) for l in open('/tmp/load.tsv') if len(l.split())==5]
+          c=sorted(x[1]*n for x in r); q=lambda p:c[min(len(c)-1,int(p*len(c)))]
+          model=[l.split(':')[1].strip() for l in open('/proc/cpuinfo') if l.startswith('model name')][0]
+          mem=sorted(x[2] for x in r)
+          print(f"LOADREPORT cores={n} min={(r[-1][0]-r[0][0])/60:.1f} cpu_mean={sum(c)/len(c):.2f} p50={q(.5):.2f} p90={q(.9):.2f} over3.5={sum(x>3.5 for x in c)/len(c):.2f} over2={sum(x>2 for x in c)/len(c):.2f} mem_p50={mem[len(mem)//2]:.1f} mem_max={mem[-1]:.1f} swap_max={max(x[3] for x in r):.1f} steal={sum(x[4] for x in r)/len(r):.3f} model={model}")
+          b={}
+          for x in r: b.setdefault(int((x[0]-r[0][0])//60),[]).append(x)
+          print('LOADSERIES '+' '.join(f"{k}:{sum(y[1] for y in v)/len(v)*n:.1f}/{max(y[2] for y in v):.0f}" for k,v in b.items()))
+          PY
+
   static-checks-db-2:
     # Part 2 of the database gates; see static-checks-db for the rules and the cap.
     needs: pr-scope
@@ -637,6 +666,20 @@ jobs:
       VITEST_MAX_WORKERS: "4"
 
     steps:
+      - name: Load sensor (measurement branch only)
+        run: |
+          cat > /tmp/load.py <<'PY'
+          import time
+          def cpu():
+              v=list(map(int,open('/proc/stat').readline().split()[1:9])); return sum(v),v[3]+v[4],v[7]
+          a=cpu(); f=open('/tmp/load.tsv','w')
+          while True:
+              time.sleep(2); b=cpu(); m={k:int(x.split()[0]) for k,x in (l.split(':') for l in open('/proc/meminfo'))}
+              t=b[0]-a[0] or 1
+              f.write(f"{time.time():.0f} {(t-(b[1]-a[1]))/t:.3f} {(m['MemTotal']-m['MemAvailable'])/1048576:.2f} {(m['SwapTotal']-m['SwapFree'])/1048576:.2f} {(b[2]-a[2])/t:.3f}\n"); f.flush(); a=b
+          PY
+          RUNNER_TRACKING_ID="" nohup python3 /tmp/load.py >/dev/null 2>&1 &
+
       - name: Checkout code
         uses: actions/checkout@v6
 
@@ -1185,6 +1228,21 @@ jobs:
           CONTRACT_DEADLINES_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
           CONTRACT_DEADLINES_DB_GATE: required
 
+      - name: Load report (measurement branch only)
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import os
+          n=os.cpu_count(); r=[list(map(float,l.split())) for l in open('/tmp/load.tsv') if len(l.split())==5]
+          c=sorted(x[1]*n for x in r); q=lambda p:c[min(len(c)-1,int(p*len(c)))]
+          model=[l.split(':')[1].strip() for l in open('/proc/cpuinfo') if l.startswith('model name')][0]
+          mem=sorted(x[2] for x in r)
+          print(f"LOADREPORT cores={n} min={(r[-1][0]-r[0][0])/60:.1f} cpu_mean={sum(c)/len(c):.2f} p50={q(.5):.2f} p90={q(.9):.2f} over3.5={sum(x>3.5 for x in c)/len(c):.2f} over2={sum(x>2 for x in c)/len(c):.2f} mem_p50={mem[len(mem)//2]:.1f} mem_max={mem[-1]:.1f} swap_max={max(x[3] for x in r):.1f} steal={sum(x[4] for x in r)/len(r):.3f} model={model}")
+          b={}
+          for x in r: b.setdefault(int((x[0]-r[0][0])//60),[]).append(x)
+          print('LOADSERIES '+' '.join(f"{k}:{sum(y[1] for y in v)/len(v)*n:.1f}/{max(y[2] for y in v):.0f}" for k,v in b.items()))
+          PY
+
   static-checks-db-3:
     # Part 3 of the database gates; see static-checks-db for the rules and the cap.
     needs: pr-scope
@@ -1210,6 +1268,20 @@ jobs:
       VITEST_MAX_WORKERS: "4"
 
     steps:
+      - name: Load sensor (measurement branch only)
+        run: |
+          cat > /tmp/load.py <<'PY'
+          import time
+          def cpu():
+              v=list(map(int,open('/proc/stat').readline().split()[1:9])); return sum(v),v[3]+v[4],v[7]
+          a=cpu(); f=open('/tmp/load.tsv','w')
+          while True:
+              time.sleep(2); b=cpu(); m={k:int(x.split()[0]) for k,x in (l.split(':') for l in open('/proc/meminfo'))}
+              t=b[0]-a[0] or 1
+              f.write(f"{time.time():.0f} {(t-(b[1]-a[1]))/t:.3f} {(m['MemTotal']-m['MemAvailable'])/1048576:.2f} {(m['SwapTotal']-m['SwapFree'])/1048576:.2f} {(b[2]-a[2])/t:.3f}\n"); f.flush(); a=b
+          PY
+          RUNNER_TRACKING_ID="" nohup python3 /tmp/load.py >/dev/null 2>&1 &
+
       - name: Checkout code
         uses: actions/checkout@v6
 
@@ -1826,6 +1898,21 @@ jobs:
         # out as required.
         run: npm run lint:pii-columns
 
+      - name: Load report (measurement branch only)
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import os
+          n=os.cpu_count(); r=[list(map(float,l.split())) for l in open('/tmp/load.tsv') if len(l.split())==5]
+          c=sorted(x[1]*n for x in r); q=lambda p:c[min(len(c)-1,int(p*len(c)))]
+          model=[l.split(':')[1].strip() for l in open('/proc/cpuinfo') if l.startswith('model name')][0]
+          mem=sorted(x[2] for x in r)
+          print(f"LOADREPORT cores={n} min={(r[-1][0]-r[0][0])/60:.1f} cpu_mean={sum(c)/len(c):.2f} p50={q(.5):.2f} p90={q(.9):.2f} over3.5={sum(x>3.5 for x in c)/len(c):.2f} over2={sum(x>2 for x in c)/len(c):.2f} mem_p50={mem[len(mem)//2]:.1f} mem_max={mem[-1]:.1f} swap_max={max(x[3] for x in r):.1f} steal={sum(x[4] for x in r)/len(r):.3f} model={model}")
+          b={}
+          for x in r: b.setdefault(int((x[0]-r[0][0])//60),[]).append(x)
+          print('LOADSERIES '+' '.join(f"{k}:{sum(y[1] for y in v)/len(v)*n:.1f}/{max(y[2] for y in v):.0f}" for k,v in b.items()))
+          PY
+
 
   static-checks-unit:
     # The unit suite, split out of static-checks-db on 2026-11-27 so the two
@@ -1844,6 +1931,20 @@ jobs:
     env:
       VITEST_MAX_WORKERS: "4"
     steps:
+      - name: Load sensor (measurement branch only)
+        run: |
+          cat > /tmp/load.py <<'PY'
+          import time
+          def cpu():
+              v=list(map(int,open('/proc/stat').readline().split()[1:9])); return sum(v),v[3]+v[4],v[7]
+          a=cpu(); f=open('/tmp/load.tsv','w')
+          while True:
+              time.sleep(2); b=cpu(); m={k:int(x.split()[0]) for k,x in (l.split(':') for l in open('/proc/meminfo'))}
+              t=b[0]-a[0] or 1
+              f.write(f"{time.time():.0f} {(t-(b[1]-a[1]))/t:.3f} {(m['MemTotal']-m['MemAvailable'])/1048576:.2f} {(m['SwapTotal']-m['SwapFree'])/1048576:.2f} {(b[2]-a[2])/t:.3f}\n"); f.flush(); a=b
+          PY
+          RUNNER_TRACKING_ID="" nohup python3 /tmp/load.py >/dev/null 2>&1 &
+
       - name: Checkout code
         uses: actions/checkout@v6
 
@@ -1912,6 +2013,21 @@ jobs:
         # suite now defends itself while that happens.
         run: node scripts/check-test-baseline.mjs
 
+      - name: Load report (measurement branch only)
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import os
+          n=os.cpu_count(); r=[list(map(float,l.split())) for l in open('/tmp/load.tsv') if len(l.split())==5]
+          c=sorted(x[1]*n for x in r); q=lambda p:c[min(len(c)-1,int(p*len(c)))]
+          model=[l.split(':')[1].strip() for l in open('/proc/cpuinfo') if l.startswith('model name')][0]
+          mem=sorted(x[2] for x in r)
+          print(f"LOADREPORT cores={n} min={(r[-1][0]-r[0][0])/60:.1f} cpu_mean={sum(c)/len(c):.2f} p50={q(.5):.2f} p90={q(.9):.2f} over3.5={sum(x>3.5 for x in c)/len(c):.2f} over2={sum(x>2 for x in c)/len(c):.2f} mem_p50={mem[len(mem)//2]:.1f} mem_max={mem[-1]:.1f} swap_max={max(x[3] for x in r):.1f} steal={sum(x[4] for x in r)/len(r):.3f} model={model}")
+          b={}
+          for x in r: b.setdefault(int((x[0]-r[0][0])//60),[]).append(x)
+          print('LOADSERIES '+' '.join(f"{k}:{sum(y[1] for y in v)/len(v)*n:.1f}/{max(y[2] for y in v):.0f}" for k,v in b.items()))
+          PY
+
   static-checks:
     # The required context (scripts/ci/configure-main-protection.sh). It runs
     # nothing itself: it is green only when every part is `success`.
@@ -1970,6 +2086,20 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
+      - name: Load sensor (measurement branch only)
+        run: |
+          cat > /tmp/load.py <<'PY'
+          import time
+          def cpu():
+              v=list(map(int,open('/proc/stat').readline().split()[1:9])); return sum(v),v[3]+v[4],v[7]
+          a=cpu(); f=open('/tmp/load.tsv','w')
+          while True:
+              time.sleep(2); b=cpu(); m={k:int(x.split()[0]) for k,x in (l.split(':') for l in open('/proc/meminfo'))}
+              t=b[0]-a[0] or 1
+              f.write(f"{time.time():.0f} {(t-(b[1]-a[1]))/t:.3f} {(m['MemTotal']-m['MemAvailable'])/1048576:.2f} {(m['SwapTotal']-m['SwapFree'])/1048576:.2f} {(b[2]-a[2])/t:.3f}\n"); f.flush(); a=b
+          PY
+          RUNNER_TRACKING_ID="" nohup python3 /tmp/load.py >/dev/null 2>&1 &
+
       - name: Checkout code
         uses: actions/checkout@v6
 
@@ -2045,6 +2175,21 @@ jobs:
         if: always()
         run: bash scripts/ci/prepare-hosted-build-runner.sh cleanup
 
+      - name: Load report (measurement branch only)
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import os
+          n=os.cpu_count(); r=[list(map(float,l.split())) for l in open('/tmp/load.tsv') if len(l.split())==5]
+          c=sorted(x[1]*n for x in r); q=lambda p:c[min(len(c)-1,int(p*len(c)))]
+          model=[l.split(':')[1].strip() for l in open('/proc/cpuinfo') if l.startswith('model name')][0]
+          mem=sorted(x[2] for x in r)
+          print(f"LOADREPORT cores={n} min={(r[-1][0]-r[0][0])/60:.1f} cpu_mean={sum(c)/len(c):.2f} p50={q(.5):.2f} p90={q(.9):.2f} over3.5={sum(x>3.5 for x in c)/len(c):.2f} over2={sum(x>2 for x in c)/len(c):.2f} mem_p50={mem[len(mem)//2]:.1f} mem_max={mem[-1]:.1f} swap_max={max(x[3] for x in r):.1f} steal={sum(x[4] for x in r)/len(r):.3f} model={model}")
+          b={}
+          for x in r: b.setdefault(int((x[0]-r[0][0])//60),[]).append(x)
+          print('LOADSERIES '+' '.join(f"{k}:{sum(y[1] for y in v)/len(v)*n:.1f}/{max(y[2] for y in v):.0f}" for k,v in b.items()))
+          PY
+
   production-build:
     name: GitHub-hosted Linux production build
     # Expensive but required for release-risk PRs. Apply the `production-build`
@@ -2055,6 +2200,20 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
+      - name: Load sensor (measurement branch only)
+        run: |
+          cat > /tmp/load.py <<'PY'
+          import time
+          def cpu():
+              v=list(map(int,open('/proc/stat').readline().split()[1:9])); return sum(v),v[3]+v[4],v[7]
+          a=cpu(); f=open('/tmp/load.tsv','w')
+          while True:
+              time.sleep(2); b=cpu(); m={k:int(x.split()[0]) for k,x in (l.split(':') for l in open('/proc/meminfo'))}
+              t=b[0]-a[0] or 1
+              f.write(f"{time.time():.0f} {(t-(b[1]-a[1]))/t:.3f} {(m['MemTotal']-m['MemAvailable'])/1048576:.2f} {(m['SwapTotal']-m['SwapFree'])/1048576:.2f} {(b[2]-a[2])/t:.3f}\n"); f.flush(); a=b
+          PY
+          RUNNER_TRACKING_ID="" nohup python3 /tmp/load.py >/dev/null 2>&1 &
+
       - name: Checkout code
         uses: actions/checkout@v6
 
@@ -2133,3 +2292,18 @@ jobs:
       - name: Cleanup bounded build swap
         if: always()
         run: bash scripts/ci/prepare-hosted-build-runner.sh cleanup
+
+      - name: Load report (measurement branch only)
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import os
+          n=os.cpu_count(); r=[list(map(float,l.split())) for l in open('/tmp/load.tsv') if len(l.split())==5]
+          c=sorted(x[1]*n for x in r); q=lambda p:c[min(len(c)-1,int(p*len(c)))]
+          model=[l.split(':')[1].strip() for l in open('/proc/cpuinfo') if l.startswith('model name')][0]
+          mem=sorted(x[2] for x in r)
+          print(f"LOADREPORT cores={n} min={(r[-1][0]-r[0][0])/60:.1f} cpu_mean={sum(c)/len(c):.2f} p50={q(.5):.2f} p90={q(.9):.2f} over3.5={sum(x>3.5 for x in c)/len(c):.2f} over2={sum(x>2 for x in c)/len(c):.2f} mem_p50={mem[len(mem)//2]:.1f} mem_max={mem[-1]:.1f} swap_max={max(x[3] for x in r):.1f} steal={sum(x[4] for x in r)/len(r):.3f} model={model}")
+          b={}
+          for x in r: b.setdefault(int((x[0]-r[0][0])//60),[]).append(x)
+          print('LOADSERIES '+' '.join(f"{k}:{sum(y[1] for y in v)/len(v)*n:.1f}/{max(y[2] for y in v):.0f}" for k,v in b.items()))
+          PY
