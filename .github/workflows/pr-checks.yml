@@ -264,6 +264,14 @@ jobs:
           test ! -f scripts/ci/patch-prisma-generator-queue.mjs || node scripts/ci/patch-prisma-generator-queue.mjs
           npx prisma generate --schema prisma/schema.prisma
 
+      - name: Leave out the tests this change does not reach
+        # scripts/ci/related-tests.mjs (owner, 2027-01-01). Names them in VITEST_SKIP_FILE, which vitest.config.ts
+        # reads: a gate below with nothing left to run passes in a second. Everything runs when the schema, the
+        # dependencies or these checks changed, with the label `full-checks`, and always before a deploy.
+        env:
+          PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: node scripts/ci/related-tests.mjs
+
       - name: Resolve the per-job Postgres port
         # `job.services` is not available to job-level `env`, so the port is
         # exported once here and every database step below reads it back.
@@ -291,7 +299,10 @@ jobs:
         # Каждое «сделано» обязано иметь в отчёте ЭТОГО прогона зелёный тест со
         # своим номером. Идёт и после красного шага выше: красный тест
         # сделанного правила должен быть назван по номеру правила.
-        if: ${{ !cancelled() }}
+        # Only a report of every ERP test can be judged: a change that reaches some
+        # of them runs those (ERP_TESTS=partial); an erp/* branch, and a change
+        # of the plan itself, always runs them all.
+        if: ${{ !cancelled() && env.ERP_TESTS != 'partial' }}
         env:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         #
@@ -672,6 +683,14 @@ jobs:
         run: |
           test ! -f scripts/ci/patch-prisma-generator-queue.mjs || node scripts/ci/patch-prisma-generator-queue.mjs
           npx prisma generate --schema prisma/schema.prisma
+
+      - name: Leave out the tests this change does not reach
+        # scripts/ci/related-tests.mjs (owner, 2027-01-01). Names them in VITEST_SKIP_FILE, which vitest.config.ts
+        # reads: a gate below with nothing left to run passes in a second. Everything runs when the schema, the
+        # dependencies or these checks changed, with the label `full-checks`, and always before a deploy.
+        env:
+          PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: node scripts/ci/related-tests.mjs
 
       - name: Resolve the per-job Postgres port
         env:
@@ -1245,6 +1264,14 @@ jobs:
         run: |
           test ! -f scripts/ci/patch-prisma-generator-queue.mjs || node scripts/ci/patch-prisma-generator-queue.mjs
           npx prisma generate --schema prisma/schema.prisma
+
+      - name: Leave out the tests this change does not reach
+        # scripts/ci/related-tests.mjs (owner, 2027-01-01). Names them in VITEST_SKIP_FILE, which vitest.config.ts
+        # reads: a gate below with nothing left to run passes in a second. Everything runs when the schema, the
+        # dependencies or these checks changed, with the label `full-checks`, and always before a deploy.
+        env:
+          PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: node scripts/ci/related-tests.mjs
 
       - name: Resolve the per-job Postgres port
         env:
@@ -1895,6 +1922,14 @@ jobs:
         run: |
           test ! -f scripts/ci/patch-prisma-generator-queue.mjs || node scripts/ci/patch-prisma-generator-queue.mjs
           npx prisma generate --schema prisma/schema.prisma
+
+      - name: Leave out the tests this change does not reach
+        # scripts/ci/related-tests.mjs (owner, 2027-01-01). Names them in VITEST_SKIP_FILE, which vitest.config.ts
+        # reads: a gate below with nothing left to run passes in a second. Everything runs when the schema, the
+        # dependencies or these checks changed, with the label `full-checks`, and always before a deploy.
+        env:
+          PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: node scripts/ci/related-tests.mjs
 
       - name: Unit tests vs baseline (BLOCKING)
         # Was `npm test` with continue-on-error, carrying a TODO to make it
