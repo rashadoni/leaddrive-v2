@@ -77,7 +77,11 @@ jobs:
     # обязательности сломанный детектор молча открыл бы main для любого кода.
     name: pr-scope
     needs: back-to-draft
-    # Runs whatever became of the job above, skipped and failed included.
+    # Runs whatever became of the job above, skipped and failed included. GitHub
+    # hands a skip on to every job further down that names no status function of
+    # its own: with this job in between, all the heavy jobs of a ready pull request
+    # were skipped (2027-01-01, run 53138695933; only the summary went red). Hence
+    # `!cancelled()` in each of them, held by ci-static-checks-skipped-on-main.test.ts.
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -191,7 +195,7 @@ jobs:
     # "Draft" is pr-scope's answer, read from the live pull request — never
     # `github.event.pull_request.draft` here: a stale event skipped this job
     # on a ready pull request (#639). `!= 'true'`, so a missing answer runs it.
-    if: ${{ github.event_name == 'pull_request' && needs.pr-scope.outputs.draft != 'true' && needs.pr-scope.outputs.code == 'true' }}
+    if: ${{ !cancelled() && needs.pr-scope.result == 'success' && github.event_name == 'pull_request' && needs.pr-scope.outputs.draft != 'true' && needs.pr-scope.outputs.code == 'true' }}
     # Public repositories receive the standard 4-vCPU/16-GiB Linux runner.
     # This replaces the temporary Contabo CI pool.
     runs-on: ubuntu-24.04
@@ -663,7 +667,7 @@ jobs:
   static-checks-db-2:
     # Part 2 of the database gates; see static-checks-db for the rules and the cap.
     needs: pr-scope
-    if: ${{ github.event_name == 'pull_request' && needs.pr-scope.outputs.draft != 'true' && needs.pr-scope.outputs.code == 'true' }}
+    if: ${{ !cancelled() && needs.pr-scope.result == 'success' && github.event_name == 'pull_request' && needs.pr-scope.outputs.draft != 'true' && needs.pr-scope.outputs.code == 'true' }}
     runs-on: ubuntu-24.04
     services:
       event-platform-postgres:
@@ -1244,7 +1248,7 @@ jobs:
   static-checks-db-3:
     # Part 3 of the database gates; see static-checks-db for the rules and the cap.
     needs: pr-scope
-    if: ${{ github.event_name == 'pull_request' && needs.pr-scope.outputs.draft != 'true' && needs.pr-scope.outputs.code == 'true' }}
+    if: ${{ !cancelled() && needs.pr-scope.result == 'success' && github.event_name == 'pull_request' && needs.pr-scope.outputs.draft != 'true' && needs.pr-scope.outputs.code == 'true' }}
     runs-on: ubuntu-24.04
     services:
       event-platform-postgres:
@@ -1899,7 +1903,7 @@ jobs:
     # static-checks-db. Pull requests only, on pr-scope's reading, exactly as
     # static-checks-db — see the comment there.
     needs: pr-scope
-    if: ${{ github.event_name == 'pull_request' && needs.pr-scope.outputs.draft != 'true' && needs.pr-scope.outputs.code == 'true' }}
+    if: ${{ !cancelled() && needs.pr-scope.result == 'success' && github.event_name == 'pull_request' && needs.pr-scope.outputs.draft != 'true' && needs.pr-scope.outputs.code == 'true' }}
     runs-on: ubuntu-24.04
     # Measured 2026-11-21…26: the suite 8–14 min, plus 7–13 min of Prisma
     # generate on a pull request that changes the schema. 60, as for its other
@@ -2032,7 +2036,7 @@ jobs:
     # before the merge it guards.
     needs: pr-scope
     # Draft or not is pr-scope's answer, as for static-checks above.
-    if: ${{ (github.event_name == 'push' || needs.pr-scope.outputs.draft != 'true') && needs.pr-scope.outputs.code == 'true' }}
+    if: ${{ !cancelled() && needs.pr-scope.result == 'success' && (github.event_name == 'push' || needs.pr-scope.outputs.draft != 'true') && needs.pr-scope.outputs.code == 'true' }}
     # 60, а не 45: 2026-09-09 один прогон занял 44.7 минуты и умер по таймауту,
     # не напечатав ни строки — а пустой лог от убитого компилятора неотличим от
     # чистого прогона, ровно та ловушка, от которой написан check-typecheck-gate.

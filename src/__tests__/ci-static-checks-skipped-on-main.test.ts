@@ -46,6 +46,8 @@ const staticChecksSummary = jobBlock(prChecks, "static-checks")
 const staticChecksHalves = ["static-checks-db", "static-checks-db-2", "static-checks-db-3", "static-checks-unit"].map((name) => jobBlock(prChecks, name))
 const staticChecks = staticChecksHalves.join("\n")
 const typecheck = jobBlock(prChecks, "typecheck")
+/** Without a status function of its own a job inherits the skip of a job before pr-scope (run 53138695933). */
+const SCOPE_ANSWERED = "!cancelled() && needs.pr-scope.result == 'success'"
 const PULL_REQUEST_ONLY =
   "github.event_name == 'pull_request' && needs.pr-scope.outputs.draft != 'true' && needs.pr-scope.outputs.code == 'true'"
 
@@ -68,7 +70,7 @@ describe("pr-checks static-checks is redundant on a main push", () => {
     // Пропуск засчитывается как успех — поэтому сам детектор тоже обязателен
     // (см. scripts/ci/configure-main-protection.sh).
     for (const half of staticChecksHalves) {
-      expect(jobIf(half)).toBe(`\${{ ${PULL_REQUEST_ONLY} }}`)
+      expect(jobIf(half)).toBe(`\${{ ${SCOPE_ANSWERED} && ${PULL_REQUEST_ONLY} }}`)
       expect(half).toMatch(/^ {4}needs: pr-scope$/m)
     }
     expect(prChecks).toMatch(/types:\s*\[[^\]]*ready_for_review[^\]]*\]/)
@@ -83,6 +85,12 @@ describe("pr-checks static-checks is redundant on a main push", () => {
     expect(staticChecksSummary).toContain('if [ "$DB_RESULT" != success ] || [ "$DB2_RESULT" != success ] || [ "$DB3_RESULT" != success ] || [ "$UNIT_RESULT" != success ]; then')
   })
 
+  it("gives every job after another a status function, so a skipped one cannot skip the gates in silence", () => {
+    for (const name of jobNames(prChecks).filter((job) => /^ {4}needs:/m.test(jobBlock(prChecks, job)))) {
+      expect(jobIf(jobBlock(prChecks, name)), name).toMatch(/!cancelled\(\)|always\(\)/)
+    }
+  })
+
   it("lets only pr-scope say that a pull request is a draft", () => {
     // 2026-10-09, #639: пуш в черновик и сразу «ready for review». Прогон по
     // новому коммиту получил в событии `draft: true` и пропустил обе тяжёлые
@@ -93,7 +101,7 @@ describe("pr-checks static-checks is redundant on a main push", () => {
     const jobIfs = jobNames(prChecks).filter((name) => name !== "back-to-draft").map((name) => jobIf(jobBlock(prChecks, name)))
     expect(jobIfs.filter((condition) => condition.includes("github.event.pull_request.draft"))).toEqual([])
     expect(jobIf(typecheck)).toBe(
-      "${{ (github.event_name == 'push' || needs.pr-scope.outputs.draft != 'true') && needs.pr-scope.outputs.code == 'true' }}",
+      `\${{ ${SCOPE_ANSWERED} && (github.event_name == 'push' || needs.pr-scope.outputs.draft != 'true') && needs.pr-scope.outputs.code == 'true' }}`,
     )
 
     const prScope = jobBlock(prChecks, "pr-scope")
