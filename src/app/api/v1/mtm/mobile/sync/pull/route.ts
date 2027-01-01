@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client"
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { withNormalizedCoordinates, type MtmCoordinateInput } from "@/lib/mtm/geo-coordinates"
@@ -87,16 +88,8 @@ export const GET = withMobileRls(async (req, auth) => {
 
   // Server timestamp captured before queries so next pull won't miss records written in flight
   const serverTimestamp = new Date()
-  const mobileContactScope = contactScopeForActor({
-    agentId,
-    role: "AGENT",
-    scopedAgentIds: [agentId],
-  }, serverTimestamp)
-  const mobileCustomerScope = customerScopeForActor({
-    agentId,
-    role: "AGENT",
-    scopedAgentIds: [agentId],
-  }, serverTimestamp)
+  const agentActor = { agentId, role: "AGENT" as const, scopedAgentIds: [agentId] }
+  const mobileCustomerScope = customerScopeForActor(agentActor, serverTimestamp)
 
   const sinceFilter = since ? { gt: since } : undefined
 
@@ -104,6 +97,77 @@ export const GET = withMobileRls(async (req, auth) => {
   const deletedFilter = since ? { not: null, gt: since } : undefined
 
   try {
+    // A doctor is visible through the institutions the agent sees. Asked inside the doctors' own query, that made the
+    // database join every doctor with every route three times per pull (80–120 ms each, 2027-01-01): which institutions
+    // those are is asked once, first.
+    const placeIds = async (where: Prisma.MtmCustomerWhereInput) =>
+      (await prisma.mtmCustomer.findMany({ where: { organizationId: orgId, ...where }, select: { id: true } }) as Array<{ id: string }>).map((place) => place.id)
+    const wantsContacts = requested.has("contacts")
+    const [visiblePlaceIds, movedPlaceIds, recheckedPlaceIds, goneContactIds] = await Promise.all([
+      wantsContacts ? placeIds(mobileCustomerScope) : [],
+      // Places whose tie to this agent has changed: their doctors are sent again though no doctor changed.
+      wantsContacts && since
+        ? placeIds({
+            OR: [
+              { agentAssignments: { some: { agentId, updatedAt: { gt: since } } } },
+              {
+                routePoints: {
+                  some: {
+                    deletedAt: null,
+                    route: {
+                      deletedAt: null,
+                      OR: [
+                        { agentId, updatedAt: { gt: since } },
+                        { assignments: { some: { agentId, updatedAt: { gt: since } } } },
+                      ],
+                    },
+                  },
+                },
+              },
+            ],
+          })
+        : [],
+      // Places that may have left the agent: their doctors are looked at again, and dropped when nothing else shows them.
+      wantsContacts && since
+        ? placeIds({
+            OR: [
+              {
+                agentAssignments: {
+                  some: {
+                    agentId,
+                    OR: [
+                      { deletedAt: { not: null, gt: since } },
+                      { effectiveTo: { gt: since, lte: serverTimestamp } },
+                      { updatedAt: { gt: since } },
+                    ],
+                  },
+                },
+              },
+              {
+                routePoints: {
+                  some: {
+                    deletedAt: null,
+                    route: {
+                      organizationId: orgId,
+                      OR: [
+                        { updatedAt: { gt: since } },
+                        { assignments: { some: { agentId, updatedAt: { gt: since } } } },
+                      ],
+                    },
+                  },
+                },
+              },
+            ],
+          })
+        : [],
+      // Hardly ever any: whose they were is asked only when there are some.
+      wantsContacts && deletedFilter
+        ? prisma.mtmContact.findMany({ where: { organizationId: orgId, deletedAt: deletedFilter }, select: { id: true } })
+            .then((rows: Array<{ id: string }>) => rows.map((contact) => contact.id))
+        : [],
+    ])
+    const mobileContactScope = contactScopeForActor(agentActor, serverTimestamp, visiblePlaceIds)
+
     // Run active-record and deleted-ID queries in parallel (split to stay within TS tuple inference limit)
     const [
       [routes, customers, visits, tasks, contacts],
@@ -426,49 +490,15 @@ export const GET = withMobileRls(async (req, auth) => {
                             },
                           },
                         },
-                        {
-                          workplaces: {
-                            some: {
-                              deletedAt: null,
-                              endedOn: null,
-                              customer: {
-                                agentAssignments: {
-                                  some: { agentId, updatedAt: sinceFilter },
-                                },
-                              },
-                            },
-                          },
-                        },
-                        {
-                          workplaces: {
-                            some: {
-                              deletedAt: null,
-                              endedOn: null,
-                              customer: {
-                                routePoints: {
-                                  some: {
-                                    deletedAt: null,
-                                    route: {
-                                      deletedAt: null,
-                                      OR: [
-                                        { agentId, updatedAt: sinceFilter },
-                                        {
-                                          assignments: {
-                                            some: { agentId, updatedAt: sinceFilter },
-                                          },
-                                        },
-                                      ],
-                                    },
-                                  },
-                                },
-                              },
-                            },
-                          },
-                        },
+                        ...(movedPlaceIds.length > 0
+                          ? [{ workplaces: { some: { deletedAt: null, endedOn: null, customerId: { in: movedPlaceIds } } } }]
+                          : []),
                       ],
                     }
                   : {}),
               },
+              // The answer is cut into pages below: the same order every time, so that nobody falls between two of them.
+              orderBy: { id: "asc" },
               select: {
                 id: true,
                 externalCode: true,
@@ -719,11 +749,11 @@ export const GET = withMobileRls(async (req, auth) => {
             })
           : Promise.resolve([] as Array<{ id: string }>),
 
-        requested.has("contacts") && deletedFilter
+        goneContactIds.length > 0
           ? prisma.mtmContact.findMany({
               where: {
                 organizationId: orgId,
-                deletedAt: deletedFilter,
+                id: { in: goneContactIds },
                 OR: [
                   { agentAssignments: { some: { agentId } } },
                   {
@@ -848,52 +878,13 @@ export const GET = withMobileRls(async (req, auth) => {
       // active workplace is in the agent's organization/route scope. Recheck
       // those indirect links after assignment or route updates and evict the
       // contact only if the complete web-equivalent scope is now empty.
-      requested.has("contacts") && since
+      recheckedPlaceIds.length > 0
         ? prisma.mtmContact.findMany({
             where: {
               organizationId: orgId,
               deletedAt: null,
               NOT: mobileContactScope,
-              workplaces: {
-                some: {
-                  deletedAt: null,
-                  endedOn: null,
-                  customer: {
-                    OR: [
-                      {
-                        agentAssignments: {
-                          some: {
-                            agentId,
-                            OR: [
-                              { deletedAt: { not: null, gt: since } },
-                              { effectiveTo: { gt: since, lte: serverTimestamp } },
-                              { updatedAt: { gt: since } },
-                            ],
-                          },
-                        },
-                      },
-                      {
-                        routePoints: {
-                          some: {
-                            deletedAt: null,
-                            route: {
-                              organizationId: orgId,
-                              OR: [
-                                { updatedAt: { gt: since } },
-                                {
-                                  assignments: {
-                                    some: { agentId, updatedAt: { gt: since } },
-                                  },
-                                },
-                              ],
-                            },
-                          },
-                        },
-                      },
-                    ],
-                  },
-                },
-              },
+              workplaces: { some: { deletedAt: null, endedOn: null, customerId: { in: recheckedPlaceIds } } },
             },
             select: { id: true },
           })
@@ -912,7 +903,7 @@ export const GET = withMobileRls(async (req, auth) => {
       ...deletedContacts.map((record: { id: string }) => record.id),
       ...removedContactAssignments.map((assignment: { contactId: string }) => assignment.contactId),
       ...removedWorkplaceContactScopes.map((record: { id: string }) => record.id),
-    ])]
+    ])].sort()
 
     const page = <T,>(rows: T[]) => rows.slice(offset, offset + limit)
     const pageInfo = (rows: unknown[]) => ({

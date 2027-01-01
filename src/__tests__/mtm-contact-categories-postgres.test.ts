@@ -3200,6 +3200,38 @@ pgDescribe("client categories on a real Postgres", () => {
       expect((await pull()).names).toEqual(["Routeova Kept", "Routeova Never", "Routeova Taken"])
       expect(await card()).toEqual(["Routeova Kept", "Routeova Never", "Routeova Taken"])
     })
+
+    // The sync asks once which institutions the agent sees, and then only for their doctors.
+    it("follows the route: a clinic taken off it takes its doctors along, a clinic put on it brings them", async () => {
+      const other = await bypass(async () => {
+        const clinic = await prisma.mtmCustomer.create({ data: { organizationId: ORG, name: "Fictional Later Clinic" }, select: { id: true } })
+        const doctor = await prisma.mtmContact.create({ data: { organizationId: ORG, firstName: "Later", lastName: "Routeova", displayName: "Routeova Later", type: "DOCTOR" }, select: { id: true } })
+        await prisma.mtmContactWorkplace.create({ data: { organizationId: ORG, contactId: doctor.id, customerId: clinic.id, isPrimary: true } })
+        return { clinic: clinic.id, doctor: doctor.id }
+      })
+      const before = await pull()
+      expect(before.names).not.toContain("Routeova Later")
+
+      await bypass(async () => {
+        const stop = await prisma.mtmRoutePoint.findFirstOrThrow({ where: { organizationId: ORG, customerId: ids.clinic, route: { agentId: ids.agent } }, select: { id: true, routeId: true } })
+        await prisma.mtmRoutePoint.update({ where: { id: stop.id }, data: { deletedAt: new Date() } })
+        await prisma.mtmRoutePoint.create({ data: { organizationId: ORG, routeId: stop.routeId, customerId: other.clinic } })
+        await prisma.mtmRoute.update({ where: { id: stop.routeId }, data: { name: "Changed" } })
+      })
+      // No doctor changed: the later clinic's doctor is sent because the route did.
+      expect((await pull(before.timestamp)).names).toContain("Routeova Later")
+      // His own doctors stay without the clinic; the one seen only through it is gone.
+      expect((await pull()).names).toEqual(["Routeova Kept", "Routeova Later", "Routeova Taken"])
+
+      const second = await pull()
+      await bypass(() => prisma.mtmRoute.updateMany({ where: { organizationId: ORG, agentId: ids.agent }, data: { status: "CANCELLED" } }))
+      const delta = await pull(second.timestamp)
+      expect(delta.dropped).toContain(other.doctor)
+      expect(delta.dropped).not.toContain(ids.kept)
+
+      await bypass(() => prisma.mtmContact.update({ where: { id: ids.kept }, data: { deletedAt: new Date() } }))
+      expect((await pull(delta.timestamp)).dropped).toContain(ids.kept)
+    })
   })
 
   // Owner, 2026-10-20: «запросы на нового врача от агента не могу найти, куда
