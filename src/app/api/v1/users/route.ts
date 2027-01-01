@@ -5,7 +5,9 @@ import { attendanceIdentityConflictResponse } from "@/lib/mtm/attendance-identit
 import { checkUserLimit } from "@/lib/plan-limits"
 import bcrypt from "bcryptjs"
 import { withRlsAuth, withRlsSessionAuth } from "@/lib/with-rls"
-import { getAssignableRoleIds } from "@/lib/org-roles"
+import { roleMayBeGiven } from "@/lib/org-roles"
+import { readRoleAccess } from "@/lib/role-access"
+import { grantsOfRole } from "@/lib/role-grants"
 import { checkPermission, isAdmin } from "@/lib/permissions"
 import { moduleDisabledResponse, orgHasModule } from "@/lib/api-auth"
 import { passwordPolicyError } from "@/lib/password-policy"
@@ -169,27 +171,20 @@ export const POST = withRlsSessionAuth(async (req, authResult) => {
       return NextResponse.json({ error: "User with this email already exists", code: "EMAIL_TAKEN" }, { status: 409 })
     }
 
-    // Validate role. Previously any unrecognized role was silently coerced to
-    // "sales" (so creating a "marketing" user quietly produced a "sales" user);
-    // now an unassignable role is a hard 400 and an absent role defaults to
-    // least-privilege "viewer". Only enforce-able roles may be assigned — a
-    // deny-all role (marketing/finance/custom) would silently lock the user out
-    // (see getAssignableRoleIds).
-    let resolvedRole = "viewer"
-    if (role != null && role !== "") {
-      if (!getAssignableRoleIds().has(role)) {
-        return NextResponse.json(
-          { error: `Role "${role}" is not assignable — only built-in permission roles (admin, manager, sales, support, ticketing, viewer) are currently enforced.` },
-          { status: 400 }
-        )
-      }
-      resolvedRole = role
+    // Nobody named a role — the least of them. A role the organization does not have is refused, not turned into another.
+    const resolvedRole = role || "viewer"
+    const organization = await prisma.organization.findUnique({ where: { id: orgId }, select: { settings: true } })
+    const settings = organization?.settings ?? null
+    if (!roleMayBeGiven(resolvedRole, settings)) {
+      return NextResponse.json({ error: `Role "${resolvedRole}" is not assignable: it is not a role of this organization`, code: "ROLE_UNKNOWN" }, { status: 400 })
     }
 
-    const resolvedHiddenModules = parseHiddenModulesInput(resolvedRole, hiddenModules ?? [])
-    if (!resolvedHiddenModules) {
+    const askedHiddenModules = parseHiddenModulesInput(resolvedRole, hiddenModules ?? [])
+    if (!askedHiddenModules) {
       return NextResponse.json({ error: "Unknown module in hiddenModules" }, { status: 400 })
     }
+    const grants = grantsOfRole({ from: null, to: resolvedRole, hiddenModules: askedHiddenModules, roleAccess: readRoleAccess(settings) })
+    const resolvedHiddenModules = grants.hiddenModules
 
     const requestedSections = normalizeSettingsSections(settingsSections ?? [])
     if (new Set(settingsSections ?? []).size !== requestedSections.length) {
@@ -234,6 +229,7 @@ export const POST = withRlsSessionAuth(async (req, authResult) => {
       maxTickets: maxTickets || 10,
       preferredLanguage: preferredLanguage || null,
       ...(managerId ? { managerId } : {}),
+      ...(grants.mtmAttendanceAll ? { mtmAttendanceAll: true } : {}),
       ...(resolvedHiddenModules.length > 0 ? { hiddenModules: resolvedHiddenModules } : {}),
       ...(resolvedSettingsSections.length > 0 ? { settingsSections: resolvedSettingsSections } : {}),
       ...(resolvedHiddenChannels.length > 0 ? { hiddenChannelConfigIds: resolvedHiddenChannels } : {}),

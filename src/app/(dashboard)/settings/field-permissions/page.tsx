@@ -1,5 +1,8 @@
 "use client"
 
+import { useSession } from "next-auth/react"
+import { useRoleName } from "@/components/roles/use-role-name"
+import { EDITABLE_ROLES } from "@/lib/role-ids"
 import { useEffect, useState, useCallback } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -32,8 +35,6 @@ const ENTITY_LABEL_KEY: Record<string, string> = {
   ticket: "reportBuilder.entityTickets",
 }
 
-const ROLES = ["admin", "manager", "sales", "support", "viewer"]
-
 const ACCESS_OPTIONS = [
   { value: "editable", labelKey: "fieldPermissions.accessEditable", color: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300" },
   { value: "visible", labelKey: "fieldPermissions.accessVisible", color: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-300" },
@@ -55,6 +56,9 @@ interface SharingRule {
 export default function FieldPermissionsPage() {
   const t = useTranslations()
   useAutoTour("fieldPermissions")
+  // Every role of the organization, its own too: what this table hides is kept by the role's id.
+  const { data: session } = useSession()
+  const ROLES = ["admin", ...EDITABLE_ROLES, ...Object.keys(session?.user?.roleNames ?? {})]
 
   const [entityType, setEntityType] = useState("company")
   const [matrix, setMatrix] = useState<Record<string, Record<string, string>>>({})
@@ -206,8 +210,7 @@ export default function FieldPermissionsPage() {
     return opt || ACCESS_OPTIONS[0]
   }
 
-  const roleLabel = (role: string) =>
-    t.has(`fieldPermissions.role.${role}`) ? t(`fieldPermissions.role.${role}`) : role
+  const roleLabel = useRoleName()
   const entityLabel = (et: string) =>
     ENTITY_LABEL_KEY[et] ? t(ENTITY_LABEL_KEY[et]) : et
   const accessLevelLabel = (level: string) =>

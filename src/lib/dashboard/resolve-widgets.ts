@@ -1,3 +1,4 @@
+import { baseRoleOf } from "@/lib/role-ids"
 import {
   DASHBOARD_WIDGETS,
   dashboardWidgetAvailableForOrg,
@@ -18,7 +19,7 @@ type ResolveDashboardWidgetsInput = {
 function roleAllowed(widget: DashboardWidgetDefinition, configuredRoles: string[] | undefined, role: string): boolean {
   if (role === "superadmin") return true
   const roles = configuredRoles && configuredRoles.length > 0 ? configuredRoles : widget.roles
-  return roles.length === 0 || roles.includes(role)
+  return roles.length === 0 || roles.includes(role) || roles.includes(baseRoleOf(role))
 }
 
 export type ResolvedDashboardWidget = DashboardWidgetDefinition & {

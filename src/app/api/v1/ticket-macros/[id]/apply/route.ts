@@ -1,3 +1,4 @@
+import { workingAs } from "@/lib/role-ids"
 import { NextResponse } from "next/server"
 import { z } from "zod"
 import { createHash } from "node:crypto"
@@ -93,7 +94,7 @@ export const POST = withRlsAuth("tickets", "write", async (req, auth, { params }
               where: {
                 id: action.value,
                 organizationId: auth.orgId,
-                role: { in: [...MACRO_ASSIGNABLE_ROLES] },
+                ...workingAs(...MACRO_ASSIGNABLE_ROLES),
                 isActive: true,
               },
               select: { id: true },

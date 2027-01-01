@@ -1,3 +1,4 @@
+import { workingAs } from "@/lib/role-ids"
 import { prisma } from "@/lib/prisma"
 import { hasModule } from "@/lib/modules"
 import { checkPermission, type Module } from "@/lib/permissions"
@@ -129,7 +130,7 @@ const leadFromFinding = defineTool({
     already("lead", row.leadId)
     if (!extractPhoneNumber(input.phone)) throw new Refused("This is not a phone number. Ask the person for it, with the country code.")
     const sellers: Array<{ id: string; name: string | null; email: string }> = input.seller
-      ? await prisma.user.findMany({ where: { organizationId: person.orgId, role: "sales", isActive: true }, select: { id: true, name: true, email: true }, orderBy: { name: "asc" } }) : []
+      ? await prisma.user.findMany({ where: { organizationId: person.orgId, ...workingAs("sales"), isActive: true }, select: { id: true, name: true, email: true }, orderBy: { name: "asc" } }) : []
     const seller = input.seller ? pickNamed(sellers, input.seller, (one) => [one.name, one.email], "salesperson", (one) => one.name || one.email) : null
     const contactName = input.contactName ?? row.authorName ?? (row.authorHandle ? `@${row.authorHandle.replace(/^@/, "")}` : undefined)
     if (!contactName) throw new Refused("The author's name is not known. Ask the person for it and pass contactName.")

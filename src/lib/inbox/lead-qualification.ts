@@ -1,3 +1,4 @@
+import { workingAs } from "@/lib/role-ids"
 import { Prisma } from "@prisma/client"
 import { prisma, logAudit } from "@/lib/prisma"
 import { anthropicFor } from "@/lib/ai/gateway"
@@ -525,7 +526,7 @@ export async function maybeCreateQualifiedLeadTask(opts: {
               organizationId: opts.orgId,
               isActive: true,
               isAvailable: true,
-              role: "sales",
+              ...workingAs("sales"),
             },
             select: { id: true, name: true, email: true },
           })

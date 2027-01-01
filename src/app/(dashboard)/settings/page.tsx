@@ -28,7 +28,7 @@ export default function SettingsPage() {
   const SETTINGS_SECTIONS = [
     { icon: Building2, title: t("orgTitle"), description: t("orgDescription"), href: "/settings/organization", hint: t("hintOrganization") },
     { icon: CreditCard, title: t("billing"), description: t("billingDesc"), href: "/settings/billing", hint: t("hintBilling") },
-    { icon: Users, title: t("roles"), description: t("rolesDesc"), href: "/settings/roles", hint: t("hintRoles") },
+    { icon: Users, title: t("roles"), description: t("rolesDesc"), href: "/settings/roles" },
     { icon: Zap, title: t("workflows"), description: t("workflowsDesc"), href: "/settings/workflows", hint: t("hintWorkflows") },
     { icon: LayoutDashboard, title: t("dashboardSettings"), description: t("dashboardSettingsDesc"), href: "/settings/dashboard", hint: t("hintDashboardSettings") },
     { icon: Sparkles, title: t("customFields"), description: t("customFieldsDesc"), href: "/settings/custom-fields", hint: t("hintCustomFields") },

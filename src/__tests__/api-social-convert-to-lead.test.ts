@@ -154,7 +154,7 @@ describe("POST /social/mentions/[id]/convert-to-lead", () => {
       where: {
         id: "seller-1",
         organizationId: "org-1",
-        role: "sales",
+        OR: [{ role: { in: ["sales"] } }, { role: { startsWith: "sales~" } }],
         isActive: true,
       },
       select: { id: true },

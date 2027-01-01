@@ -43,6 +43,11 @@
  *    every route that answers whether a code is right, and a failed sign-in is in the company's
  *    journal with the account and the address (2027-01-01, lib/sign-in-journal).
  *
+ *  - The company's own roles (owner 2027-01-01, docs/mockups/roles): a role made like a seller is given to
+ *    a person, opens what it was made to open, sees its own, its team's or everybody's deals as set, and
+ *    shows no phone it was told to hide. Two administrators on two cells at once both keep what they set.
+ *    Another organization neither sees the role nor can give it, and it is deleted only when nobody has it.
+ *
  * Set USER_HANDOVER_INBOX_TEST_DATABASE_URL to an admin connection, e.g.
  *   docker run --rm -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:55498:5432 postgres:16
  *   USER_HANDOVER_INBOX_TEST_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55498/postgres
@@ -1427,6 +1432,121 @@ type Chat = { id: string; assignedUserId: string | null; status: string; aiPause
       const seen = (org: string) => rls.runWithTenant(org, () => prisma.auditLog.count({ where: { action: "login_failed" } })) as Promise<number>
       expect(await seen(ELSEWHERE)).toBe(10)
       expect(await seen(COMPANY)).toBe(1)
+    })
+  })
+
+  describe("the company's own roles", () => {
+    const FIRM = "org-roles", RIVAL = "org-roles-rival", BOSS = "roles-boss", CHIEF = "roles-chief", JUNIOR = "roles-junior", FAR = "roles-far"
+    const URL_ROLES = "/api/v1/settings/roles"
+    let roles!: typeof import("@/app/api/v1/settings/roles/route")
+    let deals!: typeof import("@/app/api/v1/deals/route")
+    let senior = ""
+
+    const send = (method: "POST" | "PUT", body: unknown) => roles[method](request(URL_ROLES, method, body), undefined as never) as Promise<Response>
+    const give = async (person: string, role: string) => (await users.PUT(request(`/api/v1/users/${person}`, "PUT", { role }), idCtx(person))).status
+    const stored = async () => (await bypass(() => prisma.organization.findUniqueOrThrow({ where: { id: FIRM }, select: { settings: true } }))).settings as Record<string, never>
+    const dealsOf = async (person: string, role: string) => {
+      as(FIRM, person, role)
+      const response = await deals.GET(request("/api/v1/deals?limit=50"), undefined as never)
+      expect(response.status).toBe(200)
+      const names = ((await response.json()).data.deals as Array<{ name: string }>).map((deal) => deal.name).sort()
+      as(FIRM, BOSS)
+      return names
+    }
+
+    beforeAll(async () => {
+      roles = await import("@/app/api/v1/settings/roles/route")
+      deals = await import("@/app/api/v1/deals/route")
+      await bypass(async () => {
+        await prisma.organization.create({ data: { id: FIRM, name: FIRM, slug: FIRM, settings: { language: "az" } } })
+        await prisma.organization.create({ data: { id: RIVAL, name: RIVAL, slug: RIVAL } })
+        for (const [id, organizationId, role, managerId] of [
+          [BOSS, FIRM, "admin", null], ["roles-rival-boss", RIVAL, "admin", null], [CHIEF, FIRM, "sales", null], [JUNIOR, FIRM, "sales", CHIEF], [FAR, FIRM, "sales", null],
+          ["roles-rival-seller", RIVAL, "sales", null],
+        ] as const) await prisma.user.create({ data: { id, organizationId, role, managerId, name: id, email: `${id}@example.test`, passwordHash: "x", hiddenModules: ["procurement", "pos"] } })
+        for (const owner of [CHIEF, JUNIOR, FAR]) await prisma.deal.create({ data: { organizationId: FIRM, name: owner, assignedTo: owner, stage: "LEAD" } })
+        await prisma.contact.create({ data: { organizationId: FIRM, fullName: "Aynur", phone: "+994501234567", email: "aynur@example.test" } })
+      })
+      as(FIRM, BOSS)
+    })
+
+    it("only an administrator makes one, and not under the name of a ready role in any language", async () => {
+      as(FIRM, CHIEF, "sales")
+      expect((await send("POST", { name: "Mən", icon: "star", like: "sales" })).status).toBe(403)
+      expect((await send("PUT", { access: { sales: { finance: "full" } } })).status).toBe(403)
+      // Whoever reads the settings gets the names of the roles and nothing about the people.
+      as(FIRM, FAR, "viewer")
+      const seen = (await (await roles.GET(request(URL_ROLES), undefined as never)).json()).data
+      expect(Object.keys(seen)).toEqual(["roles"])
+      as(FIRM, BOSS)
+      for (const name of ["Satıcı", "satici", "Кладовщик", "  Manager "]) expect((await send("POST", { name, icon: "star", like: null })).status, name).toBe(409)
+      for (const like of ["admin", "reviewer", "superadmin", "sales~00000000"]) expect((await send("POST", { name: "Yeni", icon: "star", like })).status, like).toBe(404)
+      const made = await send("POST", { name: "Baş satıcı", icon: "star", like: "sales", levels: { finance: "view", pos: "edit" } })
+      expect(made.status).toBe(201)
+      senior = (await made.json()).data.id
+      expect(senior).toMatch(/^sales~[a-z0-9]{8}$/)
+      // «Kassa» is what a seller has anyway: only the difference is kept.
+      expect((await stored()).roleAccess).toMatchObject({ [senior]: { finance: "view" } })
+      expect((await stored()).language).toBe("az")
+      const board = (await (await roles.GET(request(URL_ROLES), undefined as never)).json()).data
+      expect(board.people.map((person: { id: string }) => person.id).sort()).toEqual([BOSS, CHIEF, FAR, JUNIOR].sort())
+      expect(board.roleAccess).toEqual({ [senior]: { finance: "view" } })
+    })
+
+    it("two administrators on two cells at once both keep what they set; a locked cell saves nothing", async () => {
+      const both = await Promise.all([send("PUT", { access: { [senior]: { contracts: "full" } } }), send("PUT", { access: { support: { deals: "none" } } })])
+      expect(both.map((response) => response.status)).toEqual([200, 200])
+      expect((await stored()).roleAccess).toEqual({ [senior]: { finance: "view", contracts: "full" }, support: { deals: "none" } })
+      for (const access of [{ admin: { deals: "none" } }, { sales: { settings: "full" } }, { accountant: { accounting: "none" } }]) {
+        const response = await send("PUT", { access: { ...access, viewer: { deals: "none" } } })
+        expect([400, 409]).toContain(response.status)
+      }
+      expect((await stored()).roleAccess).not.toHaveProperty("viewer")
+    })
+
+    it("is given to a person of this company only, and brings its modules", async () => {
+      expect(await give(CHIEF, senior)).toBe(200)
+      expect(await bypass(() => prisma.user.findUniqueOrThrow({ where: { id: CHIEF }, select: { role: true, hiddenModules: true } }))).toEqual({ role: senior, hiddenModules: ["procurement", "pos"] })
+      as(RIVAL, "roles-rival-boss")
+      expect(await give("roles-rival-seller", senior)).toBe(400)
+      expect((await (await roles.GET(request(URL_ROLES), undefined as never)).json()).data.roles.map((role: { id: string }) => role.id)).not.toContain(senior)
+      as(FIRM, BOSS)
+    })
+
+    it("sees its own deals, its team's or the whole company's, as the administrator set", async () => {
+      expect(await dealsOf(CHIEF, senior)).toEqual([CHIEF])
+      expect((await send("PUT", { reach: { [senior]: "team" } })).status).toBe(200)
+      expect(await dealsOf(CHIEF, senior)).toEqual([CHIEF, JUNIOR])
+      // The junior's role is the ready one, and nobody is under the junior.
+      expect(await dealsOf(JUNIOR, "sales")).toEqual([JUNIOR])
+      expect((await send("PUT", { reach: { [senior]: "all" } })).status).toBe(200)
+      expect(await dealsOf(CHIEF, senior)).toEqual([CHIEF, FAR, JUNIOR])
+      expect((await send("PUT", { reach: { [senior]: "own" } })).status).toBe(200)
+      expect(await dealsOf(CHIEF, senior)).toEqual([CHIEF])
+    })
+
+    it("shows no phone it was told to hide, and shows it again when told so", async () => {
+      expect((await send("PUT", { hidden: { [senior]: { phone: true } } })).status).toBe(200)
+      as(FIRM, CHIEF, senior)
+      const body = await (await contactList.GET(request("/api/v1/contacts"), undefined as never)).text()
+      as(FIRM, BOSS)
+      expect(body).toContain("Aynur")
+      expect(body).not.toContain("501234567")
+      const saved = (await (await send("PUT", { hidden: { [senior]: { phone: false, email: true } } })).json()).data.hidden
+      expect(saved).toEqual({ [senior]: ["email"] })
+    })
+
+    it("is deleted only when nobody has it, and gives nothing to anybody afterwards", async () => {
+      const remove = () => roles.DELETE(request(`${URL_ROLES}?id=${encodeURIComponent(senior)}`, "DELETE"), undefined as never) as Promise<Response>
+      expect((await remove()).status).toBe(409)
+      expect(await give(CHIEF, "sales")).toBe(200)
+      expect((await remove()).status).toBe(200)
+      expect(await give(CHIEF, senior)).toBe(400)
+      as(FIRM, CHIEF, senior)
+      expect((await deals.GET(request("/api/v1/deals"), undefined as never)).status).toBe(403)
+      as(FIRM, BOSS)
+      expect((await stored()).roleAccess).toEqual({ support: { deals: "none" } })
+      expect(await bypass(() => prisma.fieldPermission.count({ where: { organizationId: FIRM } }))).toBe(0)
     })
   })
 })

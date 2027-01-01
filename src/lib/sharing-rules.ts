@@ -1,11 +1,27 @@
 import { prisma } from "@/lib/prisma"
 import { isManagerOrAbove } from "@/lib/constants"
+import { orgRoleReach } from "@/lib/role-access-server"
 
 type OwnershipCondition = Record<string, unknown>
 
+/** Everybody under this person by «Rəhbəri» on the user card, and under them, and so on. */
+async function peopleUnder(orgId: string, userId: string): Promise<string[]> {
+  const found = new Set<string>()
+  let level = [userId]
+  while (level.length > 0 && found.size < 1000) {
+    const people: Array<{ id: string }> = await prisma.user.findMany({
+      where: { organizationId: orgId, managerId: { in: level } }, select: { id: true },
+    })
+    level = people.map((person) => person.id).filter((id) => id !== userId && !found.has(id))
+    for (const id of level) found.add(id)
+  }
+  return [...found]
+}
+
 /**
  * Apply record-level sharing rules to a Prisma where clause.
- * Admin/Manager see everything. Others see own records + shared via rules.
+ * Admin/Manager see everything. Others see own records + shared via rules, and as
+ * far as the administrator set for their role on «Rollar» (role-access.ts).
  */
 export function applyRecordFilter<TWhere extends object>(
   orgId: string,
@@ -28,6 +44,9 @@ export async function applyRecordFilter(
   // Applying assignedTo/createdBy here would be invalid Prisma input and turn
   // both list endpoints into 500s for every non-manager.
   if (entityType === "company" || entityType === "contact") return baseWhere
+
+  const reach = orgRoleReach(orgId, role)
+  if (reach === "all") return baseWhere
 
   const rules = await prisma.sharingRule.findMany({
     where: { organizationId: orgId, entityType, isActive: true },
@@ -63,6 +82,11 @@ export async function applyRecordFilter(
   }
 
   const orConditions: OwnershipCondition[] = ownershipConditions(userId)
+
+  if (reach === "team") {
+    const team = await peopleUnder(orgId, userId)
+    if (team.length > 0) orConditions.push({ OR: ownershipConditions(team) })
+  }
 
   const applyOwnershipConditions = () => {
     // Prisma's `OR` is a single object key. Spreading the ownership filter over

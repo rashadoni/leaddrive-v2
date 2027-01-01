@@ -1,3 +1,4 @@
+import { workingAs } from "@/lib/role-ids"
 import { NextResponse } from "next/server"
 import { z } from "zod"
 
@@ -54,7 +55,7 @@ export const PUT = withRlsAuth("tickets", "write", async (req, auth, { params }:
           where: {
             organizationId: auth.orgId,
             id: { in: ids },
-            role: { in: [...MACRO_ASSIGNABLE_ROLES] },
+            ...workingAs(...MACRO_ASSIGNABLE_ROLES),
             isActive: true,
           },
         })

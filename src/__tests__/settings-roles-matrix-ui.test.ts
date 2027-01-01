@@ -1,43 +1,20 @@
 // @vitest-environment jsdom
 /**
- * The role table, audit of 2026-11-07 (owner: «пересмотри роль матрицу ещё раз»).
- * It kept a grouping of its own that matched nothing on the user card, listed
- * modules the organization does not have, left Meetings out although their
- * access rule is unlike any other, and named built-in roles in English.
- * Rendered for real with the Russian copy and the real role table; only the
- * network and the session are stubbed.
+ * «Rollar və giriş» as an administrator uses it: the real page, the real rights and the real Azerbaijani and Russian
+ * words; only the network and the session are stubbed.
  */
 import { act, createElement } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { NextIntlClientProvider } from "next-intl"
 import { readFileSync } from "node:fs"
 
-type Messages = { [key: string]: string | Messages }
-const ru = JSON.parse(readFileSync("messages/ru.json", "utf8")) as Messages
-function message(namespace: string | undefined, key: string): string | undefined {
-  let node: string | Messages | undefined = ru
-  for (const part of [...(namespace ? namespace.split(".") : []), ...key.split(".")]) {
-    node = typeof node === "object" ? node[part] : undefined
-  }
-  return typeof node === "string" ? node : undefined
-}
-vi.mock("next-intl", () => ({
-  useTranslations: (namespace?: string) => {
-    const t = (key: string, values?: Record<string, unknown>) =>
-      (message(namespace, key) ?? `${namespace}.${key}`).replace(/\{(\w+)\}/g, (_match, name) => String(values?.[name] ?? ""))
-    t.has = (key: string) => message(namespace, key) !== undefined
-    return t
-  },
-  useLocale: () => "ru",
-}))
+const words = { az: JSON.parse(readFileSync("messages/az.json", "utf8")), ru: JSON.parse(readFileSync("messages/ru.json", "utf8")) }
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => "/settings/roles" }))
 const session = {
-  data: {
-    user: {
-      id: "u-admin", organizationId: "org-1", role: "admin", plan: "enterprise", addons: [], hiddenModules: [],
-      modules: { crm: true, sales: true, finance: true, mtm: true, settings: true },
-    },
-  },
-  status: "authenticated",
+  data: { user: { id: "u-admin", organizationId: "org-1", role: "admin", plan: "enterprise", addons: [], hiddenModules: [],
+    modules: { crm: true, sales: true, finance: true, personnel: true, accounting: true, warehouse: true, pos: true, settings: true } } },
+  status: "authenticated", update: vi.fn(async () => null),
 }
 vi.mock("next-auth/react", () => ({ useSession: () => session }))
 vi.mock("@/components/tour/tour-provider", () => ({ useAutoTour: () => undefined, useTour: () => ({}) }))
@@ -45,127 +22,184 @@ vi.mock("@/components/tour/tour-replay-button", () => ({ TourReplayButton: () =>
 vi.mock("@/components/help/help-button", () => ({ HelpButton: () => null }))
 
 import RolesPage from "@/app/(dashboard)/settings/roles/page"
-import { userModuleOptions } from "@/lib/user-module-options"
-import { tenantHideableModules } from "@/lib/user-module-access"
-import { orgFromSession } from "@/lib/nav-items"
+import { rolesOfOrganization } from "@/lib/org-roles"
+import { readRoleAccess } from "@/lib/role-access"
 
-const roles = [
-  ...["admin", "manager", "sales", "support", "ticketing", "viewer"]
-    .map((id) => ({ id, name: id.toUpperCase(), color: "blue", isSystem: true, assignable: true })),
-  { id: "pharmacist", name: "Pharmacist", color: "teal", isSystem: false, assignable: false },
-]
+const settings = { ownRoles: [{ id: "sales~aaaa1111", name: "Baş satıcı", icon: "star" }], roleAccess: { support: { deals: "none" } } }
+const board = () => ({
+  roles: rolesOfOrganization(settings), roleAccess: readRoleAccess(settings), roleReach: { sales: "team" }, hidden: { support: ["phone"] }, sharingRules: 0,
+  people: [
+    { id: "u1", name: "Nigar", email: "n@x.az", role: "sales", isActive: true }, { id: "u2", name: "Orxan", email: "o@x.az", role: "viewer", isActive: true },
+    { id: "u-admin", name: "Rəhim", email: "r@x.az", role: "admin", isActive: true },
+  ],
+})
 
 let root: Root
-let puts: unknown[] = []
 let container: HTMLDivElement
+let sent: Array<{ method: string; url: string; body: Record<string, unknown> }>
+let refuse: { status: number; code: string } | null
 
-beforeEach(async () => {
-  ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
-  puts = []
-  vi.stubGlobal("fetch", vi.fn(async (input: string, init?: RequestInit) => {
-    if (String(input).includes("/settings/role-access")) {
-      if (init?.method === "PUT") {
-        const sent = JSON.parse(String(init.body)) as { roleAccess: unknown }
-        puts.push(sent)
-        return { ok: true, status: 200, headers: new Headers(), json: async () => ({ data: sent }) }
-      }
-      return { ok: true, status: 200, headers: new Headers(), json: async () => ({ data: { roleAccess: { support: { deals: "none" } } } }) }
-    }
-    const body = String(input).includes("/settings/roles")
-      ? { success: true, data: { roles, permissions: {} } }
-      : { success: true, data: [{ role: "manager" }, { role: "manager" }, { role: "viewer" }] }
-    return { ok: true, status: 200, headers: new Headers(), json: async () => body }
-  }))
+async function open(locale: "az" | "ru" = "az") {
   container = document.createElement("div")
   document.body.appendChild(container)
   root = createRoot(container)
-  await act(async () => { root.render(createElement(RolesPage)) })
-  for (let i = 0; i < 4; i++) await act(async () => { await new Promise((resolve) => setTimeout(resolve, 10)) })
+  await act(async () => { root.render(createElement(NextIntlClientProvider, { locale, messages: words[locale], timeZone: "Asia/Baku" } as never, createElement(RolesPage))) })
+  await act(async () => { await new Promise((done) => setTimeout(done, 20)) })
+}
+const find = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector(selector) as T | null
+const press = async (selector: string) => {
+  const target = find(selector)
+  expect(target, selector).not.toBeNull()
+  await act(async () => { target!.click(); await new Promise((done) => setTimeout(done, 5)) })
+}
+const type = async (selector: string, value: string) => act(async () => {
+  const input = find<HTMLInputElement>(selector)!
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value)
+  input.dispatchEvent(new Event("input", { bubbles: true }))
+})
+const level = (scope: string) => find(`[data-scope="${scope}"] [aria-pressed="true"]`)?.dataset.level
+
+beforeEach(() => {
+  ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+  sent = []
+  refuse = null
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    const answer = (status: number, body: unknown) => ({ ok: status < 400, status, headers: new Headers(), json: async () => body })
+    if (init?.method) {
+      sent.push({ method: init.method, url, body: init.body ? JSON.parse(String(init.body)) : {} })
+      if (refuse) return answer(refuse.status, { code: refuse.code })
+      if (init.method === "POST") return answer(201, { data: { id: "sales~aaaa1111" } })
+    }
+    return answer(200, { success: true, data: board() })
+  }))
 })
 afterEach(async () => {
   await act(async () => { root.unmount() })
-  container.remove()
+  document.body.innerHTML = ""
   vi.unstubAllGlobals()
 })
 
-const table = () => document.querySelector("table") as HTMLTableElement
-const columns = () => [...table().querySelectorAll("thead th")].map((th) => th.textContent?.trim() ?? "")
-/** scope → the level shown for each role column, in column order. */
-// An admin edits a cell through a select (the organization's own rights, lib/role-access.ts): read its chosen option.
-const cellText = (td: Element) => {
-  const select = td.querySelector("select")
-  if (!select) return td.textContent?.trim()
-  return [select.selectedOptions[0]?.textContent ?? "", ...[...td.querySelectorAll("span")].map((span) => span.textContent ?? "")].join("").trim()
-}
-const row = (scope: string) => [...table().querySelectorAll(`tr[data-matrix-scope="${scope}"] td`)].slice(1).map(cellText)
-const groupHeads = () => [...table().querySelectorAll("tr[data-matrix-group] td")].map((td) => td.textContent?.trim())
-const firstCells = () => [...table().querySelectorAll("tbody tr[data-matrix-scope] td:first-child > div")].map((cell) => cell.textContent?.trim())
-
-describe("role table", () => {
-  it("is grouped by the same ticks as the user card, and only the organization's own", () => {
-    const tn = (key: string) => message("nav", key) ?? key
-    const ticks = userModuleOptions(tenantHideableModules(orgFromSession(session.data.user)), tn).map((option) => option.label)
-    // Multi-scope ticks get a heading row; one-scope ticks are a row of their own.
-    const shown = [...groupHeads(), ...firstCells()]
-    for (const tick of ticks) expect(shown).toContain(tick)
-    expect(shown).toContain("Настройки")
-    // Nothing the tenant lacks: no loyalty, marketing, inbox, support rows.
-    for (const scope of ["loyalty", "campaigns", "inbox", "tickets", "voip", "ai"]) {
-      expect(table().querySelector(`tr[data-matrix-scope="${scope}"]`)).toBeNull()
-    }
+describe("one role", () => {
+  it("shows every role with its people, and the level the server really applies", async () => {
+    await open()
+    expect([...document.querySelectorAll("button[data-role]")].map((tile) => (tile as HTMLElement).dataset.role)).toEqual(rolesOfOrganization(settings).map((role) => role.id))
+    expect(find('button[data-role="sales"]')!.textContent).toContain("1 nəfər")
+    expect(find('button[data-role="sales~aaaa1111"]')!.textContent).toContain("Baş satıcı")
+    expect(level("deals")).toBe("full")
+    await press('button[data-role="support"]')
+    expect(level("deals")).toBe("none")
   })
 
-  it("lists Meetings under Sales with their own rule: nobody deletes, the viewer has none", () => {
-    expect(table().querySelector('tr[data-matrix-scope="bookings"] td')?.textContent).toContain("Встречи")
-    const [admin, manager, , , , viewer] = row("bookings")
-    expect(admin).toBe(message("settings", "accessEdit"))
-    expect(manager).toBe(message("settings", "accessEdit"))
-    expect(viewer).toBe(message("settings", "accessNone"))
-    // …while the viewer reads deals.
-    expect(row("deals")[5]).toBe(message("settings", "accessView"))
+  it("a press changes the sentence and the menu at once; nothing is sent until «Yadda saxla», then only what changed", async () => {
+    await open()
+    expect(find('[data-testid="roles-bar"]')).toBeNull()
+    expect(find('[data-menu="finance"]')!.dataset.open).toBe("true")
+    await press('[data-scope="invoices"] [data-level="none"]')
+    expect(find('[data-menu="finance"]')!.dataset.open).toBe("false")
+    await press('[data-scope="contacts"] [data-level="full"]')
+    await press('[data-reach="all"]')
+    await press('[data-hide="email"]')
+    expect(find('[data-testid="roles-bar"]')!.textContent).toContain("Dəyişiklik: 4")
+    expect(sent).toEqual([])
+    await press('[data-testid="roles-save"]')
+    expect(sent).toEqual([{ method: "PUT", url: "/api/v1/settings/roles", body: {
+      access: { sales: { invoices: "none", contacts: "full" } }, reach: { sales: "all" }, hidden: { sales: { email: true } }, own: {},
+    } }])
+    expect(find('[data-testid="roles-bar"]')).toBeNull()
   })
 
-  it("names built-in roles in the reader's language and marks a role that cannot be given", () => {
-    const head = columns()
-    expect(head[1]).toContain("Админ")
-    expect(head[2]).toContain("Менеджер")
-    expect(head[6]).toContain("Наблюдатель")
-    expect(head[7]).toContain("Pharmacist")
-    expect(head[7]).toContain("нельзя назначить")
-    expect(head[2]).toContain("2")
+  it("pressing back what was there is not a change, and «Əvvəlki kimi qaytar» takes everything back", async () => {
+    await open()
+    await press('[data-scope="deals"] [data-level="view"]')
+    await press('[data-scope="deals"] [data-level="full"]')
+    expect(find('[data-testid="roles-bar"]')).toBeNull()
+    await press('[data-group="crm"] [data-all="none"]')
+    expect(level("companies")).toBe("none")
+    await press('[data-testid="roles-undo"]')
+    expect(level("companies")).toBe("edit")
   })
 
-  // Owner, 2026-11-11: «я как админ почему не могу менять роли» → «Да, делай»; «у админа должны быть доступы».
-  it("an admin changes a role's level for the organization: marked until saved, the admin's column locked", async () => {
-    const cell = (role: string, scope: string) => table().querySelector(`select[data-role="${role}"][data-scope="${scope}"]`) as HTMLSelectElement | null
-    // What the organization saved earlier is shown, with the built-in level beside it.
-    expect(row("deals")[3]).toBe(`${message("settings", "accessNone")}стандарт: ${message("settings", "accessView")}`)
-    // Admin and Settings cannot be changed: no select there.
-    expect(cell("admin", "deals")).toBeNull()
-    expect(table().querySelector('select[data-scope="settings"], select[data-scope="users"]')).toBeNull()
+  it("the administrator's role cannot be changed, and nobody's settings can", async () => {
+    await open()
+    await press('button[data-role="admin"]')
+    expect(document.querySelectorAll("[data-level]")).toHaveLength(0)
+    expect(find('[data-testid="role-reach"]')).toBeNull()
+    await press('button[data-role="sales"]')
+    expect(find('[data-group="settings"] [data-level]')).toBeNull()
+  })
 
-    const sales = cell("sales", "contacts")!
-    expect(sales.value).toBe("edit")
-    await act(async () => {
-      sales.value = "full"
-      sales.dispatchEvent(new Event("change", { bubbles: true }))
-    })
-    expect(container.querySelector('[data-testid="roles-matrix-unsaved"]')?.textContent).toBe("Не сохранено изменений: 1")
-    expect(cell("sales", "contacts")!.className).toContain("ring-[#EA580C]")
+  it("does not offer a switch where the accountant's profile decides, and shows Personnel to HR alone", async () => {
+    await open()
+    await press('button[data-role="accountant"]')
+    expect(find('[data-scope="accounting"] [data-level]')).toBeNull()
+    expect(find('[data-scope="accounting"]')!.textContent).toContain("Kim nə edir")
+    expect(find('[data-menu="personnel"]')).toBeNull()
+    await press('button[data-role="hr"]')
+    expect(find('[data-menu="personnel"]')!.dataset.open).toBe("true")
+  })
 
-    await act(async () => { (container.querySelector('[data-testid="roles-matrix-save"]') as HTMLButtonElement).click() })
-    for (let i = 0; i < 3; i++) await act(async () => { await new Promise((resolve) => setTimeout(resolve, 5)) })
-    expect(puts).toEqual([{ roleAccess: { support: { deals: "none" }, sales: { contacts: "full" } } }])
-    expect(container.querySelector('[data-testid="roles-matrix-unsaved"]')).toBeNull()
+  it("a refused save keeps what was pressed and says why", async () => {
+    await open("ru")
+    await press('[data-scope="deals"] [data-level="view"]')
+    refuse = { status: 409, code: "ROLE_NOT_FOUND" }
+    await press('[data-testid="roles-save"]')
+    expect(find('[data-testid="roles-bar"]')!.textContent).toContain("Этой роли уже нет")
+    expect(level("deals")).toBe("view")
+  })
+})
 
-    // Choosing the built-in level again removes the difference instead of storing it.
-    await act(async () => {
-      const again = cell("sales", "contacts")!
-      again.value = "edit"
-      again.dispatchEvent(new Event("change", { bubbles: true }))
-    })
-    await act(async () => { (container.querySelector('[data-testid="roles-matrix-save"]') as HTMLButtonElement).click() })
-    for (let i = 0; i < 3; i++) await act(async () => { await new Promise((resolve) => setTimeout(resolve, 5)) })
-    expect(puts.at(-1)).toEqual({ roleAccess: { support: { deals: "none" } } })
+describe("a role of the company's own", () => {
+  it("is made from a template: the cashier gets the till and nothing of the seller's", async () => {
+    await open()
+    await press('[data-testid="role-new"]')
+    expect(find<HTMLInputElement>("#role-name")!.value).toBe("Kassir")
+    await press('[data-template="blank"]')
+    await press('[data-testid="role-make"]')
+    expect(sent).toEqual([])
+    expect(document.querySelector('[role="alert"]')!.textContent).toBe("Rolun adını yazın.")
+    await press('[data-template="cashier"]')
+    await type("#role-name", "Axşam kassiri")
+    await press('[data-testid="role-make"]')
+    const body = sent[0]!.body as { name: string; like: string; levels: Record<string, string> }
+    expect(body).toMatchObject({ name: "Axşam kassiri", like: "sales", levels: { pos: "edit", deals: "none", leads: "none" } })
+    expect(find('[data-testid="role-detail"]')!.dataset.role).toBe("sales~aaaa1111")
+  })
+
+  it("can be renamed and deleted; a ready role cannot", async () => {
+    await open()
+    expect(find('[data-testid="role-rename"]')).toBeNull()
+    await press('button[data-role="sales~aaaa1111"]')
+    expect(find('[data-testid="role-delete"]')).not.toBeNull()
+    await press('[data-testid="role-rename"]')
+    await type("#role-new-name", "Böyük satıcı")
+    await act(async () => { find("#role-new-name")!.closest("form")!.requestSubmit() })
+    expect(find('button[data-role="sales~aaaa1111"]')!.textContent).toContain("Böyük satıcı")
+    await press('[data-testid="roles-save"]')
+    expect(sent[0]!.body.own).toEqual({ "sales~aaaa1111": { name: "Böyük satıcı", icon: "star" } })
+  })
+})
+
+describe("giving and comparing", () => {
+  it("gives the role on the second press, after saying the person signs in again", async () => {
+    await open()
+    await press('[data-testid="role-give"]')
+    expect(find('[data-person="u1"]')!.textContent).toContain("Bu rol ondadır")
+    await press('[data-person="u2"] [data-testid="who-give"]')
+    expect(sent).toEqual([])
+    expect(find('[data-person="u2"]')!.textContent).toContain("yenidən daxil olmalıdır")
+    await press('[data-person="u2"] [data-testid="who-sure"]')
+    expect(sent).toEqual([{ method: "PUT", url: "/api/v1/users/u2", body: { role: "sales" } }])
+    expect(find('[data-person="u2"]')!.textContent).toContain("Bu rol ondadır")
+  })
+
+  it("compares up to seven roles, and a press moves a cell to the next level", async () => {
+    await open()
+    await press('[data-view="all"]')
+    const cell = () => find<HTMLButtonElement>('[data-cell="sales:contacts"]')!
+    expect(document.querySelectorAll("[data-compare][aria-pressed=true]")).toHaveLength(7)
+    expect(cell().textContent).toBe("Dəyişir")
+    await press('[data-cell="sales:contacts"]')
+    expect(cell().textContent).toBe("Hamısı")
+    expect(find('[data-testid="roles-bar"]')).not.toBeNull()
   })
 })

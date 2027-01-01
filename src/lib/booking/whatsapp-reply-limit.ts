@@ -12,6 +12,7 @@
  * in the bell and an e-mail to everyone who works in «Встречи», once a day per
  * conversation. It never goes quiet unannounced.
  */
+import { workingAs } from "@/lib/role-ids"
 import { bookingDb as prisma } from "./db"
 import { createNotification } from "@/lib/notifications"
 import { entityTypeHiddenFromUser } from "@/lib/notifications/access"
@@ -56,7 +57,7 @@ export async function replyLimitReached(input: { organizationId: string; convers
 /** Everyone who works in «Встречи»: a booking role, and the module not hidden from them. */
 async function bookingPeople(organizationId: string): Promise<{ id: string; preferredLanguage: string | null }[]> {
   const users: { id: string; role: string; hiddenModules: string[]; preferredLanguage: string | null }[] = await prisma.user.findMany({
-    where: { organizationId, isActive: true, role: { in: [...BOOKING_ROLES] } },
+    where: { organizationId, isActive: true, ...workingAs(...BOOKING_ROLES) },
     orderBy: { id: "asc" },
     select: { id: true, role: true, hiddenModules: true, preferredLanguage: true },
   })

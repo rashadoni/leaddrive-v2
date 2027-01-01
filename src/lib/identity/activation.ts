@@ -1,3 +1,4 @@
+import { isStaffRole } from "../role-ids"
 import type { Prisma } from "@prisma/client"
 import { createHash, randomUUID } from "node:crypto"
 import { assertIdentityRequestId, assertIdentityScope, assertStagedApplicationGrant, IdentityRegistryError, normalizeIdentityPhone, type IdentityApplication } from "./contract"
@@ -122,7 +123,7 @@ export async function activateReviewedIdentityInTransaction(tx: Prisma.Transacti
     const activeActors = new Set<string>()
     for (const plan of current.filter(p => p.status === "ACTIVE")) {
       if (plan.application === "CRM") {
-        if (plan.role !== person.role || !["admin", "manager", "sales", "support", "ticketing", "procurement", "finance", "viewer"].includes(plan.role ?? "")) throw new IdentityRegistryError("IDENTITY_CRM_ROLE_CHANGE_FORBIDDEN")
+        if (plan.role !== person.role || !isStaffRole(plan.role)) throw new IdentityRegistryError("IDENTITY_CRM_ROLE_CHANGE_FORBIDDEN")
         continue
       }
       const card = cards.find(row => row.id === plan.actorId)

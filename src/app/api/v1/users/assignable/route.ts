@@ -1,3 +1,4 @@
+import { workingAs } from "@/lib/role-ids"
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { checkRateLimit } from "@/lib/rate-limit"
@@ -62,7 +63,7 @@ export const GET = withRlsAuth("tasks", "read", async (req, authResult) => {
         isActive: true,
         ...(boardPeople || opening ? { id: { in: intersect(boardPeople, opening) } } : {}),
         // An outside reviewer is never an assignee.
-        ...(requestedRole ? { role: requestedRole } : { role: { not: "reviewer" } }),
+        ...(requestedRole ? workingAs(requestedRole) : { role: { not: "reviewer" } }),
       },
       select: { id: true, name: true, email: true, avatar: true },
       orderBy: { name: "asc" },

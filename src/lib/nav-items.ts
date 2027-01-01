@@ -929,6 +929,34 @@ export function isNavItemOrgSettingEnabled(org: OrgNavContext, item: NavItem): b
 /** What the profile of «Склад» and «Бухгалтерия» says of reading a scope: null — it has no say, and the role decides. The notices ask the same as the menu. */
 export const profileOpens = (who: { role: string; erpProfile?: string | null }, scope: string): boolean | null => profileAnswer(who, scope, "read")
 
+/** Which sections of the role table a page shows, where its module holds several. The longest address wins. */
+const PAGE_SECTIONS: Record<string, readonly string[]> = {
+  "/companies": ["companies"], "/contacts": ["contacts"], "/cdp": ["contacts"], "/projects": ["projects"],
+  "/leads": ["leads"], "/ai-scoring": ["leads"], "/deals": ["deals"], "/quotes": ["offers"], "/products": ["pricing", "offers", "deals"],
+  "/campaigns": ["campaigns"], "/journeys": ["journeys"], "/segments": ["segments"], "/events": ["events"],
+  "/tickets": ["tickets"], "/knowledge-base": ["kb"], "/support/voip": ["voip"], "/voip": ["voip"], "/inbox/voip": ["voip"],
+  "/invoices": ["invoices"],
+  "/reports": ["reports"], "/ai-command-center": ["ai"], "/ai/actions": ["ai"],
+  // Everybody's own: the home page, what they were told, how they did.
+  "/dashboard": [], "/notifications": [], "/leaderboard": [],
+}
+/** The rest by the module itself. */
+const MODULE_SECTIONS: Record<string, readonly string[]> = {
+  crm: ["companies", "contacts"], sales: ["deals", "leads", "offers"], contracts: ["contracts"],
+  marketing: ["campaigns", "journeys", "segments", "events"], loyalty: ["loyalty"], omnichannel: ["inbox"], social: ["social"],
+  voip: ["voip"], support: ["tickets", "kb"], analytics: ["reports"], boards: ["tasks"], mtm: ["mtm"],
+  // Personnel opens by a grant given to a person, and even the grant needs the role to read `mtm`.
+  personnel: ["mtm"],
+  health: ["health"], insurance: ["insurance"], "public-sector": ["public-sector"], media: ["media"], energy: ["energy-utilities"],
+}
+/** The sections behind a menu entry, or null when no section closes it. */
+export function menuSectionsOf(item: NavItem): readonly string[] | null {
+  const path = navItemPathname(item.href)
+  const named = Object.keys(PAGE_SECTIONS).filter((base) => path === base || path.startsWith(`${base}/`)).sort((x, y) => y.length - x.length)[0]
+  const sections = named ? PAGE_SECTIONS[named] : MODULE_SECTIONS[item.tenantCapability ?? item.module ?? ""]
+  return sections && sections.length > 0 ? sections : null
+}
+
 /**
  * Роль-гейт для поверхностей с более строгой границей, чем у модуля: модуль
  * отвечает «купил ли это тенант», это — «можно ли этому человеку сюда».
@@ -946,6 +974,10 @@ export function isNavItemRoleAllowed(org: OrgNavContext, item: NavItem): boolean
   // through (lib/settings-sections.ts). Deal and lead fields are such a section's page in the Sales group.
   if (settingsGrantOpensPage({ role, settingsSections: org.settingsSections }, navItemPathname(item.href))) return true
   if (item.permissionScope && !(profileOpens({ role, erpProfile: org.erpProfile }, item.permissionScope) ?? checkPermission(role, item.permissionScope, "read"))) return false
+  // An entry every section behind which is closed to the role leads to a page of refusals (owner, 2027-01-01, «Rollar»:
+  // the menu of a person is what their role opens). One open section is enough: the page shows what there is.
+  const sections = item.permissionScope || item.group === "Settings" ? null : menuSectionsOf(item)
+  if (sections && !sections.some((scope) => profileOpens({ role, erpProfile: org.erpProfile }, scope) ?? checkPermission(role, scope, "read"))) return false
   if (item.allowedRoles && !item.allowedRoles.includes(role)) return false
   if (item.orgWide && (org.hiddenModules?.length ?? 0) > 0) return false
   return true

@@ -238,10 +238,10 @@ describe("the card's rows cannot drift from enforcement or from the copy", () =>
 
   it("the user card and the role table both read the enforced level, not a copy of it", () => {
     const card = readFileSync("src/components/settings/user-card-dialogs.tsx", "utf8")
-    const table = readFileSync("src/app/(dashboard)/settings/roles/page.tsx", "utf8")
+    const table = readFileSync("src/components/roles/model.ts", "utf8")
 
     expect(card).toContain("moduleAccessOutcome(form.role, form.hiddenModules, option.id)")
     expect(card).toContain("settingsAccessOutcome(form.role, form.hiddenModules, form.settingsSections)")
-    expect(table).toContain("const enforcedLevel = enforcedAccessLevel")
+    expect(table).toContain("enforcedAccessLevel(role, scope, board.roleAccess)")
   })
 })

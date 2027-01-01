@@ -1,3 +1,4 @@
+import { baseRoleOf, workingAs } from "@/lib/role-ids"
 import { NextResponse } from "next/server"
 import { bookingDb as prisma } from "./db"
 import type { AuthResult } from "@/lib/api-auth"
@@ -7,12 +8,12 @@ import { BOOKING_MODULE_ID } from "@/lib/modules"
 export const BOOKING_ROLES = ["admin", "superadmin", "manager", "sales", "support", "ticketing"] as const
 
 export function isBookingOperator(role: string, principalType = "session"): boolean {
-  return principalType === "session" && BOOKING_ROLES.some((allowed) => allowed === role)
+  return principalType === "session" && BOOKING_ROLES.some((allowed) => allowed === baseRoleOf(role))
 }
 
 /** Who can take meetings: people Meetings is open to. «Sales» hidden in the user card has no say in it. */
 export function bookingHostWhere(orgId: string, ids?: string[]): Prisma.UserWhereInput {
-  return { organizationId: orgId, isActive: true, ...(ids ? { id: { in: ids } } : {}), role: { in: [...BOOKING_ROLES] }, OR: [{ role: { in: ["admin", "superadmin"] } }, { NOT: { hiddenModules: { has: BOOKING_MODULE_ID } } }] }
+  return { organizationId: orgId, isActive: true, ...(ids ? { id: { in: ids } } : {}), AND: [workingAs(...BOOKING_ROLES)], OR: [{ role: { in: ["admin", "superadmin"] } }, { NOT: { hiddenModules: { has: BOOKING_MODULE_ID } } }] }
 }
 
 export interface BookingAccess {

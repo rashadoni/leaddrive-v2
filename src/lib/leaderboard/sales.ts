@@ -8,6 +8,7 @@
  *
  * Behind the plan means behind for the days already gone: on the third of the month ten percent is not a failure.
  */
+import { workingAs } from "@/lib/role-ids"
 import { prisma } from "@/lib/prisma"
 import { decimalToNumber } from "@/lib/prisma-decimal"
 import { orgStageVocabulary } from "@/lib/deal-stage-vocabulary"
@@ -58,7 +59,7 @@ export function buildSalesBoard(sellers: BoardPerson[], quotas: QuotaRow[], won:
 export async function computeSalesLeaderboard(orgId: string, asked: ScoreWindow, thresholds: StatusThresholds = DEFAULT_STATUS_THRESHOLDS): Promise<LeaderboardBoard> {
   const { year, quarter } = planQuarters(asked), person = { id: true, name: true, avatar: true }
   const [sellers, quotas, { wonStages }] = await Promise.all([
-    prisma.user.findMany({ where: { organizationId: orgId, role: "sales", isActive: true }, select: person }) as Promise<BoardPerson[]>,
+    prisma.user.findMany({ where: { organizationId: orgId, ...workingAs("sales"), isActive: true }, select: person }) as Promise<BoardPerson[]>,
     prisma.salesQuota.findMany({ where: { organizationId: orgId, year, ...(quarter ? { quarter } : {}), amount: { gt: 0 }, user: { isActive: true } }, include: { user: { select: person } }, orderBy: { quarter: "desc" } }) as Promise<QuotaRow[]>,
     orgStageVocabulary(orgId),
   ])

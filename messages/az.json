@@ -7051,9 +7051,8 @@
     "webToLeadDesc": "Lid toplama formlarını konfiqurasiya edin",
     "leadRules": "Lid Qaydaları",
     "leadRulesDesc": "Avtomatik lid yönləndirmə",
-    "rolesPageSubtitle": "Rol icazələrini və giriş səviyyələrini modullar üzrə baxın",
-    "role_admin": "Admin",
-    "role_manager": "Menecer",
+    "role_admin": "Administrator",
+    "role_manager": "Rəhbər",
     "role_agent": "Agent",
     "role_viewer": "Müşahidəçi",
     "module": "Modul",
@@ -7120,24 +7119,9 @@
     "briefingLanguage": "İcmal dili",
     "briefingLanguageDesc": "Gündəlik AI icmalının dili. Təşkilatın standart dilini istifadə etmək üçün boş buraxın.",
     "useOrgDefault": "Təşkilat standartı",
-    "hintRoles": "Hər daxili rolun hər CRM modulunda nə edə biləcəyinə baxın",
     "module_mtm": "Marşrutlar və sahə",
     "module_workforce": "Kadrlar (HRM)",
     "module_social": "Sosial monitorinq",
-    "rolesUserAccessTitle": "Modullara giriş əməkdaşın kartında təyin olunur",
-    "rolesUserAccessBody": "Modulu bir nəfərdən gizlətmək üçün onu «İstifadəçilər» bölməsində açın və «Modullara giriş» blokunda işarəni götürün. Aşağıdakı rollar yalnız əməkdaşın gördüyü modulların daxilində nə edə biləcəyini müəyyən edir.",
-    "rolesUserAccessCta": "«İstifadəçilər»i aç",
-    "rolesMatrixTitle": "Hər rol nə edə bilər",
-    "rolesMatrixReadOnlyHint": "Yalnız baxış üçün: bunlar sistemin hər daxili rol üçün həqiqətən tətbiq etdiyi hüquqlardır. Burada dəyişmək olmur.",
-    "rolesMatrixEditHint": "Xanaya basın və səviyyəni seçin: dəyişiklik bu təşkilatda həmin rolda olan bütün işçilərə aid olur. Admin həmişə tam girişlidir; Parametrlər, İstifadəçilər və Audit yalnız admindədir.",
-    "rolesMatrixDefault": "standart: {level}",
-    "rolesMatrixUnsaved": "Saxlanmamış dəyişiklik: {count}",
-    "rolesMatrixSave": "Yadda saxla",
-    "rolesMatrixReset": "Standarta qaytar",
-    "rolesMatrixSaved": "Saxlanıldı",
-    "rolesMatrixSaveFailed": "Saxlamaq alınmadı",
-    "rolesMatrixLocked": "Bu xananı dəyişmək olmaz",
-    "rolesMatrixCellLabel": "{role} — {module}",
     "hintSecurity": "İki faktorlu autentifikasiya, parol siyasətləri və təhlükəsizlik parametrləri",
     "hintCustomFields": "Şirkətlərə, əlaqələrə, sövdələşmələrə xüsusi sahələr əlavə edin",
     "hintWorkflows": "Avtomatlaşdırma qaydaları: avtomatik təyinat, bildiriş, qeydlərin yenilənməsi",
@@ -7359,14 +7343,17 @@
     "colorOrange": "Narıncı",
     "colorSlate": "Kül rəngi",
     "rolePlaceholder": "məs. HR, DevOps, Dəstək...",
-    "role_sales": "Satış",
+    "role_sales": "Satıcı",
     "role_support": "Dəstək",
-    "role_marketing": "Marketinq",
-    "role_finance": "Maliyyə",
+    "role_marketing": "Marketoloq",
+    "role_finance": "Maliyyəçi",
     "role_service_desk": "Dəstək xidməti",
-    "role_ticketing": "Tiketinq",
-    "role_procurement": "Təchizat",
-    "role_finance": "Maliyyə",
+    "role_ticketing": "Müraciət operatoru",
+    "role_procurement": "Təchizatçı",
+    "role_finance": "Maliyyəçi",
+    "role_accountant": "Mühasib",
+    "role_storekeeper": "Anbardar",
+    "role_hr": "Kadr mütəxəssisi",
     "role_superadmin": "Super Admin",
     "aiAutomationTitle": "AI Avtomatlaşdırma",
     "aiAutomationDesc": "AI funksiyalarını, kölgə əməliyyatlarını və büdcəni idarə edin",
@@ -9027,14 +9014,14 @@
       "newDesc": "Əvəz edən istifadəçini, başlanğıc tarixini, bitmə tarixini və qısa səbəbi seçin ki, komanda təsdiqlərin niyə ora getdiyini anlasın."
     },
     "roles": {
-      "headerTitle": "Rollar və tenant girişi",
-      "headerDesc": "Bu səhifə hər rolun tenant daxilində nə edə biləcəyini göstərir. Bu, məlumat səhifəsidir: burada heç nə redaktə olunmur.",
-      "listTitle": "Rol siyahısı",
-      "listDesc": "Sistem rollarını, xüsusi rolları və istifadəçi sayını yoxlayın. Çox istifadəçisi olan rolun dəyişmə riski daha genişdir.",
-      "matrixTitle": "İcazə matrisi",
-      "matrixDesc": "Hər xana rolun modula həqiqi girişini göstərir: Tam, Redaktə, Baxış və ya Yoxdur. Cədvəl yalnız baxış üçündür.",
-      "saveTitle": "Modullara giriş — əməkdaş üzrə",
-      "saveDesc": "Modulu bir nəfərdən gizlətmək üçün onu «İstifadəçilər»də açın və «Modullara giriş» blokunda işarəni götürün."
+      "headerTitle": "Rollar və giriş",
+      "headerDesc": "Hər adamın bir rolu var. Rol nəyi görə və dəyişə biləcəyini müəyyən edir.",
+      "listTitle": "Rolu seçin",
+      "listDesc": "Hazır rollar və şirkətinizin öz rolları. Yenisini «Yeni rol» ilə yaradın.",
+      "matrixTitle": "Bir rol və ya müqayisə",
+      "matrixDesc": "Müqayisədə rollar yan-yana durur, xana basmaqla dəyişir.",
+      "saveTitle": "Nə etmək olar",
+      "saveDesc": "Hər bölmədə səviyyəni basın. Sağda menyu dəyişir. Aşağıda «Yadda saxla» görünəcək."
     },
     "notificationsSettings": {
       "headerTitle": "Şəxsi bildiriş ayarları",
@@ -32762,7 +32749,7 @@
   "settingsUsers": {
     "error_USER_LIMIT": "Tarif üzrə istifadəçi yerləri dolub. Bu əməkdaşa CRM parolu versəniz, o, bir yer tutacaq: yer boşaldın və ya tarifi genişləndirin. Time tətbiqinə girişi parolsuz da işləyir.",
     "error_MANAGER_INVALID": "Rəhbər kimi işləyən başqa əməkdaşı seçin",
-    "managerHint": "Bu əməkdaşın sorğularına ilk o baxır. Boşdursa — administrator.",
+    "managerHint": "Bu əməkdaşın sorğularına ilk o baxır və rolunda «Öz komandasının» seçilibsə, yazılarını da görür. Boşdursa — administrator.",
     "managerGone": "Artıq işləmir — başqasını seçin",
     "managerNone": "Seçilməyib",
     "fieldManager": "Rəhbəri",
@@ -68373,5 +68360,219 @@
     "cardAsk": "Özündən soruş",
     "cardWaiting": "Özündən soruşulub: {answered} / {total}",
     "cardCheck": "Cavabları yoxla"
+  },
+  "rolesBoard": {
+    "title": "Rollar və giriş",
+    "about": "Rolu seçin və ona nəyin açıq olduğunu basın. Bu adamın menyusunun necə olacağı dərhal görünür.",
+    "list": "Rollar",
+    "look": "Görünüş",
+    "view": {
+      "one": "Bir rol",
+      "all": "Rolları müqayisə et"
+    },
+    "people": "{count, plural, =0 {heç kim} other {# nəfər}}",
+    "what": {
+      "admin": "hər şey, parametrlər də",
+      "manager": "şöbələri aparır, rəqəmləri görür",
+      "sales": "öz müştəriləri və sövdələşmələri",
+      "support": "müraciətlərə cavab verir",
+      "ticketing": "yalnız müraciətlər, yazışma yoxdur",
+      "finance": "hesablar və ödənişlər",
+      "accountant": "uçot, ƏDV, hesabatlar",
+      "procurement": "sorğular və təchizatçılar",
+      "storekeeper": "mədaxil və məxaric, alış qiyməti görünmür",
+      "hr": "işçilər, tabel, məzuniyyət",
+      "marketing": "kampaniyalar və lidlər",
+      "viewer": "yalnız baxır",
+      "own": "şirkətinizin öz rolu"
+    },
+    "level": {
+      "none": "Yoxdur",
+      "view": "Baxır",
+      "edit": "Dəyişir",
+      "full": "Hamısı"
+    },
+    "all": {
+      "none": "Hamısını bağla",
+      "view": "Hamısına baxsın",
+      "full": "Hamısını aç"
+    },
+    "changed": "dəyişdi",
+    "says": {
+      "admin": "Hər şeyi edə bilər. Şirkət sahibsiz qalmasın deyə bu rol dəyişdirilmir.",
+      "full": "Tam aparır: {names}.",
+      "edit": "Əlavə edir və dəyişir: {names}.",
+      "view": "Yalnız baxır: {names}.",
+      "more": "və daha {count}",
+      "nothing": "Hələ heç nə görmür. Aşağıda nəyin açıq olacağını basın."
+    },
+    "give": "Bu rolu kimə verək?",
+    "rename": "Ad və şəkil",
+    "picture": "Şəkil",
+    "icon": {
+      "star": "Ulduz",
+      "till": "Kassa",
+      "law": "Müqavilə",
+      "truck": "Yol",
+      "chart": "Qrafik",
+      "student": "Lövhə",
+      "key": "İmza",
+      "tools": "Sex",
+      "heart": "Ürək",
+      "megaphone": "Səs"
+    },
+    "delete": "Rolu sil",
+    "locked": {
+      "admin": "{level}. Administratorda həmişə belədir",
+      "hrRuns": "Bölməni tam aparır",
+      "personnel": "«Kadr uçotu» «Kadr mütəxəssisi» roluna və ya adama ayrıca verilir",
+      "profile": "{level}. Nə edə bildiyini «Mühasibat → Kim nə edir» göstərir",
+      "field": "{level}. Marşrutlar yalnız işçi kartı olanlara açılır",
+      "fixed": "{level}. Burada dəyişmir"
+    },
+    "reach": {
+      "title": "Kimin yazılarını görür?",
+      "about": "Sövdələşmələr, lidlər, tapşırıqlar və müraciətlər. Şirkətlər və kontaktlar hamıya ümumidir.",
+      "own": "Yalnız özününkülər",
+      "team": "Öz komandasının",
+      "all": "Bütün şirkətin",
+      "manager": "Rəhbər həmişə bütün şirkətin yazılarını görür",
+      "teamHow": "Komanda — istifadəçi kartında «Rəhbəri» bu adam olanlar və onların altında olanlar.",
+      "rules": "{count, plural, other {Əlavə giriş qaydası: #. Onlar bundan artığını aça bilər.}}"
+    },
+    "hide": {
+      "title": "Açıq bölmələrdə də nə gizli qalsın?",
+      "about": "Gizlədilən məlumat ekranda, PDF-də və Excel-də görünmür.",
+      "phone": "Müştəri telefonları",
+      "email": "Müştəri e-poçtları",
+      "value": "Sövdələşmə məbləğləri",
+      "voen": "VÖEN",
+      "on": "Gizlidir: {what}",
+      "more": "Hər sahəni ayrıca seç"
+    },
+    "menu": {
+      "title": "Bu adamın menyusu",
+      "about": "Siz basdıqca dəyişir.",
+      "person": "Bölməni bir adamdan ayrıca da gizlətmək olar:",
+      "users": "İstifadəçilər"
+    },
+    "compare": {
+      "who": "Kimi müqayisə edək?",
+      "most": "Eyni anda ən çox {count} rol.",
+      "phone": "Müqayisə böyük ekranda açılır. Telefonda «Bir rol» görünüşündən istifadə edin.",
+      "press": "Dəyişmək üçün xanaya basın.",
+      "section": "Bölmə"
+    },
+    "changes": "{count, plural, other {Dəyişiklik: #}}",
+    "undo": "Əvvəlki kimi qaytar",
+    "save": "Yadda saxla",
+    "saved": "Yadda saxlanıldı. Dəyişiklik növbəti səhifədən işləyir.",
+    "cancel": "Ləğv et",
+    "keep": "Hazırdır",
+    "done": "Bağla",
+    "again": "Yenidən yoxla",
+    "loadFailed": "Rollar açılmadı.",
+    "leave": {
+      "title": "Saxlamadan çıxaq?",
+      "about": "Rollardakı dəyişikliklər yadda saxlanılmayıb.",
+      "go": "Çıx"
+    },
+    "new": {
+      "title": "Yeni rol",
+      "about": "Kimə oxşadığını seçin. Sonra basmaqla düzəldərsiniz.",
+      "like": "Hazır rol kimi",
+      "likeAbout": "eyni icazələrlə başlayır",
+      "likeWhich": "Hansı rol kimi?",
+      "name": "Necə adlandıraq?",
+      "example": "Məsələn: Baş satıcı",
+      "make": "Rolu yarat"
+    },
+    "template": {
+      "cashier": {
+        "name": "Kassir",
+        "about": "kassa və çeklər"
+      },
+      "lawyer": {
+        "name": "Hüquqşünas",
+        "about": "müqavilələr və imza"
+      },
+      "logistics": {
+        "name": "Logist",
+        "about": "anbar və təchizat"
+      },
+      "analyst": {
+        "name": "Analitik",
+        "about": "rəqəmlərə baxır"
+      },
+      "trainee": {
+        "name": "Təcrübəçi",
+        "about": "minimum giriş"
+      },
+      "blank": {
+        "name": "Boş vərəqdən",
+        "about": "hər şey bağlıdır"
+      }
+    },
+    "who": {
+      "title": "«{role}» rolu kimə verilsin?",
+      "about": "Adamın bir rolu olur: yenisi əvvəlkini əvəz edir.",
+      "find": "Ad və ya e-poçt",
+      "nobody": "Belə adam tapılmadı",
+      "now": "İndi: {role}",
+      "has": "Bu rol ondadır",
+      "give": "Rolu ver",
+      "sure": "Bəli, ver",
+      "again": "Bu adam proqramdan çıxacaq və yenidən daxil olmalıdır."
+    },
+    "refused": {
+      "FAILED": "Alınmadı. Yenidən cəhd edin.",
+      "INVALID": "Alınmadı: məlumat tam deyil.",
+      "NAME_EMPTY": "Rolun adını yazın.",
+      "NAME_TAKEN": "Belə adlı rol artıq var.",
+      "TOO_MANY_ROLES": "Öz rollarınızın sayı həddə çatıb. Lazım olmayanı silin.",
+      "ROLE_NOT_FOUND": "Bu rol artıq yoxdur. Səhifəni yeniləyin.",
+      "ROLE_IN_USE": "Bu rolda adamlar var. Əvvəlcə onlara başqa rol verin.",
+      "CELL_LOCKED": "Burada bu icazə dəyişmir.",
+      "LAST_ADMIN": "Bu, son administratordur. Əvvəlcə başqasını administrator edin.",
+      "PLATFORM_ADMIN_PROTECTED": "Bu adamın rolunu yalnız LeadDrive dəyişə bilər."
+    },
+    "scope": {
+      "companies": "müştəri və təchizatçı kartları",
+      "contacts": "adamlar, telefon, e-poçt",
+      "projects": "layihələr və mərhələləri",
+      "tasks": "komandanın planları",
+      "deals": "voronka və məbləğlər",
+      "leads": "yeni müraciət edənlər",
+      "offers": "müştəriyə təkliflər",
+      "contracts": "mətnlər, imza, müddətlər",
+      "campaigns": "məktub və mesaj göndərişi",
+      "journeys": "avtomatik mesaj zəncirləri",
+      "segments": "müştəri qrupları",
+      "events": "tədbirlər və qonaqlar",
+      "loyalty": "kartlar, ballar, mükafatlar",
+      "inbox": "WhatsApp, Instagram, e-poçt",
+      "social": "brend haqqında yazılanlar",
+      "voip": "zənglər və yazıları",
+      "tickets": "müştərilərin müraciətləri",
+      "kb": "hazır cavablar",
+      "invoices": "bizə nə borcludurlar",
+      "finance": "bank və bizim ödənişlər",
+      "budgeting": "plan və fakt",
+      "profitability": "müştərilər üzrə xərc və gəlir",
+      "pricing": "məhsul və xidmət kataloqu",
+      "procurement": "təchizatçılara sifarişlər",
+      "purchase-requests": "nə almaq lazımdır",
+      "procurement-costs": "malı neçəyə alırıq",
+      "manufacturing": "sex sifarişləri",
+      "warehouse": "mədaxil, məxaric, qalıq",
+      "accounting": "yazılışlar, ƏDV, hesabatlar",
+      "pos": "kassa və çeklər",
+      "signatures": "imzaya göndərilən PDF",
+      "requests": "məzuniyyət, xərc, xahiş",
+      "reports": "şirkətin rəqəmləri",
+      "ai": "Da Vinci-yə sual vermək",
+      "bookings": "müştərilərin qəbula yazılması",
+      "settings": "şirkətin parametrləri və istifadəçiləri"
+    }
   }
 }

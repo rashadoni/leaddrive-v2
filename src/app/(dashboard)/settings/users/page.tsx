@@ -210,8 +210,8 @@ export default function UsersSettingsPage() {
 
   // System role ids ship with localized labels in the `settings.role_*` keys.
   // Custom org-created roles keep their user-defined name (real data, not a leak).
-  const roleLabel = (id: string, fallbackName?: string) =>
-    ts.has(`role_${id}`) ? ts(`role_${id}` as never) : (fallbackName || id)
+  const roleLabel = (id: string, ownName?: string) =>
+    ts.has(`role_${id}`) ? ts(`role_${id}` as never) : ownName || id.split("~")[0]
 
   // The platform administrator's account: its row is read here, never changed — the API refuses too.
   const locked = (user: User) => !mayManageAccount(session?.user?.role ?? "", user.role)

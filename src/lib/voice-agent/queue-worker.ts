@@ -1,3 +1,4 @@
+import { workingAs } from "@/lib/role-ids"
 import { randomUUID } from "node:crypto"
 
 import { Prisma, type PrismaClient } from "@prisma/client"
@@ -226,7 +227,7 @@ export const recheckVoiceQueueItemEligibility: VoiceQueueEligibilityRecheck = as
         id: item.ownerUserId,
         organizationId: item.organizationId,
         isActive: true,
-        role: "sales",
+        ...workingAs("sales"),
       },
       select: { id: true },
     }),

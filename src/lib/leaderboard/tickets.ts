@@ -6,6 +6,7 @@
  *
  * Reopened and escalated requests are shown on the card and are not part of the percent.
  */
+import { workingAs } from "@/lib/role-ids"
 import { prisma } from "@/lib/prisma"
 import { board, rankFrom, share, type BoardPerson, type Scored } from "./score"
 import { DEFAULT_STATUS_THRESHOLDS, round1, type LeaderboardBoard, type MetricDetail, type StatusThresholds, type WaitingAgent } from "./types"
@@ -79,7 +80,7 @@ export function buildTicketBoard(users: BoardPerson[], rows: TicketRow[], window
 }
 
 export async function computeTicketsLeaderboard(orgId: string, window: ScoreWindow, thresholds: StatusThresholds = DEFAULT_STATUS_THRESHOLDS): Promise<LeaderboardBoard> {
-  const users: BoardPerson[] = await prisma.user.findMany({ where: { organizationId: orgId, role: "support", isActive: true }, select: { id: true, name: true, avatar: true } })
+  const users: BoardPerson[] = await prisma.user.findMany({ where: { organizationId: orgId, ...workingAs("support"), isActive: true }, select: { id: true, name: true, avatar: true } })
   if (users.length === 0) return { agents: [], waiting: [] }
   const rows: Array<TicketRow & { closedAt: Date | null }> = await prisma.ticket.findMany({
     where: { organizationId: orgId, assignedTo: { in: users.map((user) => user.id) }, OR: [...ticketWorkWhere(window).OR, { createdAt: within(window) }] },

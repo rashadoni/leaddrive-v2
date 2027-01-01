@@ -1,3 +1,4 @@
+import { workingAs } from "@/lib/role-ids"
 import { createHash, randomUUID } from "node:crypto"
 
 import { Prisma, type PrismaClient } from "@prisma/client"
@@ -246,7 +247,7 @@ async function assertActiveOwner(db: Pick<QueueDb, "user">, auth: QueueAuth, own
       id: ownerUserId,
       organizationId: auth.orgId,
       isActive: true,
-      role: "sales",
+      ...workingAs("sales"),
     },
     select: { id: true },
   })

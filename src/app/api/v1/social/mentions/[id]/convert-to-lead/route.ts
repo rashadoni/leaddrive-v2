@@ -1,3 +1,4 @@
+import { workingAs } from "@/lib/role-ids"
 import { NextRequest, NextResponse } from "next/server"
 import { z } from "zod"
 import { nonNegativeFinancialAmountSchema } from "@/lib/validation/numeric"
@@ -98,7 +99,7 @@ export const POST = withSocialMonitoringMutationFence("leads", "write", async (r
       where: {
         id: overrides.assignedTo,
         organizationId: orgId,
-        role: "sales",
+        ...workingAs("sales"),
         isActive: true,
       },
       select: { id: true },

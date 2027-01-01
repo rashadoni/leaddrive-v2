@@ -544,7 +544,7 @@ describe("POST /api/v1/leads", () => {
       where: {
         id: "seller-1",
         organizationId: "org-1",
-        role: "sales",
+        OR: [{ role: { in: ["sales"] } }, { role: { startsWith: "sales~" } }],
         isActive: true,
       },
       select: { id: true },

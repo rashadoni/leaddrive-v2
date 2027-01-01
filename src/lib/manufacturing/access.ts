@@ -1,3 +1,4 @@
+import { baseRoleOf } from "@/lib/role-ids"
 import { checkPermission, type Role } from "@/lib/permissions"
 
 /**
@@ -18,7 +19,7 @@ export const maySellFromDeal = (role: string) => checkPermission(role as Role, "
  * does not open it.
  */
 export function seesProductionCosts(role: string): boolean {
-  if (role === "viewer") return false
+  if (baseRoleOf(role) === "viewer") return false
   return checkPermission(role as Role, "procurement-costs", "read")
 }
 

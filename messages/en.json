@@ -7051,8 +7051,7 @@
     "webToLeadDesc": "Configure lead capture forms",
     "leadRules": "Lead Rules",
     "leadRulesDesc": "Automatic lead routing",
-    "rolesPageSubtitle": "View role permissions and access levels across modules",
-    "role_admin": "Admin",
+    "role_admin": "Administrator",
     "role_manager": "Manager",
     "role_agent": "Agent",
     "role_viewer": "Viewer",
@@ -7120,24 +7119,9 @@
     "briefingLanguage": "Briefing language",
     "briefingLanguageDesc": "Language for the daily AI briefing. Leave empty to use the organization default.",
     "useOrgDefault": "Organization default",
-    "hintRoles": "See what each built-in role can do in every CRM module",
     "module_mtm": "Route & Field",
     "module_workforce": "Workforce (HRM)",
     "module_social": "Social Monitoring",
-    "rolesUserAccessTitle": "Module access is set per employee",
-    "rolesUserAccessBody": "To hide a module from someone, open that person in Users and untick it under “Module access”. Roles below only decide what a person may do inside the modules they can see.",
-    "rolesUserAccessCta": "Open Users",
-    "rolesMatrixTitle": "What each role can do",
-    "rolesMatrixReadOnlyHint": "Read-only: these are the rights the system enforces for each built-in role. They cannot be changed here.",
-    "rolesMatrixEditHint": "Click a cell and choose a level: the change applies to everyone with that role in your organization. Admins always have full access; Settings, Users and Audit stay admin-only.",
-    "rolesMatrixDefault": "default: {level}",
-    "rolesMatrixUnsaved": "Unsaved changes: {count}",
-    "rolesMatrixSave": "Save",
-    "rolesMatrixReset": "Reset to default",
-    "rolesMatrixSaved": "Saved",
-    "rolesMatrixSaveFailed": "Could not save",
-    "rolesMatrixLocked": "This cell cannot be changed",
-    "rolesMatrixCellLabel": "{role} — {module}",
     "hintSecurity": "Two-factor authentication, password policies and security settings",
     "hintCustomFields": "Add custom fields to companies, contacts, deals and other entities",
     "hintWorkflows": "Automation rules: auto-assign, notify, and update records on triggers",
@@ -7359,14 +7343,17 @@
     "colorOrange": "Orange",
     "colorSlate": "Slate",
     "rolePlaceholder": "e.g. HR, DevOps, Support...",
-    "role_sales": "Sales",
+    "role_sales": "Salesperson",
     "role_support": "Support",
-    "role_marketing": "Marketing",
+    "role_marketing": "Marketer",
     "role_finance": "Finance",
     "role_service_desk": "Service Desk",
-    "role_ticketing": "Ticketing agent",
-    "role_procurement": "Procurement",
+    "role_ticketing": "Ticket agent",
+    "role_procurement": "Buyer",
     "role_finance": "Finance",
+    "role_accountant": "Accountant",
+    "role_storekeeper": "Storekeeper",
+    "role_hr": "HR",
     "role_superadmin": "Super Admin",
     "aiAutomationTitle": "AI Automation",
     "aiAutomationDesc": "Manage AI features, shadow actions, budget",
@@ -9027,14 +9014,14 @@
       "newDesc": "Pick the covering user, start date, end date, and a short reason so the team understands why approvals are being routed there."
     },
     "roles": {
-      "headerTitle": "Roles and tenant access",
-      "headerDesc": "This page shows what each role can do inside the tenant. It is a reference: nothing here is edited.",
-      "listTitle": "Role inventory",
-      "listDesc": "Check system roles, custom roles, and user counts first. A role used by many users has a wider blast radius.",
-      "matrixTitle": "Permission matrix",
-      "matrixDesc": "Each cell is the access a role really has to a module: Full, Edit, View or None. The table is read-only.",
-      "saveTitle": "Module access per employee",
-      "saveDesc": "To hide a module from one person, open them in Users and untick the module under “Module access”."
+      "headerTitle": "Roles and access",
+      "headerDesc": "Each person has one role. It decides what they see and what they may change.",
+      "listTitle": "Pick a role",
+      "listDesc": "Ready roles and your company's own. Make another with the New role button.",
+      "matrixTitle": "One role or a comparison",
+      "matrixDesc": "In the comparison roles stand side by side and a cell changes on a press.",
+      "saveTitle": "What it may do",
+      "saveDesc": "Press a level in each section. The menu on the right changes. Save appears at the bottom."
     },
     "notificationsSettings": {
       "headerTitle": "Personal notification settings",
@@ -32766,7 +32753,7 @@
   "settingsUsers": {
     "error_USER_LIMIT": "The plan’s user seats are taken. With a CRM password this employee takes one: free a seat or extend the plan. They sign in to the Time app without it.",
     "error_MANAGER_INVALID": "Choose another working colleague as the manager",
-    "managerHint": "Decides this person’s requests first. If empty — an administrator.",
+    "managerHint": "Decides this person’s requests first, and sees their records when the manager’s role is opened to its team. If empty — an administrator.",
     "managerGone": "No longer works here — choose another",
     "managerNone": "Not chosen",
     "fieldManager": "Manager",
@@ -68377,5 +68364,219 @@
     "cardAsk": "Ask the employee",
     "cardWaiting": "The employee is asked: {answered} of {total}",
     "cardCheck": "Check the answers"
+  },
+  "rolesBoard": {
+    "title": "Roles and access",
+    "about": "Pick a role and press what it may do. You see at once what that person's menu becomes.",
+    "list": "Roles",
+    "look": "View",
+    "view": {
+      "one": "One role",
+      "all": "Compare roles"
+    },
+    "people": "{count, plural, =0 {nobody} one {# person} other {# people}}",
+    "what": {
+      "admin": "everything, settings too",
+      "manager": "runs departments, sees the figures",
+      "sales": "their own customers and deals",
+      "support": "answers requests",
+      "ticketing": "tickets only, no conversations",
+      "finance": "invoices and payments",
+      "accountant": "books, VAT, reports",
+      "procurement": "requests and suppliers",
+      "storekeeper": "goods in and out, no purchase prices",
+      "hr": "people, timesheet, leave",
+      "marketing": "campaigns and leads",
+      "viewer": "looks only",
+      "own": "your company's own role"
+    },
+    "level": {
+      "none": "None",
+      "view": "Looks",
+      "edit": "Changes",
+      "full": "All"
+    },
+    "all": {
+      "none": "Close all",
+      "view": "Look at all",
+      "full": "Open all"
+    },
+    "changed": "changed",
+    "says": {
+      "admin": "Can do everything. This role cannot be changed, so the company is never left without an owner.",
+      "full": "Runs: {names}.",
+      "edit": "Adds and changes: {names}.",
+      "view": "Only looks at: {names}.",
+      "more": "and {count} more",
+      "nothing": "Sees nothing yet. Press below what to open."
+    },
+    "give": "Give this role to someone",
+    "rename": "Name and picture",
+    "picture": "Picture",
+    "icon": {
+      "star": "Star",
+      "till": "Till",
+      "law": "Contract",
+      "truck": "Road",
+      "chart": "Chart",
+      "student": "Board",
+      "key": "Signature",
+      "tools": "Workshop",
+      "heart": "Heart",
+      "megaphone": "Megaphone"
+    },
+    "delete": "Delete the role",
+    "locked": {
+      "admin": "{level}. Always so for the administrator",
+      "hrRuns": "Runs the whole section",
+      "personnel": "Personnel opens with the HR role or a grant given to a person",
+      "profile": "{level}. What exactly is said in Accounting → Who does what",
+      "field": "{level}. Routes open only to people with an employee card",
+      "fixed": "{level}. Not changed here"
+    },
+    "reach": {
+      "title": "Whose records it sees",
+      "about": "Deals, leads, tasks and tickets. Companies and contacts are shared by everyone.",
+      "own": "Only their own",
+      "team": "Their team's",
+      "all": "The whole company's",
+      "manager": "A manager always sees the whole company's records",
+      "teamHow": "The team is everyone whose user card names this person as their manager, and those under them.",
+      "rules": "{count, plural, one {There is # sharing rule} other {There are # sharing rules}}: they may open more than is chosen here."
+    },
+    "hide": {
+      "title": "What stays hidden even in open sections",
+      "about": "Hidden facts are not shown on screen, in a PDF or in Excel.",
+      "phone": "Customers' phones",
+      "email": "Customers' e-mail",
+      "value": "Deal amounts",
+      "voen": "Tax ID",
+      "on": "Hidden: {what}",
+      "more": "Choose field by field"
+    },
+    "menu": {
+      "title": "This person's menu",
+      "about": "Changes as you press.",
+      "person": "A section can also be hidden from one person:",
+      "users": "Users"
+    },
+    "compare": {
+      "who": "Whom to compare",
+      "most": "Up to {count} roles at once.",
+      "phone": "Comparison needs a larger screen. On a phone use the one-role view.",
+      "press": "Press a cell to change it.",
+      "section": "Section"
+    },
+    "changes": "{count, plural, one {# change} other {# changes}}",
+    "undo": "Put it back",
+    "save": "Save",
+    "saved": "Saved. It works from the next page people open.",
+    "cancel": "Cancel",
+    "keep": "Done",
+    "done": "Close",
+    "again": "Try again",
+    "loadFailed": "The roles did not open.",
+    "leave": {
+      "title": "Leave without saving?",
+      "about": "The changes to the roles are not saved.",
+      "go": "Leave"
+    },
+    "new": {
+      "title": "New role",
+      "about": "Choose whom it resembles. You adjust it afterwards by pressing.",
+      "like": "Like an existing role",
+      "likeAbout": "starts with the same rights",
+      "likeWhich": "Like which role?",
+      "name": "What to call it",
+      "example": "For example: Senior salesperson",
+      "make": "Create the role"
+    },
+    "template": {
+      "cashier": {
+        "name": "Cashier",
+        "about": "the till and receipts"
+      },
+      "lawyer": {
+        "name": "Lawyer",
+        "about": "contracts and signatures"
+      },
+      "logistics": {
+        "name": "Logistics",
+        "about": "warehouse and purchasing"
+      },
+      "analyst": {
+        "name": "Analyst",
+        "about": "looks at the figures"
+      },
+      "trainee": {
+        "name": "Trainee",
+        "about": "the least access"
+      },
+      "blank": {
+        "name": "From scratch",
+        "about": "everything closed"
+      }
+    },
+    "who": {
+      "title": "Who gets the role “{role}”?",
+      "about": "A person has one role: the new one replaces the old.",
+      "find": "Name or e-mail",
+      "nobody": "Nobody found",
+      "now": "Now: {role}",
+      "has": "Has this role",
+      "give": "Give the role",
+      "sure": "Yes, give it",
+      "again": "This person will be signed out and will have to sign in again."
+    },
+    "refused": {
+      "FAILED": "It did not work. Try again.",
+      "INVALID": "It did not work: something is missing.",
+      "NAME_EMPTY": "Write the role's name.",
+      "NAME_TAKEN": "There is already a role with this name.",
+      "TOO_MANY_ROLES": "You have as many own roles as allowed. Delete one you do not need.",
+      "ROLE_NOT_FOUND": "This role is gone. Refresh the page.",
+      "ROLE_IN_USE": "People still have this role. Give them another one first.",
+      "CELL_LOCKED": "This right is not changed here.",
+      "LAST_ADMIN": "This is the last administrator. Make someone else an administrator first.",
+      "PLATFORM_ADMIN_PROTECTED": "Only LeadDrive changes this person's role."
+    },
+    "scope": {
+      "companies": "customer and supplier cards",
+      "contacts": "people, phones, e-mail",
+      "projects": "projects and their stages",
+      "tasks": "the team's plans",
+      "deals": "the pipeline and amounts",
+      "leads": "new enquiries",
+      "offers": "quotes for customers",
+      "contracts": "texts, signatures, deadlines",
+      "campaigns": "mailings by e-mail and messages",
+      "journeys": "automatic message chains",
+      "segments": "groups of customers",
+      "events": "events and guests",
+      "loyalty": "cards, points, rewards",
+      "inbox": "WhatsApp, Instagram, e-mail",
+      "social": "what is written about the brand",
+      "voip": "calls and recordings",
+      "tickets": "customers' requests",
+      "kb": "ready answers",
+      "invoices": "what we are owed",
+      "finance": "the bank and what we pay",
+      "budgeting": "plan and actual",
+      "profitability": "cost and income by customer",
+      "pricing": "the catalogue of goods and services",
+      "procurement": "orders to suppliers",
+      "purchase-requests": "what needs buying",
+      "procurement-costs": "what we pay for goods",
+      "manufacturing": "workshop orders",
+      "warehouse": "goods in, out and in stock",
+      "accounting": "entries, VAT, reports",
+      "pos": "the till and receipts",
+      "signatures": "PDFs to sign",
+      "requests": "leave, expenses, requests",
+      "reports": "the company's figures",
+      "ai": "asking Da Vinci",
+      "bookings": "customers' appointments",
+      "settings": "company settings and users"
+    }
   }
 }

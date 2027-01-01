@@ -54,6 +54,7 @@ vi.mock("@/lib/plan-limits", () => ({ checkUserLimit: vi.fn(async () => ({ allow
 vi.mock("@/lib/prisma", () => ({
   logAudit: vi.fn(),
   prisma: {
+    organization: { findUnique: vi.fn(async () => ({ settings: { ownRoles: [{ id: "sales~aaaa1111", name: "Baş satıcı", icon: "star" }] } })) },
     user: {
       findFirst: vi.fn(async () => state.user),
       findUnique: vi.fn(async () => state.user),
@@ -181,8 +182,8 @@ describe("PUT /api/v1/users/[id] — role validation", () => {
     expect(state.lastUpdate.data.passwordChangedAt).toBeUndefined()
   })
 
-  it("blocks newly assigning a deny-all role (marketing)", async () => {
-    const res = await PUT(putReq({ role: "marketing" }), params)
+  it("blocks a role this organization does not have", async () => {
+    const res = await PUT(putReq({ role: "sales~zzzz9999" }), params)
     expect(res.status).toBe(400)
     expect(state.lastUpdate).toBeNull()
   })
@@ -191,6 +192,14 @@ describe("PUT /api/v1/users/[id] — role validation", () => {
     const res = await PUT(putReq({ role: "wizard" }), params)
     expect(res.status).toBe(400)
     expect(state.lastUpdate).toBeNull()
+  })
+
+  it("gives the company's own role, and the HR role together with the HR grant", async () => {
+    expect((await PUT(putReq({ role: "sales~aaaa1111" }), params)).status).toBe(200)
+    expect(state.lastUpdate.data.role).toBe("sales~aaaa1111")
+    expect(state.lastUpdate.data).not.toHaveProperty("mtmAttendanceAll")
+    expect((await PUT(putReq({ role: "hr" }), params)).status).toBe(200)
+    expect(state.lastUpdate.data).toMatchObject({ role: "hr", mtmAttendanceAll: true })
   })
 
   it("blocks privilege escalation to superadmin", async () => {
@@ -231,8 +240,8 @@ describe("POST /api/v1/users — role validation", () => {
     expect(state.lastCreate.role).toBe("manager")
   })
 
-  it("rejects a deny-all role (marketing) with 400 — no silent coercion to sales", async () => {
-    const res = await POST(postReq({ name: "Bob", email: "bob@x.az", password: "SecurePass123!", role: "marketing" }))
+  it("refuses a role this organization does not have with 400 — no silent coercion to sales", async () => {
+    const res = await POST(postReq({ name: "Bob", email: "bob@x.az", password: "SecurePass123!", role: "sales~zzzz9999" }))
     expect(res.status).toBe(400)
     expect(state.lastCreate).toBeNull()
   })

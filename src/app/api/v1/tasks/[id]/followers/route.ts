@@ -1,3 +1,4 @@
+import { baseRoleOf } from "@/lib/role-ids"
 import { NextResponse } from "next/server"
 import { z } from "zod"
 import { prisma } from "@/lib/prisma"
@@ -21,7 +22,7 @@ export const POST = withRlsAuth("tasks", "read", async (req, auth, { params }: C
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 })
   const target = parsed.data.userId ?? auth.userId
   if (!target) return NextResponse.json({ error: "Nobody to follow with" }, { status: 400 })
-  if (target !== auth.userId && auth.role === "viewer") return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+  if (target !== auth.userId && baseRoleOf(auth.role) === "viewer") return NextResponse.json({ error: "Forbidden" }, { status: 403 })
   if ((await activeMembers(prisma, auth.orgId, [target])).length === 0) {
     return NextResponse.json({ error: "Not a member of this organization" }, { status: 400 })
   }
@@ -35,7 +36,7 @@ export const DELETE = withRlsAuth("tasks", "read", async (req, auth, { params }:
   if (!task) return NextResponse.json({ error: "Not found" }, { status: 404 })
   const target = new URL(req.url).searchParams.get("userId") || auth.userId
   if (!target) return NextResponse.json({ error: "Nobody to unfollow" }, { status: 400 })
-  if (target !== auth.userId && auth.role === "viewer") return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+  if (target !== auth.userId && baseRoleOf(auth.role) === "viewer") return NextResponse.json({ error: "Forbidden" }, { status: 403 })
   await prisma.taskFollower.deleteMany({ where: { organizationId: auth.orgId, taskId: id, userId: target } })
   return NextResponse.json({ success: true })
 })

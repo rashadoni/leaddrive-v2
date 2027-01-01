@@ -5,6 +5,7 @@
  * docs/mockups/lead-card-2); this page reads the lead itself with the reader's field rights and gives it the edit
  * window, the conversion, the facts and Da Vinci's tools.
  */
+import { baseRoleOf } from "@/lib/role-ids"
 import { useCallback, useEffect, useState } from "react"
 import { useParams, useRouter } from "next/navigation"
 import { useSession } from "next-auth/react"
@@ -154,7 +155,7 @@ export default function LeadDetailPage() {
   const mayWrite = !role || checkPermission(role as Role, "leads", "write")
   const mayWriteField = (field: string) => mayWrite && isVisible(field) && isEditable(field)
   const manages = ["admin", "manager", "superadmin"].includes(role)
-  const mayReport = manages || (role === "sales" && lead.assignedTo === userId)
+  const mayReport = manages || (baseRoleOf(role) === "sales" && lead.assignedTo === userId)
   const source = lead.source ? SOURCES[lead.source] ?? (OWN_SOURCES[lead.source] ? tp(OWN_SOURCES[lead.source] as "lead.source.demo") : SOURCE_KEYS[lead.source] ? t(SOURCE_KEYS[lead.source] as "sourceWebsite") : lead.source) : null
   const day = (value: string) => formatDate(value, locale, { day: "numeric", month: "long", year: "numeric" })
   const profile = lead.sourceProfileUrl && /^https?:\/\//.test(lead.sourceProfileUrl) ? lead.sourceProfileUrl : null

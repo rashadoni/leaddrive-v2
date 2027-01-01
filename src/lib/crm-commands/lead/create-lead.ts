@@ -1,3 +1,4 @@
+import { baseRoleOf, workingAs } from "@/lib/role-ids"
 import type { Lead, Prisma } from "@prisma/client"
 import { prisma, logAudit } from "@/lib/prisma"
 import { requireFieldPermissions } from "@/lib/field-filter"
@@ -174,7 +175,7 @@ export async function createLeadCommand(
       where: {
         id: input.assignedTo,
         organizationId: orgId,
-        role: "sales",
+        ...workingAs("sales"),
         isActive: true,
       },
       select: { id: true },
@@ -193,7 +194,7 @@ export async function createLeadCommand(
   if (pipelineId && !activePipelines.some((pipeline) => pipeline.id === pipelineId)) {
     throw validationError("Invalid pipelineId")
   }
-  if (!pipelineId && role === "sales") {
+  if (!pipelineId && baseRoleOf(role) === "sales") {
     pipelineId = findSalesPipeline(activePipelines)?.id
   }
 

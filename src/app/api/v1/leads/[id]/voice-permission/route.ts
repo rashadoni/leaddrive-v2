@@ -1,3 +1,4 @@
+import { baseRoleOf } from "@/lib/role-ids"
 import { Prisma } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -98,7 +99,7 @@ function canWritePermission(auth: Pick<AuthResult, "role">): boolean {
 }
 
 function canBlockPermission(auth: Pick<AuthResult, "role">): boolean {
-  return isManagerOrAbove(auth.role) || auth.role === "sales";
+  return isManagerOrAbove(auth.role) || baseRoleOf(auth.role) === "sales";
 }
 
 async function accessibleLeadWhere(
