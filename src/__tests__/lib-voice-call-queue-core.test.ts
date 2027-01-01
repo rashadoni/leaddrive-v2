@@ -275,7 +275,7 @@ describe("selected queue eligibility snapshot", () => {
       }),
     ])
     expect(db.user.findFirst).toHaveBeenCalledWith(expect.objectContaining({
-      where: expect.objectContaining({ role: "sales", isActive: true }),
+      where: expect.objectContaining({ OR: [{ role: { in: ["sales"] } }, { role: { startsWith: "sales~" } }], isActive: true }),
     }))
   })
 

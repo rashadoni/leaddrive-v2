@@ -37,6 +37,8 @@ declare module "next-auth" {
       /** The profile of «Склад» and «Бухгалтерия» this person works under (lib/erp/access). */
       erpProfile?: string
       /** The organization's own rights for its roles (lib/role-access.ts). */
+      /** What the company called its own roles, by id (role-ids.ts). */
+      roleNames?: Record<string, string>
       roleAccess?: Record<string, Record<string, "full" | "edit" | "view" | "none">>
       /** The organization's unmasked modules, only for a person with ticked sections and hidden modules (lib/auth.ts). */
       sectionTenantModules?: Record<string, boolean>

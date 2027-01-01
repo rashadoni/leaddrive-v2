@@ -8,7 +8,9 @@ import { readLegacyPhoneAssignmentBoundaryInTransaction } from "@/lib/identity/l
 import { IdentityRegistryError } from "@/lib/identity/contract"
 import { attendanceIdentityConflictResponse } from "@/lib/mtm/attendance-identity-error"
 import { withRlsSessionAuth } from "@/lib/with-rls"
-import { getAssignableRoleIds } from "@/lib/org-roles"
+import { roleMayBeGiven } from "@/lib/org-roles"
+import { readRoleAccess } from "@/lib/role-access"
+import { grantsOfRole } from "@/lib/role-grants"
 import { NAME_IS_EMAIL, nameLooksLikeEmail } from "@/lib/user-name"
 import { checkPermission, isAdmin } from "@/lib/permissions"
 import { USER_ADMIN_SELECT, USER_ROSTER_SELECT } from "@/lib/user-directory-projection"
@@ -167,18 +169,14 @@ export const PUT = withRlsSessionAuth(async (req: NextRequest, authResult, { par
       return NextResponse.json(LAST_ADMIN_ERROR, { status: 409 })
     }
 
-    // Validate role — but only when it actually CHANGES, so editing other
-    // fields (phone, name, 2FA resets) never fails for a user who already holds
-    // an extended/custom role. Only enforce-able roles may be newly assigned;
-    // assigning a deny-all role (marketing/finance/custom) would silently lock
-    // the user out — see getAssignableRoleIds.
-    if (parsed.data.role !== undefined && parsed.data.role !== existing.role) {
-      if (!getAssignableRoleIds().has(parsed.data.role)) {
-        return NextResponse.json(
-          { error: `Role "${parsed.data.role}" is not assignable — only built-in permission roles (admin, manager, sales, support, ticketing, viewer) are currently enforced.` },
-          { status: 400 }
-        )
-      }
+    // A role is checked only when it CHANGES, so the phone or the name of somebody who already holds a role the
+    // organization no longer has can still be edited.
+    const givenRole = parsed.data.role !== undefined && parsed.data.role !== existing.role ? parsed.data.role : null
+    const roleSettings = givenRole
+      ? (await prisma.organization.findUnique({ where: { id: orgId }, select: { settings: true } }))?.settings ?? null
+      : null
+    if (givenRole && !roleMayBeGiven(givenRole, roleSettings)) {
+      return NextResponse.json({ error: `Role "${givenRole}" is not assignable: it is not a role of this organization`, code: "ROLE_UNKNOWN" }, { status: 400 })
     }
 
     // Check email uniqueness if changing
@@ -261,6 +259,17 @@ export const PUT = withRlsSessionAuth(async (req: NextRequest, authResult, { par
       && normalizeHiddenModules(existing.hiddenModules).length > 0
     ) {
       updateData.hiddenModules = []
+    }
+
+    // What the role brings with it: its own modules open, and the HR grant comes and goes with «Kadr».
+    if (givenRole) {
+      const grants = grantsOfRole({
+        from: existing.role, to: givenRole, roleAccess: readRoleAccess(roleSettings),
+        hiddenModules: updateData.hiddenModules ?? existing.hiddenModules,
+      })
+      if (grants.hiddenModules.join() !== normalizeHiddenModules(existing.hiddenModules).join()) updateData.hiddenModules = grants.hiddenModules
+      else delete updateData.hiddenModules
+      if (grants.mtmAttendanceAll !== undefined) updateData.mtmAttendanceAll = grants.mtmAttendanceAll
     }
 
     // Numbers and pages of the inbox hidden from this person. Only this organization's own channels

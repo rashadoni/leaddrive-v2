@@ -115,7 +115,7 @@ type Act = "read" | "write" | "delete"
  * it back per role with «Tam» in the roles table.
  */
 const MAY: Record<Act, readonly Role[]> = {
-  read: ["superadmin", "admin", "manager", "sales", "procurement", "finance", "viewer", "reviewer"],
+  read: ["superadmin", "admin", "manager", "sales", "procurement", "finance", "accountant", "viewer", "reviewer"],
   write: ["superadmin", "admin", "manager", "sales"],
   delete: ["superadmin", "admin"],
 }

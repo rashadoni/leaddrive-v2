@@ -56,7 +56,7 @@ describe("GET /api/v1/users/assignable — rate-limit (Roadmap #16)", () => {
 
     expect(res.status).toBe(200)
     expect(prisma.user.findMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: { organizationId: "org-1", isActive: true, role: "sales" },
+      where: { organizationId: "org-1", isActive: true, OR: [{ role: { in: ["sales"] } }, { role: { startsWith: "sales~" } }] },
     }))
   })
 

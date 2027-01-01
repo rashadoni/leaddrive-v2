@@ -2,6 +2,7 @@
  * What one person's percent on the KPI Arena is made of: the deals, requests, tasks, projects or visited points behind it, with
  * what is late and still open first. The conditions are the boards' own (sales.ts, tasks.ts…), so the list explains the figure.
  */
+import { workingAs } from "@/lib/role-ids"
 import { prisma } from "@/lib/prisma"
 import { decimalToNumber } from "@/lib/prisma-decimal"
 import { orgStageVocabulary } from "@/lib/deal-stage-vocabulary"
@@ -64,7 +65,7 @@ export async function isAgentOnRoster(
     case "tickets": {
       // tickets.ts roster = active support users.
       const u = await prisma.user.findFirst({
-        where: { id: agentId, organizationId: orgId, role: "support", isActive: true },
+        where: { id: agentId, organizationId: orgId, ...workingAs("support"), isActive: true },
         select: { id: true },
       })
       return u != null

@@ -28,7 +28,7 @@ export default function SettingsPage() {
   const SETTINGS_SECTIONS = [
     { icon: Building2, title: t("orgTitle"), description: t("orgDescription"), href: "/settings/organization", hint: t("hintOrganization") },
     { icon: CreditCard, title: t("billing"), description: t("billingDesc"), href: "/settings/billing", hint: t("hintBilling") },
-    { icon: Users, title: t("roles"), description: t("rolesDesc"), href: "/settings/roles", hint: t("hintRoles") },
+    { icon: Users, title: t("roles"), description: t("rolesDesc"), href: "/settings/roles" },
     { icon: Zap, title: t("workflows"), description: t("workflowsDesc"), href: "/settings/workflows", hint: t("hintWorkflows") },
     { icon: LayoutDashboard, title: t("dashboardSettings"), description: t("dashboardSettingsDesc"), href: "/settings/dashboard", hint: t("hintDashboardSettings") },
     { icon: Sparkles, title: t("customFields"), description: t("customFieldsDesc"), href: "/settings/custom-fields", hint: t("hintCustomFields") },
@@ -73,7 +73,7 @@ export default function SettingsPage() {
                       <IconComponent className="h-5 w-5 text-primary" />
                     </div>
                     <div>
-                      <h3 className="font-semibold flex items-center gap-1.5">{section.title} <InfoHint text={section.hint} size={12} /></h3>
+                      <h3 className="font-semibold flex items-center gap-1.5">{section.title} {section.hint && <InfoHint text={section.hint} size={12} />}</h3>
                       <p className="text-sm text-muted-foreground mt-1">{section.description}</p>
                     </div>
                   </div>

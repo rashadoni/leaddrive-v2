@@ -43,7 +43,7 @@ vi.mock("@/lib/prisma", () => {
   const davinciConversation = { deleteMany: vi.fn(async () => ({ count: 0 })) }
   return {
     logAudit: vi.fn(),
-    prisma: { user, $transaction: vi.fn(async (work: (tx: unknown) => unknown) => work({ user, mtmAgent, davinciConversation })) },
+    prisma: { user, organization: { findUnique: vi.fn(async () => ({ settings: null })) }, $transaction: vi.fn(async (work: (tx: unknown) => unknown) => work({ user, mtmAgent, davinciConversation })) },
   }
 })
 

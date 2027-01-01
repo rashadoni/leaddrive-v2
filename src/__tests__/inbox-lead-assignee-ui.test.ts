@@ -189,7 +189,7 @@ describe("the lead dialog with nobody in the Sales role", () => {
     expect(rows.map((row) => row.dataset.leadAssignee)).toEqual(["u-boss", "u-manager"])
     expect(rows[0].textContent).toContain("Rəşad")
     expect(rows[0].textContent).toContain("Admin")
-    expect(rows[1].textContent).toContain("Menecer")
+    expect(rows[1].textContent).toContain("Rəhbər")
     // Nobody is chosen for the person.
     expect(rows.every((row) => row.getAttribute("aria-checked") === "false")).toBe(true)
 
@@ -240,7 +240,7 @@ describe("the lead dialog with nobody in the Sales role", () => {
     await click(buttonNamed("Satıcı et", row())!)
 
     // What changes for the person is said first; nothing has been sent.
-    expect(row().textContent).toContain("Samir: rol «Dəstək» → «Satış»")
+    expect(row().textContent).toContain("Samir: rol «Dəstək» → «Satıcı»")
     expect(row().textContent).toContain("CRM-ə yenidən daxil olmalı olacaq")
     expect(sent).toEqual([])
 

@@ -1,5 +1,6 @@
 "use client"
 
+import { grantsOfRole } from "@/lib/role-grants"
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { signOut, useSession } from "next-auth/react"
@@ -247,6 +248,12 @@ export function UserFormDialog({
     (key) => tn(key as never),
   )
   const moduleMaskIgnored = roleIgnoresModuleMask(form.role)
+  // The ticks follow the role as the server will set them: a storekeeper's card opens the warehouse.
+  const chooseRole = (role: string) => setForm((f) => {
+    if (roleIgnoresModuleMask(role)) return { ...f, role }
+    const left: readonly string[] = grantsOfRole({ from: f.role, to: role, hiddenModules: f.hiddenModules, roleAccess: sessionUser?.roleAccess ?? {} }).hiddenModules
+    return { ...f, role, hiddenModules: f.hiddenModules.filter((id) => left.includes(id)) }
+  })
   // Route & Field has a third setting besides the role and the tick: the
   // employee card linked to this login. Without one, a non-admin is refused by
   // every list that shows a team's work — and until this control existed there
@@ -254,7 +261,6 @@ export function UserFormDialog({
   const tenantHasField = moduleOptions.some((option) => option.id === "mtm")
   const tenantHasPersonnel = moduleOptions.some((option) => option.id === "personnel")
   // «Rəhbəri» — who decides this person's requests first (section «Sorğular»).
-  const tenantHasRequests = moduleOptions.some((option) => option.id === "approvals")
   const [colleagues, setColleagues] = useState<Array<{ id: string; name: string }> | null>(null)
   const [fieldCards, setFieldCards] = useState<FieldCard[] | null>(null)
   const [fieldCardsFailed, setFieldCardsFailed] = useState(false)
@@ -331,15 +337,15 @@ export function UserFormDialog({
   }, [open, editUser])
 
   useEffect(() => {
-    if (!open || !tenantHasRequests) return
+    if (!open) return
     let cancelled = false
     setColleagues(null)
-    fetch("/api/v1/users?module=approvals", { headers: orgId ? { "x-organization-id": orgId } : undefined })
+    fetch("/api/v1/users", { headers: orgId ? { "x-organization-id": orgId } : undefined })
       .then(async (res) => (res.ok ? (await res.json()).data : null))
       .then((rows) => { if (!cancelled && Array.isArray(rows)) setColleagues(rows.filter((person: { isActive?: boolean }) => person.isActive !== false)) })
       .catch(() => undefined)
     return () => { cancelled = true }
-  }, [open, tenantHasRequests, orgId])
+  }, [open, orgId])
 
   useEffect(() => {
     if (!open || !tenantHasField) return
@@ -591,7 +597,7 @@ export function UserFormDialog({
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <Label htmlFor="role">{tu("fieldRole")}</Label>
-                <Select value={form.role} onChange={e => setForm(f => ({ ...f, role: e.target.value }))}>
+                <Select id="role" value={form.role} onChange={e => chooseRole(e.target.value)}>
                   {(() => {
                     // Only enforce-able roles can be assigned; deny-all roles are
                     // hidden. But keep the user's CURRENT role visible (even if a
@@ -614,7 +620,7 @@ export function UserFormDialog({
                 <p className="text-xs text-muted-foreground mt-1">{c.departmentHint}</p>
               </div>
             </div>
-            {tenantHasRequests && colleagues !== null && (
+            {colleagues !== null && (
               <div data-testid="user-manager">
                 <Label htmlFor="managerId">{tu("fieldManager")}</Label>
                 <Select id="managerId" value={form.managerId} onChange={(e) => setForm((f) => ({ ...f, managerId: e.target.value }))}>

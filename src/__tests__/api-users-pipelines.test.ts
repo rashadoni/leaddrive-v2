@@ -12,6 +12,7 @@ vi.mock("@/lib/prisma", () => {
   })
   const prisma: Record<string, unknown> = {
     user: model(),
+    organization: { findUnique: vi.fn(async () => ({ settings: null })) },
     pipeline: model(),
     customField: model(),
     // Модели, которые трогает передача незакрытой работы при обезличивании.

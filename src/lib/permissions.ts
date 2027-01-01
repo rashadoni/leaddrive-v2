@@ -1,7 +1,8 @@
 import { LEGACY_MODULE_MAP, type ModuleId } from "./modules"
 import { currentRoleAccess, isEditableCell, levelAllows, type RoleAccessMap } from "./role-access"
+import { baseRoleOf, isOwnRole } from "./role-ids"
 
-export type Role = "superadmin" | "admin" | "manager" | "sales" | "support" | "ticketing" | "procurement" | "finance" | "viewer" | "reviewer"
+export type Role = "superadmin" | "admin" | "manager" | "sales" | "support" | "ticketing" | "procurement" | "finance" | "accountant" | "storekeeper" | "hr" | "marketing" | "viewer" | "reviewer"
 export type Action = "read" | "write" | "delete" | "export" | "admin"
 export type Module =
   | "companies" | "contacts" | "deals" | "leads" | "tasks" | "bookings"
@@ -674,6 +675,70 @@ const ROLE_PERMISSIONS: Record<Role, Record<string, Action[]>> = {
     reports: ["read", "export"],
     ai: ["read"],
   },
+  // Ready roles of 2027-01-01 (docs/mockups/roles). In «Склад» and «Бухгалтерия» the accountant and the storekeeper
+  // work under their profile (lib/erp/profiles.ts), and the HR role carries the HR grant (lib/role-grants.ts).
+  accountant: {
+    companies: ["read"],
+    contacts: ["read"],
+    deals: ["read"],
+    offers: ["read"],
+    contracts: ["read"],
+    tasks: ["read", "write"],
+    projects: ["read"],
+    invoices: ["read", "write", "export"],
+    finance: ["read", "write", "export"],
+    budgeting: ["read"],
+    profitability: ["read"],
+    pricing: ["read"],
+    procurement: ["read", "export"],
+    "purchase-requests": ["read"],
+    "procurement-costs": ["read", "export"],
+    manufacturing: ["read"],
+    warehouse: ["read", "write", "export"],
+    accounting: ["read", "write", "delete", "export"],
+    pos: ["read", "export"],
+    signatures: ["read", "write"],
+    requests: ["read", "write"],
+    reports: ["read", "export"],
+    ai: ["read"],
+  },
+  // Goods and quantities; purchase prices are not its work.
+  storekeeper: {
+    tasks: ["read", "write"],
+    procurement: ["read"],
+    "purchase-requests": ["read", "write"],
+    manufacturing: ["read"],
+    warehouse: ["read", "write"],
+    signatures: ["read", "write"],
+    requests: ["read", "write"],
+    ai: ["read"],
+  },
+  // `mtm` is the scope Personnel is checked by; Route & Field is hidden when the role is given.
+  hr: {
+    tasks: ["read", "write"],
+    mtm: ["read", "write"],
+    signatures: ["read", "write"],
+    requests: ["read", "write"],
+    ai: ["read"],
+  },
+  marketing: {
+    companies: ["read"],
+    contacts: ["read"],
+    leads: ["read", "write"],
+    tasks: ["read", "write"],
+    campaigns: ["read", "write", "delete", "export"],
+    journeys: ["read", "write", "delete", "export"],
+    segments: ["read", "write", "delete", "export"],
+    events: ["read", "write", "delete", "export"],
+    loyalty: ["read"],
+    inbox: ["read", "write"],
+    social: ["read", "write"],
+    kb: ["read"],
+    signatures: ["read", "write"],
+    requests: ["read", "write"],
+    reports: ["read"],
+    ai: ["read"],
+  },
   viewer: {
     "*": ["read"],
   },
@@ -1178,6 +1243,8 @@ export function methodToAction(method: string): Action {
  */
 export function checkPermission(role: Role, module: Module | string, action: Action, overrides?: RoleAccessMap | null): boolean {
   const map = overrides === undefined ? currentRoleAccess() : overrides
+  // A company's own role that its organization no longer has gives nothing to whoever still carries it.
+  if (map && isOwnRole(role) && !map[role]) return false
   const level = map?.[role]?.[module]
   if (level && isEditableCell(role, module) && action !== "admin") {
     return levelAllows(level, action, (other) => builtInPermission(role, module, other))
@@ -1185,7 +1252,8 @@ export function checkPermission(role: Role, module: Module | string, action: Act
   return builtInPermission(role, module, action)
 }
 
-function builtInPermission(role: Role, module: Module | string, action: Action): boolean {
+function builtInPermission(asked: Role, module: Module | string, action: Action): boolean {
+  const role = baseRoleOf(asked) as Role
   const perms = ROLE_PERMISSIONS[role]
   if (!perms) return false
   // A reviewer only reads, and never a closed scope — checked before the
@@ -1238,7 +1306,7 @@ export function isSuperAdmin(role: Role): boolean {
 }
 
 export function getUserPermissions(role: Role): Record<string, Action[]> {
-  return ROLE_PERMISSIONS[role] || {}
+  return ROLE_PERMISSIONS[baseRoleOf(role) as Role] || {}
 }
 
 /**
@@ -1295,4 +1363,4 @@ export const ALL_MODULES: { id: Module; group: string }[] = [
 ]
 
 export const ALL_ACTIONS: Action[] = ["read", "write", "delete", "export", "admin"]
-export const ALL_ROLES: Role[] = ["superadmin", "admin", "manager", "sales", "support", "ticketing", "procurement", "finance", "viewer", "reviewer"]
+export const ALL_ROLES: Role[] = ["superadmin", "admin", "manager", "sales", "support", "ticketing", "procurement", "finance", "accountant", "storekeeper", "hr", "marketing", "viewer", "reviewer"]

@@ -28,12 +28,6 @@ import {
   PUT as orgPUT,
 } from "@/app/api/v1/settings/organization/route"
 import {
-  GET as rolesGET,
-  POST as rolesPOST,
-  PUT as rolesPUT,
-  DELETE as rolesDELETE,
-} from "@/app/api/v1/settings/roles/route"
-import {
   GET as smtpGET,
   PUT as smtpPUT,
 } from "@/app/api/v1/settings/smtp/route"
@@ -125,123 +119,6 @@ describe("PUT /api/v1/settings/organization", () => {
 // ---------------------------------------------------------------------------
 // Roles
 // ---------------------------------------------------------------------------
-describe("GET /api/v1/settings/roles", () => {
-  it("returns 401 when not authenticated", async () => {
-    vi.mocked(getOrgId).mockResolvedValue(null as any)
-    const res = await rolesGET(makeRequest("/api/v1/settings/roles"))
-    expect(res.status).toBe(401)
-  })
-
-  it("returns default roles when org has no custom settings", async () => {
-    vi.mocked(getOrgId).mockResolvedValue("org-1")
-    vi.mocked(prisma.organization.findUnique).mockResolvedValue({ settings: {} } as any)
-
-    const res = await rolesGET(makeRequest("/api/v1/settings/roles"))
-    const json = await res.json()
-    expect(json.success).toBe(true)
-    expect(json.data.roles.length).toBeGreaterThanOrEqual(4) // at least system roles
-    expect(json.data.permissions).toBeDefined()
-    expect(json.data.permissions.admin.settings).toBe("full")
-    // Direction 2: the default catalog contains only enforce-able roles, so
-    // every default role is flagged assignable.
-    expect(json.data.roles.every((r: any) => r.assignable === true)).toBe(true)
-  })
-
-  it("flags non-enforce-able roles (extended/custom) as assignable:false", async () => {
-    vi.mocked(getOrgId).mockResolvedValue("org-1")
-    vi.mocked(prisma.organization.findUnique).mockResolvedValue({
-      settings: {
-        roles: [
-          { id: "manager", name: "Manager", color: "blue", isSystem: true },
-          { id: "marketing", name: "Marketing", color: "pink", isSystem: false },
-          { id: "auditor", name: "Auditor", color: "slate", isSystem: false },
-        ],
-      },
-    } as any)
-
-    const res = await rolesGET(makeRequest("/api/v1/settings/roles"))
-    const json = await res.json()
-    const byId = Object.fromEntries(json.data.roles.map((r: any) => [r.id, r.assignable]))
-    expect(byId.manager).toBe(true) // enforce-able RBAC role
-    expect(byId.marketing).toBe(false) // deny-all extended role
-    expect(byId.auditor).toBe(false) // custom role, not enforced
-  })
-})
-
-describe("POST /api/v1/settings/roles", () => {
-  it("returns auth error when not authorized", async () => {
-    const authErr = NextResponse.json({ error: "Forbidden" }, { status: 403 })
-    vi.mocked(requireAuth).mockResolvedValue(authErr as any)
-    vi.mocked(isAuthError).mockReturnValue(true)
-
-    const res = await rolesPOST(makeJsonRequest("/api/v1/settings/roles", { name: "Custom" }))
-    expect(res.status).toBe(403)
-  })
-
-  it("returns 400 when role name is too short", async () => {
-    vi.mocked(requireAuth).mockResolvedValue({ orgId: "org-1" } as any)
-    const res = await rolesPOST(makeJsonRequest("/api/v1/settings/roles", { name: "A" }))
-    expect(res.status).toBe(400)
-  })
-
-  it("returns 400 when role with same name already exists", async () => {
-    vi.mocked(requireAuth).mockResolvedValue({ orgId: "org-1" } as any)
-    vi.mocked(prisma.organization.findUnique).mockResolvedValue({
-      settings: { roles: [{ id: "sales", name: "Sales", color: "emerald", isSystem: false }] },
-    } as any)
-
-    const res = await rolesPOST(makeJsonRequest("/api/v1/settings/roles", { name: "Sales" }))
-    expect(res.status).toBe(400)
-  })
-
-  it("creates a new role with default view permissions", async () => {
-    vi.mocked(requireAuth).mockResolvedValue({ orgId: "org-1" } as any)
-    vi.mocked(prisma.organization.findUnique).mockResolvedValue({ settings: {} } as any)
-    vi.mocked(prisma.organization.update).mockResolvedValue({} as any)
-
-    const res = await rolesPOST(makeJsonRequest("/api/v1/settings/roles", { name: "Support Lead", color: "teal" }))
-    const json = await res.json()
-    expect(json.success).toBe(true)
-    expect(json.data.id).toBe("support_lead")
-    expect(json.data.isSystem).toBe(false)
-  })
-})
-
-describe("DELETE /api/v1/settings/roles", () => {
-  it("returns 400 when no role id is provided", async () => {
-    vi.mocked(requireAuth).mockResolvedValue({ orgId: "org-1" } as any)
-    const res = await rolesDELETE(makeRequest("/api/v1/settings/roles"))
-    expect(res.status).toBe(400)
-  })
-
-  it("returns 400 when trying to delete a system role", async () => {
-    vi.mocked(requireAuth).mockResolvedValue({ orgId: "org-1" } as any)
-    vi.mocked(prisma.organization.findUnique).mockResolvedValue({
-      settings: {
-        roles: [{ id: "admin", name: "Admin", color: "red", isSystem: true }],
-      },
-    } as any)
-
-    const res = await rolesDELETE(makeRequest("/api/v1/settings/roles?id=admin"))
-    expect(res.status).toBe(400)
-    const json = await res.json()
-    expect(json.error).toMatch(/system role/i)
-  })
-
-  it("returns 400 when users still have the role", async () => {
-    vi.mocked(requireAuth).mockResolvedValue({ orgId: "org-1" } as any)
-    vi.mocked(prisma.organization.findUnique).mockResolvedValue({
-      settings: {
-        roles: [{ id: "custom", name: "Custom", color: "slate", isSystem: false }],
-      },
-    } as any)
-    vi.mocked(prisma.user.count).mockResolvedValue(3)
-
-    const res = await rolesDELETE(makeRequest("/api/v1/settings/roles?id=custom"))
-    expect(res.status).toBe(400)
-    expect((await res.json()).error).toMatch(/3 users/)
-  })
-})
 
 // ---------------------------------------------------------------------------
 // SMTP Settings

@@ -1,3 +1,4 @@
+import { workingAs } from "@/lib/role-ids"
 import { NextResponse } from "next/server"
 import { z } from "zod"
 
@@ -31,7 +32,7 @@ async function invalidAssignee(orgId: string, actions: z.infer<typeof macroActio
     where: {
       organizationId: orgId,
       id: { in: ids },
-      role: { in: [...MACRO_ASSIGNABLE_ROLES] },
+      ...workingAs(...MACRO_ASSIGNABLE_ROLES),
       isActive: true,
     },
   })
@@ -50,7 +51,7 @@ export const GET = withRlsAuth("tickets", "read", (_req, auth) => observeSupport
       prisma.user.findMany({
         where: {
           organizationId: auth.orgId,
-          role: { in: [...MACRO_ASSIGNABLE_ROLES] },
+          ...workingAs(...MACRO_ASSIGNABLE_ROLES),
           isActive: true,
         },
         select: { id: true, name: true, role: true, isActive: true, isAvailable: true },

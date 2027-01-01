@@ -20,7 +20,7 @@ describe("Support navigation UX contract", () => {
 
   it("preserves feature, add-on and role gates in every navigation projection", () => {
     const hrefs = (role: string, modules: Record<string, boolean>) => accessibleNavItems({ plan: "enterprise", role, modules }).map((item) => item.href)
-    const agent = hrefs("agent", { support: true, complaints_register: false, voip: false, ai: false })
+    const agent = hrefs("support", { support: true, complaints_register: false, voip: false, ai: false })
     expect(agent).toContain("/tickets")
     expect(agent).not.toContain("/complaints")
     expect(agent).not.toContain("/support/voip")

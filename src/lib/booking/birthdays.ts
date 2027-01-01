@@ -7,6 +7,7 @@
  * everyone. Nothing here writes to a client: a person presses «Təbrik et» and sends the message from
  * their own WhatsApp; the press is kept on the contact so a colleague does not greet them again.
  */
+import { workingAs } from "@/lib/role-ids"
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
 import { createNotification } from "@/lib/notifications"
@@ -137,7 +138,7 @@ async function tellPeople(organizationId: string, locale: ReturnType<typeof orga
     { userId: string | null }[],
   ] = await Promise.all([
     prisma.user.findMany({
-      where: { organizationId, isActive: true, role: { in: [...BOOKING_ROLES] } },
+      where: { organizationId, isActive: true, ...workingAs(...BOOKING_ROLES) },
       orderBy: { id: "asc" },
       select: { id: true, role: true, hiddenModules: true, preferredLanguage: true },
     }),

@@ -1,5 +1,6 @@
 "use client"
 
+import { useRoleName } from "@/components/roles/use-role-name"
 import { Hint, HintValue } from "@/components/hint"
 import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
@@ -41,7 +42,6 @@ import { MtmPageHeader } from "@/components/mtm/page-header"
 export function MtmAccessPanel() {
   const { data: session } = useSession()
   const t = useTranslations("mtmAccess")
-  const ts = useTranslations("settings")
   const role = session?.user?.role
   const isAdmin = role === "admin" || role === "superadmin"
   const [tab, setTab] = useState<"people" | "agent">("people")
@@ -101,7 +101,7 @@ export function MtmAccessPanel() {
 
   if (!isAdmin) return <p className="text-sm text-muted-foreground">{t("adminOnly")}</p>
 
-  const roleLabel = (crmRole: string) => (ts.has(`role_${crmRole}`) ? ts(`role_${crmRole}` as never) : crmRole)
+  const roleLabel = useRoleName()
   const roster = users ? buildAccessRoster(users, cards) : null
 
   return (

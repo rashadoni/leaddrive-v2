@@ -16,6 +16,7 @@
  *   • A purchase is cancelled within 30 minutes, by the cashier who made it or by
  *     an administrator.
  */
+import { baseRoleOf } from "@/lib/role-ids"
 import { checkPermission, type Role } from "@/lib/permissions"
 
 /** till-guard.ts `isLoyaltyAdmin` — repeated here so this file stays free of node:crypto for the screen. */
@@ -91,7 +92,7 @@ export function pointsMoneyCents(points: number, units: number): number {
 /** Who works the till: whoever writes loyalty, and the Sales role (the cashier). */
 export function mayOperateTill(role: string | null | undefined): boolean {
   if (!role) return false
-  if (role === "sales") return true
+  if (baseRoleOf(role) === "sales") return true
   return checkPermission(role as Role, "loyalty", "write")
 }
 

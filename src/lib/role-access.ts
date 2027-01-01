@@ -26,14 +26,15 @@
  * `role-access-server.ts`.
  */
 import type { Action } from "./permissions"
+import { baseRoleOf, EDITABLE_ROLES, isOwnRole } from "./role-ids"
 
 export type AccessLevel = "full" | "edit" | "view" | "none"
 export type RoleAccessMap = Record<string, Record<string, AccessLevel>>
 
 export const ACCESS_LEVELS: readonly AccessLevel[] = ["full", "edit", "view", "none"]
 
-/** Roles whose rights an organization may change. */
-export const EDITABLE_ROLES = ["manager", "sales", "support", "ticketing", "procurement", "finance", "viewer"] as const
+/** Roles whose rights an organization may change. Its own roles (role-ids.ts) are changed the same way. */
+export { EDITABLE_ROLES }
 
 /** Scopes no organization setting may touch. */
 export const LOCKED_SCOPES: ReadonlySet<string> = new Set([
@@ -52,18 +53,62 @@ export const EDITABLE_SCOPES: ReadonlySet<string> = new Set([
 
 const EDITABLE_ROLE_SET: ReadonlySet<string> = new Set(EDITABLE_ROLES)
 
+/** In «Склад» and «Бухгалтерия» these work under their profile (lib/erp/access.ts), so a level here would change nothing. */
+const PROFILE_ROLES: ReadonlySet<string> = new Set(["accountant", "storekeeper"])
+
 export function isEditableCell(role: string, scope: string): boolean {
-  return EDITABLE_ROLE_SET.has(role) && EDITABLE_SCOPES.has(scope) && !LOCKED_SCOPES.has(scope)
+  if ((scope === "warehouse" || scope === "accounting") && PROFILE_ROLES.has(baseRoleOf(role))) return false
+  return (EDITABLE_ROLE_SET.has(role) || isOwnRole(role)) && EDITABLE_SCOPES.has(scope) && !LOCKED_SCOPES.has(scope)
+}
+
+const stored = (settings: unknown, key: string): unknown =>
+  settings && typeof settings === "object" ? (settings as Record<string, unknown>)[key] : null
+
+/** A role the company made itself: what it is called and drawn with. Its rights are in `roleAccess`, like any role's. */
+export interface OwnRole { id: string; name: string; icon: string }
+
+export const MAX_OWN_ROLES = 30
+export const ROLE_NAME_MAX = 40
+export const ROLE_ICONS = ["star", "till", "law", "truck", "chart", "student", "key", "tools", "heart", "megaphone"] as const
+
+/** `Organization.settings.ownRoles`, without anything that is not such a role. */
+export function readOwnRoles(settings: unknown): OwnRole[] {
+  const raw = stored(settings, "ownRoles")
+  if (!Array.isArray(raw)) return []
+  const seen = new Set<string>()
+  return raw.flatMap((one): OwnRole[] => {
+    const { id, name, icon } = (one ?? {}) as Partial<OwnRole>
+    if (typeof id !== "string" || !isOwnRole(id) || seen.has(id) || typeof name !== "string" || !name.trim()) return []
+    seen.add(id)
+    return [{ id, name: name.trim().slice(0, ROLE_NAME_MAX), icon: (ROLE_ICONS as readonly string[]).includes(icon ?? "") ? icon! : "star" }]
+  })
+}
+
+/** Whose deals, leads, tasks and tickets a role sees in its lists (sharing-rules.ts). Nothing stored — its own. */
+export type RecordReach = "own" | "team" | "all"
+export type RoleReachMap = Record<string, RecordReach>
+
+export function readRoleReach(settings: unknown): RoleReachMap {
+  const raw = stored(settings, "roleReach")
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {}
+  return Object.fromEntries(Object.entries(raw).filter(([role, reach]) =>
+    role !== "manager" && (EDITABLE_ROLE_SET.has(role) || isOwnRole(role)) && (reach === "team" || reach === "all"))) as RoleReachMap
 }
 
 /**
  * The organization's setting as stored, keeping only what may be changed:
  * a known editable role, an editable scope, one of the four levels. Anything
  * else — a hand-edited row, `admin`, `settings` — is dropped, never applied.
+ * Each of its own roles has a line here even when it changes nothing: an own role without one was deleted, and
+ * `checkPermission` refuses it everything.
  */
 export function readRoleAccess(settings: unknown): RoleAccessMap {
-  const raw = settings && typeof settings === "object" ? (settings as Record<string, unknown>).roleAccess : null
-  return cleanRoleAccess(raw).map
+  const own = new Set(readOwnRoles(settings).map((role) => role.id))
+  const { map } = cleanRoleAccess(stored(settings, "roleAccess"))
+  return {
+    ...Object.fromEntries([...own].map((id) => [id, {}])),
+    ...Object.fromEntries(Object.entries(map).filter(([role]) => !isOwnRole(role) || own.has(role))),
+  }
 }
 
 /** Validation of a map an admin sends; `rejected` names what was left out. */

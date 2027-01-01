@@ -1,4 +1,5 @@
 /** Budgets of purchasing in the database: read with their figures, changed under the lock of the row, every change with a line of the journal. */
+import { baseRoleOf } from "@/lib/role-ids"
 import { Prisma } from "@prisma/client"
 import { prisma, logAudit } from "@/lib/prisma"
 import { resolveOrgDefaultCurrency } from "@/lib/org-default-currency"
@@ -17,7 +18,7 @@ export class BudgetError extends Error {
 export const BUDGET_STATUS: Record<BudgetError["code"], number> = { NOT_FOUND: 404, DEPARTMENT_NOT_FOUND: 404, OVERLAP: 409, REASON_NEEDED: 400, CLOSED: 409, NOTHING_LEFT: 409, PERIOD: 400, NAME_TAKEN: 409, ORDERS_WAIT: 409 }
 
 /** Money is given by whoever answers for it, not by whoever spends it. */
-export const maySetBudgets = (role: string): boolean => isAdmin(role as Role) || role === "manager" || role === "finance"
+export const maySetBudgets = (role: string): boolean => isAdmin(role as Role) || role === "manager" || baseRoleOf(role) === "finance"
 
 export interface Department { id: string; name: string }
 export interface BudgetRow extends BudgetFigures { id: string; department: Department; category: string; start: string; end: string; currency: string; warnPct: number; onOver: "ask" | "warn"; status: "open" | "closed" }

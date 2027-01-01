@@ -1,7 +1,7 @@
 import { readTrialState } from "@/lib/trial/trial"
 import { ownDomainOfHost } from "@/lib/brand"
 import { logOperationalFailure } from "./telemetry/operational-failure"
-import { rememberRoleAccess } from "./role-access-server"
+import { orgRoleAccess, orgRoleNames, rememberRoleAccess } from "./role-access-server"
 import type { RoleAccessMap } from "./role-access"
 import NextAuth from "next-auth"
 import Credentials from "next-auth/providers/credentials"
@@ -158,6 +158,9 @@ function bypassAdapter<A extends object>(adapter: A): A {
   }
   return wrapped as A
 }
+
+/** One line of the organization's role table: a cookie with thirty roles in it would not fit the request headers. */
+const ownRowOf = (map: RoleAccessMap, role: string): RoleAccessMap => (map[role] ? { [role]: map[role] } : {})
 
 /**
  * The organization's own module record, for a person who holds a ticked section
@@ -550,7 +553,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         // Кладём в токен, чтобы Edge-прокси не ходил в БД ради редиректа.
         token.landingPath = readTenantLandingPath(dbUser.organization?.settings)
         // The organization's own rights for its roles (role-access.ts), re-read like the role.
-        token.roleAccess = rememberRoleAccess(dbUser.organizationId, dbUser.organization?.settings)
+        token.roleAccess = ownRowOf(rememberRoleAccess(dbUser.organizationId, dbUser.organization?.settings), dbUser.role)
 
         // Enforce the same MFA policy for OAuth users as for credentials
         // users. The provider's own MFA posture is not an assurance claim
@@ -640,7 +643,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           }, token.hiddenModules as string[])
           token.sectionTenantModules = sectionTenantModules(token, freshTenantModules)
           token.landingPath = readTenantLandingPath(freshUser.organization?.settings)
-          token.roleAccess = rememberRoleAccess(freshUser.organizationId, freshUser.organization?.settings)
+          token.roleAccess = ownRowOf(rememberRoleAccess(freshUser.organizationId, freshUser.organization?.settings), freshUser.role)
 
           // Re-arm setup (but not a factor challenge) when the fresh user row
           // explicitly requires MFA and has no usable method. This repairs
@@ -721,7 +724,9 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           erpProfile: (token.erpProfile as string | undefined) || undefined,
           sectionTenantModules: (token.sectionTenantModules as Record<string, boolean> | undefined) || undefined,
           landingPath: (token.landingPath as string | undefined) || undefined,
-          roleAccess: (token.roleAccess as RoleAccessMap | undefined) || {},
+          // The cookie carries only the person's own role; the whole table is taken from memory, where the row was just read.
+          roleAccess: orgRoleAccess(token.organizationId as string) ?? ((token.roleAccess as RoleAccessMap | undefined) || {}),
+          roleNames: orgRoleNames(token.organizationId as string),
           reviewerAccessUntil: (token.reviewerAccessUntil as string | undefined) || undefined,
           trialEndsAt: (token.trialEndsAt as string | undefined) || undefined,
           platformVisit: token.platformVisitId && token.platformVisitUntil

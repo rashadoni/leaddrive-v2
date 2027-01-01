@@ -5,10 +5,10 @@ import type { RegistryClient } from "./registry"
 import { withIdentityMobileReadSnapshot } from "./mobile-session-resolver"
 import { IDENTITY_AUTH_SETTING_KEY, isIdentityAuthExplicitlyEnabled } from "./tenant-policy"
 import { IDENTITY_PASSWORD_DUMMY_HASH, isCanonicalIdentityPasswordHash } from "./canonical-password"
+import { isStaffRole } from "../role-ids"
 import { REVIEWER_ROLE } from "../reviewer-grant"
 
-const CRM_ROLES = ["admin", "manager", "sales", "support", "ticketing", "procurement", "finance", "viewer"] as const
-export type IdentityCrmRole = typeof CRM_ROLES[number]
+export type IdentityCrmRole = string
 /** Private Auth.js authority hint. Not a JWT, cookie, bearer token or MFA proof.
  * Only verified server code may put this inside an Auth.js signed token.
  * account.version deliberately is not a session epoch: sibling grants change it.
@@ -51,7 +51,7 @@ export async function readIdentityCrmAuthorityInTransaction(tx: Prisma.Transacti
     || person.isActive !== true || person.anonymizedAt !== null || person.role === "superadmin" || person.role === REVIEWER_ROLE
     || !account?.cutoverAt || !revision(account.credentialEpoch) || !claim
     || normalizeIdentityPhone(claim.normalizedPhone) !== claim.normalizedPhone
-    || grant?.status !== "ACTIVE" || !revision(grant.version) || !CRM_ROLES.includes(grant.role as IdentityCrmRole)
+    || grant?.status !== "ACTIVE" || !revision(grant.version) || !isStaffRole(grant.role)
     || !isIdentityAuthExplicitlyEnabled(setting?.value)) return null
   const claims = parseIdentityCrmClaims({ mode: "IDENTITY_CRM_V1", organizationId, userId,
     claimId: claim.id, credentialEpoch: account.credentialEpoch, grantVersion: grant.version })

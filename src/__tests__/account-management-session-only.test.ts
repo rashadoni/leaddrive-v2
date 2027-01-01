@@ -42,6 +42,7 @@ vi.mock("@/lib/identity/legacy-credential-write", () => ({
 vi.mock("@/lib/prisma", () => ({
   logAudit: vi.fn(async () => undefined),
   prisma: {
+    organization: { findUnique: vi.fn().mockResolvedValue({ settings: null }) },
     // Deal events read rows by raw SQL (src/lib/deals/deal-events.ts); none here, so no events.
     $queryRawUnsafe: vi.fn().mockResolvedValue([]),
     $executeRawUnsafe: vi.fn().mockResolvedValue(0),

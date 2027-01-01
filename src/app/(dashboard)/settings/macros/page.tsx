@@ -1,5 +1,6 @@
 "use client"
 
+import { useRoleName } from "@/components/roles/use-role-name"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useSession } from "next-auth/react"
 import { useTranslations } from "next-intl"
@@ -151,6 +152,7 @@ async function checkedJson<T>(response: Response): Promise<T> {
 export default function MacrosSettingsPage() {
   const { data: session, status: sessionStatus } = useSession()
   const t = useTranslations("macrosPage")
+  const roleName = useRoleName()
   const tc = useTranslations("common")
   useAutoTour("macros")
 
@@ -251,7 +253,7 @@ export default function MacrosSettingsPage() {
 
   const agentLabel = (id: string) => {
     const agent = agents.find((candidate) => candidate.id === id)
-    return agent ? `${agent.name} · ${t(`role_${agent.role}`)}` : t("assigneeUnavailable")
+    return agent ? `${agent.name} · ${roleName(agent.role)}` : t("assigneeUnavailable")
   }
 
   const actionValueLabel = (action: MacroAction) => {
@@ -502,7 +504,7 @@ export default function MacrosSettingsPage() {
       <Select value={action.value} onChange={(event) => updateAction(action.clientId, { value: event.target.value })}>
         <option value="">{t("selectAssignee")}</option>
         {action.value && !agents.some((agent) => agent.id === action.value) && <option value={action.value}>{t("assigneeUnavailable")}</option>}
-        {agents.map((agent) => <option key={agent.id} value={agent.id}>{agent.name} · {t(`role_${agent.role}`)}{!agent.isAvailable ? ` · ${t("unavailable")}` : ""}</option>)}
+        {agents.map((agent) => <option key={agent.id} value={agent.id}>{agent.name} · {roleName(agent.role)}{!agent.isAvailable ? ` · ${t("unavailable")}` : ""}</option>)}
       </Select>
     )
     if (action.type === "add_comment" || action.type === "add_internal_note") return <Textarea rows={2} value={action.value} onChange={(event) => updateAction(action.clientId, { value: event.target.value })} placeholder={t(action.type === "add_comment" ? "replyPlaceholder" : "notePlaceholder")} />

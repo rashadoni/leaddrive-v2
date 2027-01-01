@@ -1,3 +1,4 @@
+import { baseRoleOf, workingAs } from "@/lib/role-ids"
 import type { PrismaClient } from "@prisma/client"
 import { checkPermission, type Role } from "@/lib/permissions"
 
@@ -82,7 +83,7 @@ async function rankByLoad(db: AssignmentDb, organizationId: string, users: Perso
 }
 
 /** The sellers a lead is offered to: working, not anonymized, marked available. */
-const SELLER_WHERE = { isActive: true, isAvailable: true, anonymizedAt: null, role: "sales" } as const
+const SELLER_WHERE = { isActive: true, isAvailable: true, anonymizedAt: null, ...workingAs("sales") }
 
 export async function getSalesAssignmentCandidates(
   db: AssignmentDb,
@@ -137,7 +138,7 @@ export async function findLeadAssignee(
   })
   if (!user) return null
   const person = { id: user.id, name: user.name, email: user.email }
-  if (user.role === "sales") return person
+  if (baseRoleOf(user.role) === "sales") return person
   if (!roleWorksLeads(user.role)) return null
   const sellers = await db.user.count({ where: { organizationId, ...SELLER_WHERE } })
   return sellers === 0 ? person : null

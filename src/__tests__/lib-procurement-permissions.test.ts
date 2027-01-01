@@ -21,6 +21,10 @@ const MAY: Record<Role, Record<Scope, Action[]>> = {
   manager: { procurement: ["read", "write", "delete", "export"], "purchase-requests": ["read", "write", "delete"], "procurement-costs": ["read", "export"] },
   procurement: { procurement: ["read", "write", "delete", "export"], "purchase-requests": ["read", "write"], "procurement-costs": ["read", "export"] },
   finance: { procurement: ["read", "export"], "purchase-requests": ["read"], "procurement-costs": ["read", "export"] },
+  accountant: { procurement: ["read", "export"], "purchase-requests": ["read"], "procurement-costs": ["read", "export"] },
+  storekeeper: { procurement: ["read"], "purchase-requests": ["read", "write"], "procurement-costs": [] },
+  hr: { procurement: [], "purchase-requests": [], "procurement-costs": [] },
+  marketing: { procurement: [], "purchase-requests": [], "procurement-costs": [] },
   // Sales asks to buy for its deal and follows the status — no purchase prices.
   sales: { procurement: ["read"], "purchase-requests": ["read", "write"], "procurement-costs": [] },
   support: { procurement: [], "purchase-requests": [], "procurement-costs": [] },

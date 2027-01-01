@@ -1,5 +1,6 @@
 "use client"
 
+import { useRoleName } from "@/components/roles/use-role-name"
 import { useState } from "react"
 import { useTranslations } from "next-intl"
 import { Check, Loader2, UserPlus } from "lucide-react"
@@ -28,11 +29,6 @@ export type LeadAssigneeOption = {
 }
 export type LeadPromotionOption = { id: string; name: string; role: string }
 
-function useRoleLabel() {
-  const ts = useTranslations("settings")
-  return (role: string) => (ts.has(`role_${role}` as never) ? ts(`role_${role}` as never) : role)
-}
-
 function AssigneeRows({ people, value, onChange, showRole }: {
   people: LeadAssigneeOption[]
   value: string
@@ -40,7 +36,7 @@ function AssigneeRows({ people, value, onChange, showRole }: {
   showRole: boolean
 }) {
   const t = useTranslations("inboxV2")
-  const roleLabel = useRoleLabel()
+  const roleLabel = useRoleName()
   return (
     <div className="space-y-2" role="radiogroup" aria-label={t("leadAssignmentTitle")}>
       {people.map((person) => (
@@ -84,7 +80,7 @@ export function LeadAssigneePicker({ candidates, standIns, promotable, value, on
   onPromote: (person: LeadPromotionOption) => Promise<void>
 }) {
   const t = useTranslations("inboxV2")
-  const roleLabel = useRoleLabel()
+  const roleLabel = useRoleName()
   const [asking, setAsking] = useState<string | null>(null)
   const [saving, setSaving] = useState<string | null>(null)
 

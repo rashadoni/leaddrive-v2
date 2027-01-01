@@ -12,6 +12,7 @@
  * Never throws — a notice that could not go out must not cost the client the
  * held time, nor the webhook its 200.
  */
+import { workingAs } from "@/lib/role-ids"
 import { bookingDb as prisma } from "./db"
 import { createNotification } from "@/lib/notifications"
 import { entityTypeHiddenFromUser } from "@/lib/notifications/access"
@@ -33,7 +34,7 @@ export async function bookingRequestDeciders(organizationId: string, hostUserId:
     { coordinatorUserId: string }[],
   ] = await Promise.all([
     prisma.user.findMany({
-      where: { organizationId, isActive: true, role: { in: [...BOOKING_ROLES] } },
+      where: { organizationId, isActive: true, ...workingAs(...BOOKING_ROLES) },
       orderBy: { id: "asc" },
       select: { id: true, role: true, hiddenModules: true, preferredLanguage: true },
     }),
