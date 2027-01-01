@@ -2165,6 +2165,18 @@ jobs:
             exit 1
           }
 
+      # TEMPORARY, removed before the merge: the browser's files of this build, to measure against the live ones.
+      - name: Pack the candidate for a measurement
+        run: |
+          cp -r .next/static .next/standalone/.next/static && cp -r public .next/standalone/public
+          tar --exclude='*.map' -C .next/standalone -czf /tmp/candidate.tar.gz .
+      - uses: actions/upload-artifact@v7
+        with:
+          name: candidate-page-load
+          path: /tmp/candidate.tar.gz
+          retention-days: 1
+          compression-level: 0
+
       - name: Cleanup bounded build swap
         if: always()
         run: bash scripts/ci/prepare-hosted-build-runner.sh cleanup
