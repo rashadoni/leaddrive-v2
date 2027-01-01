@@ -251,7 +251,7 @@ export default function BoardsIndexPage() {
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const res = await fetch("/api/v1/divisions", { credentials: "include" })
+      const res = await fetch("/api/v1/divisions?count=0", { credentials: "include" })
       if (res.ok) {
         const j = await res.json()
         setDivisions(j?.data?.divisions ?? [])

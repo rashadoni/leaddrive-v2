@@ -316,6 +316,12 @@ pgDescribe("board copy and archive on a real Postgres", () => {
     expect(mine.status).toBe(200)
     expect(mine.body.data.tasks.map((t: { id: string }) => t.id)).toContain("t-open")
     expect((await list()).myOpenTasks).toBe(1)
+    // The number is the menu's: a screen that reads the boards for itself does not have it counted.
+    for (const query of ["?count=0", "?archived=include"]) {
+      const quiet = await list(query)
+      expect(quiet.myOpenTasks, query).toBeNull()
+      expect(quiet.divisions.length, query).toBeGreaterThan(0)
+    }
 
     const created = await call(tasks.POST(request("POST", "/api/v1/tasks", { title: "Fevral zəngi", divisionId: FEB, status: "todo" })))
     expect(created.status).toBe(201)
