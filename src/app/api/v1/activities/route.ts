@@ -6,8 +6,7 @@ import { createActivityCommand } from "@/lib/crm-commands/activity/create-activi
 import { CrmCommandError } from "@/lib/crm-commands/errors"
 import { crmCommandErrorResponse } from "@/lib/crm-commands/rest-response"
 import { PAGE_SIZE } from "@/lib/constants"
-import { checkPermission } from "@/lib/permissions"
-import { activityWriteModules } from "@/lib/crm-commands/activity/activity-permissions"
+import { activityWriteDenial } from "@/lib/crm-commands/activity/activity-permissions"
 
 export const GET = withRls(async (req: NextRequest, { orgId }) => {
   const { searchParams } = new URL(req.url)
@@ -59,10 +58,10 @@ export const GET = withRls(async (req: NextRequest, { orgId }) => {
 
 export const POST = withRlsAuth(undefined, undefined, async (req, auth) => {
   const body = await req.json()
-  const denied = activityWriteModules(body).filter((module) => !checkPermission(auth.role, module, "write"))
-  if (denied.length > 0) {
+  const denied = activityWriteDenial(auth.role, body)
+  if (denied) {
     return NextResponse.json(
-      { error: "Forbidden", message: `Role "${auth.role}" cannot "write" on "${denied[0]}"` },
+      { error: "Forbidden", message: `Role "${auth.role}" cannot "write" on "${denied}"` },
       { status: 403 },
     )
   }
