@@ -70,7 +70,8 @@ describe("Da Vinci's window", () => {
     await flush()
     expect(asked.map((body) => body.message)).toEqual(["Satışlarda vəziyyət necədi"])
     const answer = host.querySelector('[data-testid="ai-answer"]')!
-    expect(answer.textContent).toContain("Üç açıq sövdələşmə var.")
+    // The text of an answer is a file of its own, fetched when the window opens.
+    await act(async () => { await vi.waitFor(() => expect(answer.textContent).toContain("Üç açıq sövdələşmə var.")) })
     expect(answer.textContent).not.toContain("---")
 
     await act(async () => { answer.querySelector<HTMLElement>('tr[role="link"]')!.click() })

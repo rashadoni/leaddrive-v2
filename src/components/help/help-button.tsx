@@ -12,6 +12,7 @@
  *   quiet → the same word on a plain outlined button, for page headers that
  *           already have one filled action (MTM, owner 2026-10-31)
  */
+import dynamic from "next/dynamic"
 import { useState } from "react"
 import { HelpCircle } from "lucide-react"
 import { useTranslations } from "next-intl"
@@ -21,8 +22,10 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
-import { HelpDrawer } from "./help-drawer"
 import type { HelpSlug } from "@/content/help/registry"
+
+// Every page has this button and few people press it: the drawer brings the index of all the articles, so it comes with the press.
+const HelpDrawer = dynamic(() => import("./help-drawer").then((file) => file.HelpDrawer), { ssr: false })
 
 interface HelpButtonProps {
   slug: HelpSlug
@@ -33,6 +36,7 @@ interface HelpButtonProps {
 
 export function HelpButton({ slug, variant = "icon", className, onOpenChange }: HelpButtonProps) {
   const [open, setOpen] = useState(false)
+  const [asked, setAsked] = useState(false)
   // `nav.help` lives in messages/{en,ru,az}.json — keep the key generic
   // so the same button label works across every feature page. All three
   // locales carry the key; missing-key would be a build-time i18n bug,
@@ -40,6 +44,7 @@ export function HelpButton({ slug, variant = "icon", className, onOpenChange }: 
   const t = useTranslations("nav")
   const label = t("help")
   const handleOpenChange = (nextOpen: boolean) => {
+    if (nextOpen) setAsked(true)
     setOpen(nextOpen)
     onOpenChange?.(nextOpen)
   }
@@ -93,7 +98,7 @@ export function HelpButton({ slug, variant = "icon", className, onOpenChange }: 
         </TooltipContent>
       </Tooltip>
 
-      <HelpDrawer slug={slug} open={open} onOpenChange={handleOpenChange} />
+      {asked && <HelpDrawer slug={slug} open={open} onOpenChange={handleOpenChange} />}
     </>
   )
 }

@@ -122,7 +122,7 @@ const nextConfig: NextConfig = {
   // Webpack cannot statically analyze that dependency and emits a critical
   // dependency warning even though the standalone tracing includes the full
   // runtime chain above. Keep this narrowly scoped to the known vendor file.
-  webpack(config) {
+  webpack(config, { isServer }) {
     // CI production builds start from an empty checkout and never reuse .next.
     // A filesystem cache only consumes the hosted runner's bounded disk there;
     // disabling it also prevents interrupted pack files from crowding out the
@@ -140,6 +140,15 @@ const nextConfig: NextConfig = {
         message: /require function is used in a way in which dependencies cannot be statically extracted/,
       },
     ]
+    // The browser's catalog: a section is built when it is read (why — in the loader).
+    if (!isServer) {
+      config.module.rules.push({
+        test: /[\\/]messages[\\/](?:ru|az|en)\.json$/,
+        issuer: /[\\/]components[\\/]intl-catalog-provider\.tsx$/,
+        type: "javascript/auto",
+        use: [{ loader: `${process.cwd()}/scripts/build/catalog-by-section-loader.cjs` }],
+      })
+    }
     // zod@4 ships `"sideEffects": false`, but its barrel entry
     // (node_modules/zod/v4/classic/external.js) registers the English locale at
     // import time: `config(en())`. webpack believes the package flag, skips the

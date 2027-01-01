@@ -24,5 +24,11 @@ function named(text: string, locale: Locale): string {
 export function messagesUnderStaffDrive<T extends object>(catalog: T, locale: Locale): T {
   const walk = (part: Catalog): Catalog => Object.fromEntries(Object.entries(part).map(([key, value]) =>
     [key, typeof value === "string" ? named(value, locale) : value && typeof value === "object" && !Array.isArray(value) ? walk(value) : value]))
-  return walk(catalog as Catalog) as T
+  // A section is renamed when it is first read: the catalog comes one section at a time (scripts/build/catalog-by-section-loader.cjs).
+  const renamed: Catalog = {}
+  for (const name of Object.keys(catalog)) {
+    let words: Catalog | undefined
+    Object.defineProperty(renamed, name, { enumerable: true, get: () => words ??= walk({ [name]: (catalog as Catalog)[name] })[name] as Catalog })
+  }
+  return renamed as T
 }
