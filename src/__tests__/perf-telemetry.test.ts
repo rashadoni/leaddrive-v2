@@ -36,6 +36,13 @@ describe("web vitals beacon", () => {
     })
   })
 
+  it("says when the request left the computer, and how the page was opened", () => {
+    const beacon = parseWebVitalsBeacon(JSON.stringify({ route: "/inbox", metrics: { TTFB: 4402 }, sent: 4101.6, worker: 12, nav: "reload" }))
+    expect(JSON.parse(webVitalsLogLine(beacon!))).toEqual({ evt: "web_vital", route: "/inbox", TTFB: 4402, sent: 4102, worker: 12, nav: "reload" })
+    const odd = parseWebVitalsBeacon(JSON.stringify({ route: "/inbox", metrics: { TTFB: 1 }, sent: "x", worker: -1, nav: "<b>" }))
+    expect(odd).toEqual({ route: "/inbox", metrics: { TTFB: 1 } })
+  })
+
   it("rejects what is not a beacon", () => {
     expect(parseWebVitalsBeacon("")).toBeNull()
     expect(parseWebVitalsBeacon("not json")).toBeNull()

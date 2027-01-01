@@ -278,8 +278,13 @@ describe("inbox customer panel", () => {
   it("opens the meeting form for this customer, and says so when there is no service to book", async () => {
     await openCard()
     await press(inPanel("inbox-panel-action-meeting")!)
-    const dialog = document.querySelector<HTMLElement>('[data-testid="inbox-panel-meeting-dialog"]')
-    expect(dialog).not.toBeNull()
+    // The form's code comes when it is opened.
+    const dialog = await vi.waitFor(async () => {
+      await flush()
+      const found = document.querySelector<HTMLElement>('[data-testid="inbox-panel-meeting-dialog"]')
+      expect(found).not.toBeNull()
+      return found
+    })
     expect(document.body.textContent).toContain("Anar Məmmədov")
     // The Meetings module's own context arrives through react-query, a few ticks later.
     await vi.waitFor(async () => {

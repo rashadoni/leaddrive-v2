@@ -44,9 +44,14 @@ export function flushWebVitals(): void {
   state.pending.clear()
   try {
     const nav = navigator as Navigator & { connection?: { effectiveType?: string }; deviceMemory?: number }
+    // Where the wait for the first byte went: before the request left this computer, or after.
+    const load = metrics.TTFB === undefined ? undefined : performance.getEntriesByType?.("navigation")[0] as PerformanceNavigationTiming | undefined
     const body = JSON.stringify({
       route: state.landing ?? window.location.pathname,
       metrics,
+      sent: load?.requestStart,
+      worker: load?.workerStart,
+      nav: load?.type,
       conn: nav.connection?.effectiveType,
       mem: nav.deviceMemory,
       cpu: nav.hardwareConcurrency,

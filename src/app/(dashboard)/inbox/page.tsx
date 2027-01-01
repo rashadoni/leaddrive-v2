@@ -16,11 +16,14 @@
  */
 import { nativeTikTokReplyTarget } from "@/lib/tiktok-messaging/identity"
 import { Fragment, useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, type ReactNode } from "react"
+import dynamic from "next/dynamic"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useSession } from "next-auth/react"
 import { useLocale, useTranslations } from "next-intl"
 import { formatDate } from "@/lib/format-date"
 import { cn } from "@/lib/utils"
+import { askFirstListEarly, takeFirstList } from "@/lib/inbox/first-list"
+import { useGrowingRows } from "@/components/inbox/use-growing-rows"
 import { normalizeInboxFolderName } from "@/lib/inbox-folder-name"
 import { toast } from "sonner"
 import { MessagePhoto } from "@/components/inbox/message-photo"
@@ -66,7 +69,6 @@ import { AiDraftPanel } from "@/components/inbox/ai-draft-panel"
 import { ContactLinkBar } from "@/components/inbox/contact-link-bar"
 import { useCustomerThread } from "@/components/inbox/use-customer-thread"
 import { defaultReplyTarget, replyTargetsOf, threadConversationIds } from "@/lib/inbox/thread-conversations"
-import { AiDebugDrawer } from "@/components/inbox/ai-debug-drawer"
 import { MessageDeliveryStatus } from "@/components/inbox/message-delivery-status"
 import { ChannelLogo } from "@/components/inbox/channel-logo"
 import { InboxTodayCard } from "@/components/inbox/inbox-today-card"
@@ -94,7 +96,6 @@ import {
 } from "lucide-react"
 import { messageAuthor } from "@/lib/inbox/message-author"
 import { checkPermission, type Role } from "@/lib/permissions"
-import { DealForm } from "@/components/deal-form"
 import { PanelCard } from "@/components/inbox/customer-panel/panel-card"
 import { CustomerCard } from "@/components/inbox/customer-panel/customer-card"
 import { QuickActions } from "@/components/inbox/customer-panel/quick-actions"
@@ -102,7 +103,6 @@ import { JourneyCard } from "@/components/inbox/customer-panel/journey-card"
 import { DealCard } from "@/components/inbox/customer-panel/deal-card"
 import { ReminderCard } from "@/components/inbox/customer-panel/reminder-card"
 import { AiMemoryCard } from "@/components/inbox/customer-panel/ai-memory-card"
-import { MeetingDialog } from "@/components/inbox/customer-panel/meeting-dialog"
 import { useConversationPanel } from "@/components/inbox/customer-panel/use-conversation-panel"
 import { ConversationLearningBanner, LearningAnswerMark, useConversationLearning } from "@/components/inbox-learning/conversation-learning"
 import { placeholderPreview, placeholderView, voiceTranscript } from "@/lib/inbox/media-placeholder"
@@ -509,6 +509,13 @@ function releasePreview(file: ComposerAttachment) {
   if (file.preview?.startsWith("blob:") && typeof URL.revokeObjectURL === "function") URL.revokeObjectURL(file.preview)
 }
 
+// Windows most openings of the inbox never show: their code comes when one is opened, not before the list.
+const AiDebugDrawer = dynamic(() => import("@/components/inbox/ai-debug-drawer").then((module) => module.AiDebugDrawer), { ssr: false })
+const DealForm = dynamic(() => import("@/components/deal-form").then((module) => module.DealForm), { ssr: false })
+const MeetingDialog = dynamic(() => import("@/components/inbox/customer-panel/meeting-dialog").then((module) => module.MeetingDialog), { ssr: false })
+
+askFirstListEarly()
+
 export default function InboxV2Page() {
   const { data: session } = useSession()
   const orgId = session?.user?.organizationId
@@ -877,7 +884,7 @@ export default function InboxV2Page() {
       // One person's conversations: the server adds her open ones that are older than the list's window.
       else if (assigneeId) query.set("assignee", assigneeId)
       const params = query.toString() ? `?${query}` : ""
-      const res = await fetch(`/api/v1/inbox${params}`, { headers })
+      const res = (params ? null : await takeFirstList()) ?? await fetch(`/api/v1/inbox${params}`, { headers })
       const json = await readJsonSafely<ApiEnvelope<{ conversations?: InboxConversation[]; channels?: unknown; stats?: InboxStats; assignee?: { id: string; more: boolean } }>>(res)
       if (asked !== inboxAskRef.current) return
       if (json?.success && json.data) {
@@ -1328,6 +1335,8 @@ export default function InboxV2Page() {
     setBulkCloseOpen(open)
   }
   const allVisibleSelectable = filtered.filter(bulkSelectable)
+  // Only the rows near the reader are drawn; counting, searching and choosing go by the whole list.
+  const rows = useGrowingRows(filtered.length)
   const selectAllVisible = () => {
     setBulkSelected((prev) => {
       const keys = allVisibleSelectable.slice(0, BULK_LIMIT).map(convoKey)
@@ -3061,7 +3070,8 @@ export default function InboxV2Page() {
               {n3Text.emptyConversations}
             </div>
           ) : (
-            filtered.map((c) => {
+            <>
+            {filtered.slice(0, rows.shown).map((c) => {
               // The dense inbox's row (owner-approved mock-up, 2026-11-15): the channel's logo on the
               // avatar, several coloured labels on one line, and on the right either the unread count
               // or who answers — a colleague's initials or the AI (lib/inbox/dense-inbox).
@@ -3211,7 +3221,9 @@ export default function InboxV2Page() {
                 </div>
               </div>
               )
-            })
+            })}
+            {rows.shown < filtered.length && <div ref={rows.end} aria-hidden="true" className="h-px" data-testid="inbox-list-more" />}
+            </>
           )}
         </div>
       </section>
