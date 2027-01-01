@@ -44,6 +44,8 @@ vi.mock("@/lib/field-filter", () => ({
   // differs when the table cannot be read.
   requireFieldPermissions: vi.fn().mockResolvedValue([]),
   filterEntityFields: vi.fn().mockImplementation((data) => data),
+  filterEmbedded: vi.fn().mockImplementation((data) => data),
+  filterEmbeddedList: vi.fn().mockImplementation((data) => data),
   filterWritableFields: vi.fn().mockImplementation((data) => data),
 }))
 

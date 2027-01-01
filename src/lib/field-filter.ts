@@ -163,6 +163,33 @@ export function filterEntityFields<T extends Record<string, any>>(
 }
 
 /**
+ * Filter an embedded related entity by its OWN type's field permissions.
+ *
+ * filterEntityFields only strips the top-level keys of the entity it is given,
+ * against that entity's permissions. A related object embedded in a response
+ * (a deal's contact, a company's contacts) is an opaque value to the parent's
+ * filter, so a field hidden on the related type (e.g. a contact's phone hidden
+ * for sales/viewer) leaked through the parent payload (pentest M-1). Load the
+ * related type's permissions with getFieldPermissions(orgId, role, "<type>")
+ * and pass them here for the embedded object (or null) / list.
+ */
+export function filterEmbedded<T extends Record<string, any>>(
+  entity: T | null | undefined,
+  permissions: Record<string, string>,
+  role: string,
+): Partial<T> | null {
+  return entity ? filterEntityFields(entity, permissions, role) : null
+}
+
+export function filterEmbeddedList<T extends Record<string, any>>(
+  list: readonly T[],
+  permissions: Record<string, string>,
+  role: string,
+): Partial<T>[] {
+  return list.map((entity) => filterEntityFields(entity, permissions, role))
+}
+
+/**
  * Whether `role` may see `field` of this entity — the same rule as
  * filterEntityFields, for one column. A list that searches, sorts or counts by
  * a column has to ask this first: matching a hidden phone number tells the

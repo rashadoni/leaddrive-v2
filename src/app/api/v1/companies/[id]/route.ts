@@ -2,7 +2,7 @@ import { NextResponse } from "next/server"
 import { Prisma } from "@prisma/client"
 import { prisma, logAudit } from "@/lib/prisma"
 import { withRlsAuth } from "@/lib/with-rls"
-import { getFieldPermissions, filterEntityFields } from "@/lib/field-filter"
+import { getFieldPermissions, filterEntityFields, filterEmbeddedList } from "@/lib/field-filter"
 import { clearTaskRelations } from "@/lib/tasks/clear-task-relations"
 import { updateCompanyAnswer } from "@/lib/companies/update-company"
 import { pharmacyListSyncedAt, pharmacySyncedAt } from "@/lib/pharmacy-orders/pharmacy-companies"
@@ -26,8 +26,17 @@ export const GET = withRlsAuth("companies", "read", async (_req, { orgId, role }
     // A 1C pharmacy unchanged by the last whole list is not rewritten; the
     // list's time is kept once (pharmacy-companies.ts).
     if (company.externalSource) company.externalSyncedAt = pharmacySyncedAt(company, await pharmacyListSyncedAt(prisma, orgId))
-    const fieldPerms = await getFieldPermissions(orgId, role, "company")
-    const filtered = filterEntityFields(company, fieldPerms, role)
+    const [fieldPerms, contactPerms, dealPerms] = await Promise.all([
+      getFieldPermissions(orgId, role, "company"),
+      getFieldPermissions(orgId, role, "contact"),
+      getFieldPermissions(orgId, role, "deal"),
+    ])
+    const filtered = filterEntityFields(company, fieldPerms, role) as Record<string, unknown>
+    // Embedded related rows carry their own field permissions: a contact's phone
+    // or a deal's name hidden for this role must not leak through the company
+    // payload (pentest M-1).
+    if (Array.isArray(company.contacts)) filtered.contacts = filterEmbeddedList(company.contacts as Record<string, unknown>[], contactPerms, role)
+    if (Array.isArray(company.deals)) filtered.deals = filterEmbeddedList(company.deals as Record<string, unknown>[], dealPerms, role)
     return NextResponse.json({ success: true, data: filtered })
   } catch (e) {
     console.error(e)
