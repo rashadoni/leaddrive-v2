@@ -9,28 +9,8 @@ name: Contracts authenticated E2E
 # production is never touched. Scenarios: scripts/contracts-browser-evidence.mjs.
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-    paths:
-      - '.github/workflows/contracts-e2e.yml'
-      - 'scripts/contracts-browser-evidence.mjs'
-      - 'src/app/(dashboard)/contracts/**'
-      - 'src/app/(dashboard)/invoices/**'
-      - 'src/app/api/v1/contracts/**'
-      - 'src/app/api/v1/sign/**'
-      - 'src/app/sign/**'
-      - 'src/app/portal/**'
-      - 'src/app/api/v1/public/portal-auth/**'
-      - 'src/app/api/v1/public/portal-config/**'
-      - 'src/app/api/v1/public/portal-documents/**'
-      - 'src/components/contracts/**'
-      - 'src/components/portal/**'
-      - 'src/components/contract-esign-signature-sheet.tsx'
-      - 'src/lib/clm/**'
-      - 'src/lib/esign/**'
-      - 'src/lib/contract-lifecycle/**'
-      - 'src/lib/portal-documents.ts'
-      - 'src/lib/portal-auth.ts'
+  # Not on pull requests (owner, 2027-01-01): the night runs it on main (scripts/ci/nightly-module-checks.mjs) and a red
+  # night is told in Telegram. On a branch: gh workflow run contracts-e2e.yml --ref <branch>.
   workflow_dispatch:
 
 permissions:

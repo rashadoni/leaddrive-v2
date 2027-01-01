@@ -1,19 +1,7 @@
 name: Event platform synthetic CDC
 
 on:
-  pull_request:
-    branches: [main]
-    types: [opened, synchronize, reopened, ready_for_review]
-    paths:
-      - 'ops/event-platform/test/**'
-      - 'ops/event-platform/debezium/**'
-      - 'ops/event-platform/postgres/prepare-cdc.sql'
-      - 'scripts/event-platform/**'
-      - 'prisma/migrations/20260901090000_event_platform_foundation/**'
-      - 'src/lib/event-platform/**'
-      - 'src/__tests__/fixtures/fund-shadow-postgres.ts'
-      - 'src/__tests__/event-platform-fund-shadow-fixture.test.ts'
-      - '.github/workflows/event-platform-cdc.yml'
+  # By hand only (owner, 2027-01-01): Kafka was taken down on 2026-11-02, so nothing that runs depends on this.
   workflow_dispatch: {}
 
 permissions:
