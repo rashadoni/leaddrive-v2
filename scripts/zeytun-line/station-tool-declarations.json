@@ -120,7 +120,7 @@
       },
       {
         "name": "cancel_order",
-        "description": "Cancel the whole order, only after the caller asked to cancel (ləğv, отмена) and said yes to \"Sifarişi ləğv edək?\". təsdiq or подтверждаю confirms the order: finish it, never ask about cancelling. cancelled: say its say text, then the closing. not_confirmed: the order stays; say so. not_cancelled: it is with the manager already.",
+        "description": "Cancel the whole order, only after the caller asked to cancel (ləğv, отмена) and said yes to \"Sifarişi ləğv edək?\". təsdiq or подтверждаю confirms the order: finish it, never ask about cancelling. cancelled: say its say text, then the closing. ask_again: nothing is cancelled yet; say exactly its say text and wait. not_confirmed: the order stays; say so. not_cancelled: it is with the manager already.",
         "parameters": {
           "type": "OBJECT",
           "properties": {}
