@@ -1,35 +1,16 @@
 "use client"
 
-import { useState, useEffect, Suspense } from "react"
-import { useRouter, useSearchParams } from "next/navigation"
+import { useState, useEffect } from "react"
 import Link from "next/link"
 import { useTranslations } from "next-intl"
+import { useLinkToken } from "@/lib/client/link-token"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Eye, EyeOff, CheckCircle, XCircle, Loader2 } from "lucide-react"
 
 export default function SetPasswordPage() {
-  return (
-    <Suspense fallback={
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <Card className="w-full max-w-md shadow-[0_1px_3px_rgba(0,0,0,0.05)]">
-          <CardContent className="py-10 text-center">
-            <Loader2 className="h-10 w-10 text-primary mx-auto mb-3 animate-spin" />
-            <p className="text-sm text-muted-foreground">Loading...</p>
-          </CardContent>
-        </Card>
-      </div>
-    }>
-      <SetPasswordContent />
-    </Suspense>
-  )
-}
-
-function SetPasswordContent() {
-  const router = useRouter()
-  const searchParams = useSearchParams()
-  const token = searchParams.get("token")
+  const token = useLinkToken()
   const t = useTranslations("portal")
 
   const [verifying, setVerifying] = useState(true)
@@ -47,12 +28,13 @@ function SetPasswordContent() {
   const [success, setSuccess] = useState(false)
 
   useEffect(() => {
+    if (token === undefined) return
     if (!token) {
       setTokenError(t("invalidLink"))
       setVerifying(false)
       return
     }
-    fetch(`/api/v1/public/portal-auth/set-password?token=${token}`)
+    fetch("/api/v1/public/portal-auth/set-password", { headers: { "X-Portal-Link": token } })
       .then(r => r.json())
       .then(json => {
         if (json.success) {
@@ -66,6 +48,7 @@ function SetPasswordContent() {
       })
       .catch(() => setTokenError(t("linkExpired")))
       .finally(() => setVerifying(false))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token])
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -86,7 +69,8 @@ function SetPasswordContent() {
 
       localStorage.setItem("portal-user", JSON.stringify(json.data))
       setSuccess(true)
-      setTimeout(() => router.push("/portal/tickets"), 1500)
+      // A whole page load, as after signing in: this page is given only the portal's own words.
+      setTimeout(() => window.location.assign("/portal/tickets"), 1500)
     } catch (err: any) {
       setError(err.message)
     } finally {

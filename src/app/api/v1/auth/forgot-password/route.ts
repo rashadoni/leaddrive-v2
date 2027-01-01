@@ -125,7 +125,8 @@ export async function POST(req: NextRequest) {
       // StaffDrive's client, and whoever asked at a StaffDrive address, is written to by StaffDrive and led there.
       const company = user.organization
       const brand: Brand = user.role !== "superadmin" && company?.slug && (staffAddress || productLineOf(company) === "staffdrive") ? "staffdrive" : "leaddrive"
-      const resetUrl = `${brand === "staffdrive" ? companyAddress(company.slug, brand) : baseUrl}/reset-password?token=${token}`
+      // After «#»: a browser does not send that part, so the token is in no server log.
+      const resetUrl = `${brand === "staffdrive" ? companyAddress(company.slug, brand) : baseUrl}/reset-password#token=${token}`
       const letter = passwordResetLetter({
         brand, url: resetUrl, name: user.name ?? "", company: company?.name ?? "",
         locale: letterLocale(user.preferredLanguage, pageLocale, (company?.settings as { language?: unknown } | null)?.language),

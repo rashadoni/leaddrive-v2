@@ -215,7 +215,7 @@ jobs:
           # transaction; the default table holds 64 × 100 = 6,400. Two suites building
           # their databases at the same moment failed with «out of shared memory»
           # (run 52188368478, 2026-12-28), and one alone would soon, as the schema grows.
-          POSTGRES_INITDB_ARGS: "-c max_locks_per_transaction=512"
+          POSTGRES_INITDB_ARGS: "-c max_locks_per_transaction=512 -c fsync=off -c synchronous_commit=off -c full_page_writes=off"
         # No fixed host port: several runners share one host, and two jobs
         # both publishing 5432 would make the second one fail to start.
         # Docker picks a free port; the step below reads it back.
@@ -242,6 +242,7 @@ jobs:
     # itself, instead of creating its own database, belongs in this one.
     timeout-minutes: 60
     env:
+      TEST_DATABASE_TEMPLATES: "1"
       # Hosted runners had 4 vCPU; the shared box has 8 and up to three general
       # jobs at once. Left to its default (one worker per core) each vitest
       # would take all 8, oversubscribe the host 3:1 and push cold-import
@@ -497,6 +498,17 @@ jobs:
           MTM_DEMO_DB_GATE: required
           VITEST_MAX_WORKERS: 1
 
+      - name: Copied test database gate
+        # A test's database is copied from a ready one (helpers/database-template.ts,
+        # TEST_DATABASE_TEMPLATES above). Here the copy is held to what
+        # `prisma db push` builds.
+        run: npx vitest run src/__tests__/database-template-postgres.test.ts
+        env:
+          DATABASE_TEMPLATE_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ env.EVENT_PLATFORM_PG_PORT }}/event_platform_test
+          DATABASE_TEMPLATE_DB_GATE: required
+          # Off for this step only: it compares a copy with a database really built by Prisma.
+          TEST_DATABASE_TEMPLATES: "0"
+
       - name: Finance bill payment database gate
         # Paying a vendor bill and executing a payment order, by the real
         # handlers on a real Postgres. What a mocked Prisma cannot show: eight
@@ -676,7 +688,7 @@ jobs:
           POSTGRES_DB: event_platform_test
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
-          POSTGRES_INITDB_ARGS: "-c max_locks_per_transaction=512"
+          POSTGRES_INITDB_ARGS: "-c max_locks_per_transaction=512 -c fsync=off -c synchronous_commit=off -c full_page_writes=off"
         ports:
           - 5432
         options: >-
@@ -686,6 +698,7 @@ jobs:
           --health-retries 10
     timeout-minutes: 60
     env:
+      TEST_DATABASE_TEMPLATES: "1"
       VITEST_MAX_WORKERS: "4"
 
     steps:
@@ -1257,7 +1270,7 @@ jobs:
           POSTGRES_DB: event_platform_test
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
-          POSTGRES_INITDB_ARGS: "-c max_locks_per_transaction=512"
+          POSTGRES_INITDB_ARGS: "-c max_locks_per_transaction=512 -c fsync=off -c synchronous_commit=off -c full_page_writes=off"
         ports:
           - 5432
         options: >-
@@ -1267,6 +1280,7 @@ jobs:
           --health-retries 10
     timeout-minutes: 60
     env:
+      TEST_DATABASE_TEMPLATES: "1"
       VITEST_MAX_WORKERS: "4"
 
     steps:

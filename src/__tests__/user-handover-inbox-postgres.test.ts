@@ -1280,7 +1280,7 @@ type Chat = { id: string; assignedUserId: string | null; status: string; aiPause
       }
       // Both people get a link that works…
       expect(letters.map((letter) => [letter.to].flat()[0])).toEqual([mail(STAFF), mail(PLATFORM)])
-      for (const letter of letters) expect(letter.html).toMatch(/reset-password\?token=[\w-]{20,}/)
+      for (const letter of letters) expect(letter.html).toMatch(/reset-password#token=[\w-]{20,}/)
       expect(letters[1].from).not.toContain("Home")
       for (const id of [STAFF, PLATFORM]) expect((await account(id)).resetToken).toBeTruthy()
       // …and the log the staff read says only that a letter went to a colleague.

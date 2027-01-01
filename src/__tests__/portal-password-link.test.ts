@@ -56,6 +56,15 @@ describe("issuePortalPasswordLink", () => {
     expect(JSON.stringify(vi.mocked(prisma.contact.update).mock.calls)).not.toContain("plain-token")
   })
 
+  it("keeps the token out of the part of the address a browser sends", async () => {
+    await issuePortalPasswordLink(contact)
+    const { text, html } = vi.mocked(sendEmail).mock.calls[0][0] as { text: string; html: string }
+    const link = new URL(/https?:\S+set-password\S*/.exec(text)![0])
+    expect(link.hash).toBe("#token=plain-token")
+    expect(link.search).toBe("")
+    expect(html).toContain(link.href)
+  })
+
   it("identifies first-time activation separately from password reset", async () => {
     const result = await issuePortalPasswordLink({ ...contact, portalPasswordHash: null, preferredLanguage: "az" })
     expect(result).toMatchObject({ ok: true, mode: "activation" })

@@ -9,6 +9,7 @@ import { readJsonRequestWithinLimit } from "@/lib/request-body-limit"
 import { z } from "zod"
 import { clientIp } from "@/lib/request-ip"
 import { consumePublicRateLimit } from "@/lib/public-abuse-guard"
+import { asksFromAnotherSite, rememberPortalDevice } from "@/lib/portal-login-guard"
 
 // The bcrypt hash below only runs after a valid 256-bit token resolves, so this
 // is not a CPU-burn primitive the way portal-auth login is. The ceiling is here
@@ -22,9 +23,10 @@ const setPasswordSchema = z.object({
   confirmPassword: z.string().max(1024),
 }).strict()
 
-// GET /api/v1/public/portal-auth/set-password?token=xxx — validate token
+// GET /api/v1/public/portal-auth/set-password — validate the token. It comes in a
+// header: an address is written to the server's log, and this token sets a password.
 export async function GET(req: NextRequest) {
-  const token = req.nextUrl.searchParams.get("token")
+  const token = req.headers.get("x-portal-link")
   if (!token) return NextResponse.json({ error: "Токен не указан" }, { status: 400 })
   // F-30: the column stores a digest — see src/lib/one-time-token.ts.
   const tokenHash = hashOneTimeToken(token)
@@ -60,6 +62,7 @@ export async function GET(req: NextRequest) {
 
 // POST /api/v1/public/portal-auth/set-password — set password after verification
 export async function POST(req: NextRequest) {
+  if (asksFromAnotherSite(req)) return NextResponse.json({ error: "Forbidden" }, { status: 403 })
   const ipLimit = await consumePublicRateLimit("portal-set-password:ip", clientIp(req), SET_PASSWORD_IP_LIMIT)
   if (ipLimit.unavailable) {
     return NextResponse.json(
@@ -180,6 +183,7 @@ export async function POST(req: NextRequest) {
     },
   })
   res.cookies.set("portal-token", jwtToken, { httpOnly: true, secure: true, path: "/", maxAge: 86400 * 7, sameSite: "lax" })
+  rememberPortalDevice(res, contact.email!)
   return res
   }) // end runWithTenant (tenant-scoped handler body)
 }

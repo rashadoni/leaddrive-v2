@@ -810,6 +810,14 @@ describe("middleware", async () => {
     expect(vi.mocked(checkRateLimit).mock.calls[0]?.[0]).toBe("public:203.0.113.10")
   })
 
+  it("counts a whole IPv6 network as one address", async () => {
+    vi.mocked(checkRateLimit).mockReturnValue(false)
+    for (const address of ["2001:db8:0:7::1", "2001:db8:0:7:aaaa::2"]) {
+      await authMiddleware(makeReq({ pathname: "/api/v1/public/portal-auth", method: "POST", auth: null, headers: { "x-real-ip": address } }))
+    }
+    expect(vi.mocked(checkRateLimit).mock.calls.map(([key]) => key)).toEqual(["public:2001:db8:0:7::/64", "public:2001:db8:0:7::/64"])
+  })
+
   it("keeps allowed-origin CORS headers on an early demo-request 429", async () => {
     vi.mocked(checkRateLimit).mockReturnValue(false)
     const req = makeReq({

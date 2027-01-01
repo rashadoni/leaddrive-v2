@@ -94,8 +94,8 @@ CREATE POLICY tenant_isolation ON "${table}"
   const PASSWORD = "Customer-pass-2027" // gitleaks:allow — synthetic
   const bypass = <T,>(fn: () => Promise<T>) => rls.runWithRlsBypass(fn) as Promise<T>
   const as = (role: string) => { crm.session = { user: { id: `${role}-1`, organizationId: SHOP, role, email: `${role}@example.com`, name: role } } }
-  const ask = (handler: (req: NextRequest) => Promise<Response>, body: Json) =>
-    handler(new NextRequest("http://localhost:3000/api/v1/public/portal-auth", { method: "POST", body: JSON.stringify(body) }))
+  const ask = (handler: (req: NextRequest) => Promise<Response>, body: Json, headers: Record<string, string> = {}) =>
+    handler(new NextRequest("http://localhost:3000/api/v1/public/portal-auth", { method: "POST", body: JSON.stringify(body), headers }))
   const edit = async (id: string, body: Json) =>
     (await contactRoute.PUT(new NextRequest(`http://localhost:3000/api/v1/contacts/${id}`, { method: "PUT", body: JSON.stringify(body) }), { params: Promise.resolve({ id }) })).status
   const row = (id: string) => bypass(async () => await prisma.contact.findUniqueOrThrow({
@@ -112,10 +112,10 @@ CREATE POLICY tenant_isolation ON "${table}"
     return { id, email }
   }
   const linkIn = (letter: { text: string }) => decodeURIComponent(/token=([^&\s]+)/.exec(letter.text)![1])
-  const enter = async (email: string, password = PASSWORD) => {
-    const response = await ask(login, { email, password })
+  const enter = async (email: string, password = PASSWORD, headers: Record<string, string> = {}) => {
+    const response = await ask(login, { email, password }, headers)
     const body = await response.json()
-    return { status: response.status, token: body.token as string | undefined, contactId: body.data?.contactId as string | undefined }
+    return { status: response.status, token: body.token as string | undefined, contactId: body.data?.contactId as string | undefined, cookies: response.headers.getSetCookie() }
   }
 
   beforeAll(async () => {
@@ -241,5 +241,66 @@ CREATE POLICY tenant_isolation ON "${table}"
     const known = await tries(email)
     expect(known).toEqual([401, 401, 401, 401, 401, 429])
     expect(await tries("stranger@nowhere.test")).toEqual(known)
+  })
+
+  const from = (address: string, more: Record<string, string> = {}) => ({ "x-real-ip": address, ...more })
+
+  it("a stranger who spends his tries does not keep the customer out", async () => {
+    const { id, email } = await customer()
+    for (let i = 0; i < 5; i += 1) expect((await enter(email, "wrong", from("198.51.100.1"))).status).toBe(401)
+    expect((await enter(email, PASSWORD, from("198.51.100.1"))).status).toBe(429)
+    expect(await enter(email, PASSWORD, from("203.0.113.1"))).toMatchObject({ status: 200, contactId: id })
+    // Rotating inside one IPv6 network is still one stranger.
+    const tries: number[] = []
+    for (let i = 1; i <= 6; i += 1) tries.push((await enter(email, "wrong", from(`2001:db8:0:7::${i}`))).status)
+    expect(tries).toEqual([401, 401, 401, 401, 401, 429])
+  })
+
+  it("guessing from many networks meets a wall that the customer's own browser is not behind", async () => {
+    const { id, email } = await customer()
+    const own = (await enter(email, PASSWORD, from("203.0.113.1"))).cookies.find((cookie) => cookie.startsWith("portal-device="))!
+    expect(own).toMatch(/HttpOnly/i)
+    const cookie = own.split(";")[0]
+    const tries: number[] = []
+    for (let i = 1; i <= 20; i += 1) tries.push((await enter(email, "wrong", from(`198.51.100.${i}`))).status)
+    expect(tries.slice(0, 19)).toEqual(Array(19).fill(401))
+    expect(tries[19]).toBe(429)
+    expect((await enter(email, PASSWORD, from("203.0.113.1"))).status).toBe(429)
+    expect(await enter(email, PASSWORD, from("203.0.113.1", { cookie }))).toMatchObject({ status: 200, contactId: id })
+
+    // It is this customer's browser only, it cannot be invented, and it guesses no faster than anybody.
+    const other = await customer()
+    for (let i = 1; i <= 20; i += 1) await enter(other.email, "wrong", from(`192.0.2.${i}`))
+    expect((await enter(other.email, PASSWORD, from("203.0.113.2", { cookie }))).status).toBe(429)
+    expect((await enter(email, PASSWORD, from("203.0.113.2", { cookie: "portal-device=abc.def" }))).status).toBe(429)
+    const guesses: number[] = []
+    for (let i = 0; i < 5; i += 1) guesses.push((await enter(email, "wrong", from("203.0.113.1", { cookie }))).status)
+    expect(guesses).toEqual([401, 401, 401, 401, 429])
+  })
+
+  it("another site's page signs nobody in, by password or by link; the portal's own page and the mobile app do", async () => {
+    const { email } = await customer()
+    await ask(forgot, { email })
+    const link = linkIn(post.letters[0])
+    const words = { token: link, password: "New-pass-2027", confirmPassword: "New-pass-2027" }
+    for (const headers of [{ "sec-fetch-site": "cross-site" }, { "sec-fetch-site": "same-site" }, { origin: "https://evil.test" }, { origin: "null" }] as Record<string, string>[]) {
+      const answer = await enter(email, PASSWORD, headers)
+      expect([answer.status, answer.cookies]).toEqual([403, []])
+      expect((await ask(setPassword, words, headers)).status).toBe(403)
+    }
+    expect((await enter(email, PASSWORD, { "sec-fetch-site": "same-origin", origin: "http://localhost:3000" })).status).toBe(200)
+    expect((await enter(email, PASSWORD, { host: "portal.test", origin: "https://portal.test" })).status).toBe(200)
+    expect((await enter(email)).status).toBe(200)
+  })
+
+  it("the link is checked by a header, never by the address", async () => {
+    const { email } = await customer()
+    await ask(forgot, { email })
+    const link = linkIn(post.letters[0])
+    const { GET } = await import("@/app/api/v1/public/portal-auth/set-password/route")
+    const at = "http://localhost:3000/api/v1/public/portal-auth/set-password"
+    expect((await GET(new NextRequest(`${at}?token=${link}`))).status).toBe(400)
+    const answer = await GET(new NextRequest(at, { headers: { "x-portal-link": link } }))
+    expect(await answer.json()).toMatchObject({ success: true, data: { email, mode: "reset" } })
   })
 })
