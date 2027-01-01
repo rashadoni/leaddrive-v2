@@ -3,8 +3,8 @@ import { NextRequest } from "next/server"
 
 /**
  * Screens that answer out of several modules (the home page, the search, the calendar, the timeline) belong to none of
- * them, so no gate refused them: a support agent found leads, and anybody signed in read the salaries of
- * /api/v1/cost-model (2027-01-01). The role decides here with the real permission matrix.
+ * them, so no gate refused them: a support agent found leads, and /api/v1/cost-model
+ * asked nobody's role (2027-01-01). The role decides here with the real permission matrix.
  */
 const calls = vi.hoisted(() => ({ made: [] as Array<{ model: string; method: string; args: Record<string, unknown> }> }))
 vi.mock("@/lib/prisma", () => {

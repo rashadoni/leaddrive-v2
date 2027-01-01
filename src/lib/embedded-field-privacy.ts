@@ -9,8 +9,8 @@ import { runWithTenant } from "./rls-context"
  * list and card, but a ticket, a contract, an invoice or a complaint still carried the same contact with the phone in
  * it. Every wrapped route answers through here (with-rls.ts), so a new route cannot forget it.
  *
- * Only what sits under a key naming the record (`contact`, `contacts`…) is touched: the record a route is about is
- * filtered by the route itself, which also knows its derived columns. Files (Excel, PDF) are not JSON and not covered.
+ * Two shapes are recognised: a record under its own name (`contact`, `contacts`…) and a flat copy of one of its fields
+ * (`contactPhone`, a ticket's `requesterPhone`). The record a route is about is filtered by the route itself. Files (Excel, PDF) are not JSON and not covered.
  */
 const ENTITY_OF_KEY: Record<string, string> = {
   contact: "contact", contacts: "contact",
@@ -19,6 +19,11 @@ const ENTITY_OF_KEY: Record<string, string> = {
   lead: "lead", leads: "lead",
   ticket: "ticket", tickets: "ticket",
   task: "task", tasks: "task",
+}
+
+/** What a flat copy of a record's field is prefixed with. */
+const COPY_PREFIXES: Record<string, readonly string[]> = {
+  contact: ["contact", "requester"], company: ["company"], deal: ["deal"], lead: ["lead"],
 }
 
 type Hidden = ReadonlyMap<string, ReadonlySet<string>>
@@ -47,6 +52,10 @@ const isRecord = (value: unknown): value is Record<string, unknown> => !!value &
 
 /** Pure: the payload without the hidden fields of the records it carries. The same object when nothing was removed. */
 export function stripEmbeddedFields(payload: unknown, hidden: Hidden): unknown {
+  const copies = new Set<string>()
+  for (const [entity, fields] of hidden) for (const prefix of COPY_PREFIXES[entity] ?? []) {
+    for (const field of fields) copies.add(prefix + field[0].toUpperCase() + field.slice(1))
+  }
   function visit(value: unknown, fields?: ReadonlySet<string>): unknown {
     if (Array.isArray(value)) {
       let changed = false
@@ -62,7 +71,7 @@ export function stripEmbeddedFields(payload: unknown, hidden: Hidden): unknown {
     let changed = false
     const next: Record<string, unknown> = {}
     for (const [key, item] of Object.entries(value)) {
-      if (fields?.has(key)) { changed = true; continue }
+      if (fields?.has(key) || copies.has(key)) { changed = true; continue }
       const entity = Object.hasOwn(ENTITY_OF_KEY, key) ? ENTITY_OF_KEY[key] : undefined
       const visited = visit(item, entity ? hidden.get(entity) : undefined)
       if (visited !== item) changed = true

@@ -872,8 +872,7 @@ export const ROUTE_MODULE_MAP: Record<string, Module> = {
   // role — they are what lets the proxy's tenant module gate see the path, and
   // what `getOrgId` reads to refuse an API key without the matching scope.
   // `/api/v1/cost-model` exists as well, and has to be named too: while this
-  // comment said it did not, it answered salaries to anybody signed in
-  // (2027-01-01).
+  // comment said it did not, no gate asked anybody's role there (2027-01-01).
   "/api/finance": "finance",
   "/api/budgeting": "budgeting",
   "/api/cost-model": "profitability",

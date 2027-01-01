@@ -83,6 +83,7 @@ vi.mock("@/lib/api-auth", () => ({
 }))
 
 vi.mock("@/lib/field-filter", () => ({
+  isFieldVisible: vi.fn(() => true),
   getFieldPermissions: vi.fn().mockResolvedValue([]),
   // Strict loader used by the command layer; same fixture, it only
   // differs when the table cannot be read.

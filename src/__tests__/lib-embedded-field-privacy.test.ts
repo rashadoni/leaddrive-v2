@@ -20,6 +20,10 @@ describe("stripEmbeddedFields", () => {
     expect(stripEmbeddedFields({ data: { tickets: [{ id: "t", phone: "own", contact: { fullName: "A", phone: "1" } }] } }, hidden))
       .toEqual({ data: { tickets: [{ id: "t", phone: "own", contact: { fullName: "A" } }] } })
   })
+  it("removes a flat copy of a hidden field, as the ticket list carries it", () => {
+    expect(stripEmbeddedFields({ id: "t", requesterName: "A", requesterPhone: "1", contactPhone: "1", contactEmail: "a@b" }, hidden))
+      .toEqual({ id: "t", requesterName: "A", contactEmail: "a@b" })
+  })
   it("leaves counts per stage alone: they are not records", () => {
     const counts = { deals: [{ stage: "LEAD", count: 2 }] }
     expect(stripEmbeddedFields(counts, hidden)).toBe(counts)
