@@ -6,6 +6,7 @@ import { generateSecret, generateURI, verifySync } from "otplib"
 import QRCode from "qrcode"
 import crypto from "crypto"
 import { createTwoFactorNonce } from "@/lib/two-factor-nonce"
+import { TOO_MANY_CODES, trySecondFactor } from "@/lib/sign-in-journal"
 
 // GET — get 2FA status
 export async function GET(req: NextRequest) {
@@ -45,7 +46,7 @@ export async function POST(req: NextRequest) {
 
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { id: true, email: true, totpSecret: true, totpEnabled: true },
+    select: { id: true, email: true, organizationId: true, totpSecret: true, totpEnabled: true },
   })
   if (!user) return NextResponse.json({ error: "User not found" }, { status: 404 })
 
@@ -146,8 +147,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "2FA is not enabled" }, { status: 400 })
     }
 
-    const isValid = verifySync({ token: code, secret: user.totpSecret }).valid
-    if (!isValid) {
+    const secret = user.totpSecret
+    const outcome = await trySecondFactor(user, req, () => verifySync({ token: code, secret }).valid)
+    if (outcome === "locked") return NextResponse.json(TOO_MANY_CODES, { status: 429 })
+    if (outcome === "wrong") {
       return NextResponse.json({ error: "Invalid code" }, { status: 400 })
     }
 
@@ -175,10 +178,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: true, data: { valid: true } })
     }
 
-    const isValid = verifySync({ token: code, secret: user.totpSecret }).valid
+    const secret = user.totpSecret
+    const outcome = await trySecondFactor(user, req, () => verifySync({ token: code, secret }).valid)
+    if (outcome === "locked") return NextResponse.json(TOO_MANY_CODES, { status: 429 })
     return NextResponse.json({
       success: true,
-      data: { valid: isValid },
+      data: { valid: outcome === "ok" },
     })
   }
 

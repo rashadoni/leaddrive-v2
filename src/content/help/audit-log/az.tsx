@@ -34,12 +34,12 @@ export default function AuditLogHelpAz() {
           Başlıqda qalxan ikonası ilə <HelpKey>Audit Jurnalı</HelpKey> adı, yanında jurnal turunu
           yenidən oynatmaq düyməsi, altında «Bütün sistem fəaliyyətinə baxın» izahı və bir sətirlik
           ipucu — «İstifadəçilər tərəfindən sistemdə edilən bütün dəyişikliklərin tarixçəsi» — durur.
-          Aşağıda axtarış sahəsi və beş sütunlu bir cədvəl gəlir. Cədvəl yüklənərkən qısa müddət{" "}
+          Aşağıda axtarış sahəsi və altı sütunlu bir cədvəl gəlir. Cədvəl yüklənərkən qısa müddət{" "}
           <HelpKey>Yüklənir...</HelpKey> mətni görünür.
         </p>
         <p>
           Cədvəlin sütunları: <strong>Tarix</strong>, <strong>Əməliyyat</strong>,{" "}
-          <strong>Obyekt</strong>, <strong>Ad</strong> və <strong>İstifadəçi</strong>. Hər sütun
+          <strong>Obyekt</strong>, <strong>Ad</strong>, <strong>İstifadəçi</strong> və <strong>IP ünvanı</strong>. Hər sütun
           başlığına basıb sıralaya bilərsiniz. Qeydlər ən yenidən ən köhnəyə doğru gəlir. Axtarış
           sahəsi <strong>Ad</strong> sütunu üzrə süzgəcdən keçirir.
         </p>
@@ -49,6 +49,7 @@ export default function AuditLogHelpAz() {
           <HelpDef term="Obyekt">Hadisənin hansı növ qeydə aid olduğu (məsələn lid, sövdələşmə, istifadəçi).</HelpDef>
           <HelpDef term="Ad">Təsirə məruz qalan konkret qeydin adı; ad yoxdursa boş qalır.</HelpDef>
           <HelpDef term="İstifadəçi">Hadisəni törədən istifadəçi. Hadisəni sistem özü törədibsə, burada <strong>Sistem</strong> yazılır.</HelpDef>
+          <HelpDef term="IP ünvanı">Sorğunun haradan gəldiyi. Uğursuz girişlərdə göstərilir: <strong>Uğursuz giriş</strong> — şifrə yanlışdır və ya belə e-poçt yoxdur, <strong>İkinci kod yanlışdır</strong> — şifrə düzdür, kod yox. Beş yanlış koddan sonra hesab 15 dəqiqə kod qəbul etmir.</HelpDef>
         </dl>
         <p>
           <strong>Əməliyyat</strong> nişanları əməliyyata görə rənglənir: silmə qırmızı, yeniləmə boz,
@@ -64,7 +65,7 @@ export default function AuditLogHelpAz() {
             cədvəlin yüklənməsini gözləyin.
           </p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Əvvəlcə qısa <HelpKey>Yüklənir...</HelpKey> mətni, sonra beş sütunlu cədvəl gəlir. Hər
+            Əvvəlcə qısa <HelpKey>Yüklənir...</HelpKey> mətni, sonra altı sütunlu cədvəl gəlir. Hər
             sətir bir hadisədir; ən yeni qeyd yuxarıda durur. Axtarış sahəsinin yanında neçə nəticə
             tapıldığını göstərən say (məsələn «50 nəticə») görünür.
           </HelpCallout>

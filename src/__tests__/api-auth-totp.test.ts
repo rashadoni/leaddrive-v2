@@ -8,12 +8,17 @@ vi.mock("@/lib/auth", () => ({
   auth: vi.fn(),
 }))
 
-vi.mock("@/lib/prisma", () => ({
-  prisma: {
+// The limit of wrong codes itself is proven on a real database: user-handover-inbox-postgres, «guessing at somebody's way in».
+vi.mock("@/lib/prisma", () => {
+  const prisma: Record<string, unknown> = {
     user: { findUnique: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
     account: { findMany: vi.fn(), findFirst: vi.fn(), count: vi.fn(), delete: vi.fn() },
-  },
-}))
+    auditLog: { count: vi.fn(async () => 0) },
+    $executeRaw: vi.fn(async () => 1),
+  }
+  prisma.$transaction = async (work: (tx: unknown) => unknown) => work(prisma)
+  return { prisma, logAudit: vi.fn(async () => undefined) }
+})
 
 vi.mock("@/lib/api-auth", () => ({
   getSession: vi.fn(),
