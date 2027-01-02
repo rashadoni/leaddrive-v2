@@ -23,6 +23,8 @@ export function isDemoRequestApiPath(pathname: string): boolean {
   return pathname === "/api/v1/public/demo-requests" || pathname === "/api/v1/demo-request"
     // The form's question about the company, asked while the VÖEN is typed (src/lib/access-gate).
     || pathname === "/api/v1/public/company-check"
+    // The free page «VÖEN yoxlama» (src/lib/access-gate/voen-page.ts).
+    || pathname === "/api/v1/public/voen-check"
 }
 
 function varyByOrigin(headers: Headers): void {
