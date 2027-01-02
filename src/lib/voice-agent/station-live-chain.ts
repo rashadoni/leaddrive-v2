@@ -13,9 +13,11 @@
  * `"phones": "all"` (owner, 2027-01-02: «включи для всех», «мы переезжаем») sends every call of the order line there,
  * the hidden numbers too; a list again, or no file, and the next call is as it was.
  *
- * No file, a file of another shape, a caller not listed, any failure: nothing
- * is added to the session and the call runs on Google exactly as before. The
- * station falls back to Google by itself when the service does not answer.
+ * No file, a file of another shape, a caller not listed: nothing is added to
+ * the session and the call runs on Google as before. A call that was sent to
+ * the service stays there: the station asks it again for a few seconds and then
+ * ends the call (owner, 2027-01-02: «прежнюю модель отключай»). The older model
+ * is turned on by hand only: the file is taken away, from the next call on.
  *
  * The secret stays here and at the service: the station is handed a pass for
  * this one call, valid as long as the longest call.

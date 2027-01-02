@@ -170,15 +170,25 @@ class TransportTests(unittest.TestCase):
     CHAIN = {"host": "voice.example.test", "port": 8444, "certSha256": "ab" * 32, "pass": CALL + ".1799999999." + "cd" * 32}
     LINE = {"enabled": True, "variant": "pharmacy_inbound_preview", "prompt": "Test rules", "opening": "Test greeting", "maxSeconds": 60}
 
-    def test_a_listed_call_opens_at_our_own_service_and_is_given_up_once(self):
+    def test_a_listed_call_opens_at_our_own_service_and_ends_when_it_is_gone(self):
         bridge = self.opened_with({**self.LINE, "liveChain": self.CHAIN})
         self.assertEqual(bridge.open()["prompt"], "Test rules")
         chain = bridge.live_chain()
         self.assertEqual((chain["host"], chain["port"], chain["cert"], chain["pass"]),
                          (self.CHAIN["host"], 8444, "ab" * 32, self.CHAIN["pass"]))
+        # Again at the service, then nobody: the older model is turned on by hand only.
+        for _ in range(2):
+            self.assertTrue(bridge.live_chain_refused())
+            self.assertIsNotNone(bridge.live_chain())
+            self.assertFalse(bridge.live_chain_lost())
         self.assertTrue(bridge.live_chain_refused())
         self.assertIsNone(bridge.live_chain())
+        self.assertTrue(bridge.live_chain_lost())
         self.assertFalse(bridge.live_chain_refused())
+        other = self.opened_with({**self.LINE, "liveChain": self.CHAIN})
+        other.open()
+        self.assertTrue(other.live_chain_refused(gone=True))
+        self.assertTrue(other.live_chain_lost())
 
     def test_a_service_named_wrongly_is_dropped_and_the_call_is_the_providers(self):
         for change in ({"host": "a/b"}, {"host": ""}, {"port": "8444"}, {"port": 80}, {"port": True}, {"certSha256": "ab"},
@@ -3202,11 +3212,12 @@ class SpeechRelayTests(unittest.TestCase):
         def tone(freq):
             return array.array("h", [int(12000 * math.sin(2 * math.pi * freq * i / 24000))
                                      for i in range(24000)]).tobytes()
-        for freq, low, high in [(300, 8300, 8600), (1000, 8300, 8600), (3000, 8000, 8600),
+        for freq, low, high in [(300, 4150, 4300), (1000, 4150, 4300), (3000, 4000, 4300),
                                 (4500, 0, 60), (6000, 0, 60), (9000, 0, 60)]:
             out, _ = bridge_module.zeytun_phone_band(tone(freq), None)
             self.assertEqual(len(out), 8000 * 2)
             self.assertTrue(low <= audioop.rms(out[400:], 2) <= high, freq)
+            # Half the level on purpose (ZEYTUN_VOICE_GAIN): at full scale its peaks were cut on the phone.
             # What the core did before: a 6 kHz tone reached the line whole, as 2 kHz.
         self.assertGreater(audioop.rms(audioop.ratecv(tone(6000), 2, 1, 24000, 8000, None)[0], 2), 8000)
 
@@ -5044,8 +5055,8 @@ class ResumeTests(unittest.TestCase):
                              if isinstance(node, ast.ClassDef) and node.name == "GeminiLiveSession")
         methods = [node for node in session_class.body if isinstance(node, ast.FunctionDef)
                    and node.name in ("_open_gemini_websocket", "_pharmacy_live_token", "_pharmacy_live_token_refused",
-                                     "_pharmacy_open_chain", "_pharmacy_live_chain", "_pharmacy_live_chain_refused")]
-        self.assertEqual(len(methods), 6)
+                                     "_pharmacy_open_chain", "_pharmacy_live_chain", "_pharmacy_live_chain_refused", "_pharmacy_live_chain_lost")]
+        self.assertEqual(len(methods), 7)
         opened, logged, refuse = [], [], []
 
         class Socket:
@@ -5055,7 +5066,7 @@ class ResumeTests(unittest.TestCase):
                     raise OSError("handshake refused")
 
         import urllib.parse
-        scope = {"time": time, "urllib": urllib, "RealtimeWebSocket": Socket, "GEMINI_KEY": "station key/+",
+        scope = {"time": time, "ZEYTUN_CHAIN_WAIT_SECONDS": 0.6, "urllib": urllib, "RealtimeWebSocket": Socket, "GEMINI_KEY": "station key/+",
                  "GEMINI_LIVE_SETUP_TIMEOUT_SECONDS": 5.0,
                  "latency": lambda event, call_id, **fields: logged.append((event, fields))}
         exec(compile(ast.Module(body=methods, type_ignores=[]), "isolated-live-open", "exec"), scope)
@@ -5107,6 +5118,19 @@ class ResumeTests(unittest.TestCase):
         with self.assertRaises(OSError):
             session._open_gemini_websocket()
         self.assertEqual(opened, [on_key])
+
+        # A call of our own service that does not take it: two tries there, and never the provider.
+        session.pharmacy_bridge = bridge_module.ZeytunInboundBridge(URL, "t" * 48, CALL,
+            lambda body: {**TransportTests.LINE, "liveChain": TransportTests.CHAIN}, lambda: 100)
+        session.pharmacy_bridge.open()
+        scope.update(ZEYTUN_CHAIN_OPEN_SECONDS=1.5, ZEYTUN_CHAIN_WAIT_SECONDS=0.6, zeytun_watch_chain=lambda ws: ws, RealtimeWebSocket=lambda host, path, *a, **k: Dead(host, path),
+                     time=SimpleNamespace(monotonic=time.monotonic, sleep=lambda seconds: time.sleep(0.12)))
+        del opened[:]
+        for _ in range(2):
+            with self.assertRaises(RuntimeError):
+                session._open_gemini_websocket()
+        self.assertGreaterEqual(len(opened), 2)
+        self.assertEqual(set(opened), {("voice.example.test", "/live")})
 
     @unittest.skipUnless(os.environ.get("ZEYTUN_INSPECTED_CORE"), "private inspected core is not available in CI")
     def test_the_patched_core_resumes_the_dropped_session_and_continues_the_turn(self):
@@ -5606,9 +5630,11 @@ class ArtifactTests(unittest.TestCase):
             "min(GEMINI_LIVE_FRESH_RECOVERY_MAX_PHASE_SECONDS, GEMINI_LIVE_FRESH_RECOVERY_FIRST_AUDIO_TIMEOUT_SECONDS)",
             "min(GEMINI_LIVE_FRESH_RECOVERY_MAX_PHASE_SECONDS, 5.0 if self.pharmacy_preview else GEMINI_LIVE_FRESH_RECOVERY_FIRST_AUDIO_TIMEOUT_SECONDS)", 1)
         self.assertEqual(recover.count("5.0 if self.pharmacy_preview"), 2)
-        # Owner, 2026-12-31: a session of our own voice service that fell silent is replaced at the provider.
+        # A session of our own voice service is replaced there (owner, 2027-01-02), without the old one's handle.
         opening = re.search(r"^( *)replacement = self\._open_gemini_websocket\(", recover, re.M)
-        recover = recover[:opening.start()] + opening[1] + "self._pharmacy_live_chain_refused('silent')\n" + recover[opening.start():]
+        recover = recover[:opening.start()] + "".join(opening[1] + line + "\n" for line in (
+            "if self._pharmacy_live_chain():", "    with self.state_lock:", "        self.resumption_handle = None",
+            "        self.resumption_currently_available = False")) + recover[opening.start():]
         # 2027-01-01: a listed call whose session has to be replaced goes on with the older model.
         recover = recover.replace("    self._announce_recovery()\n", "    self._announce_recovery()\n"
                                   "    if self._pharmacy_new_model():\n        self._pharmacy_fall_back(error_type)\n", 1)
@@ -5681,7 +5707,7 @@ class ArtifactTests(unittest.TestCase):
             "_pharmacy_note_audio", "_pharmacy_release_unanswered_boundary",
             "_pharmacy_farewell_wait", "_pharmacy_reopen_after_closing", "_pharmacy_decide_after_closing",
             "_pharmacy_reopen_closing", "_pharmacy_closing_overdue",
-            "_pharmacy_live_chain", "_pharmacy_live_chain_refused", "_pharmacy_open_chain",
+            "_pharmacy_live_chain", "_pharmacy_live_chain_refused", "_pharmacy_live_chain_lost", "_pharmacy_open_chain",
             "_pharmacy_new_model", "_pharmacy_fall_back", "_pharmacy_expect_provider", "_pharmacy_heard_provider",
             "_pharmacy_stalled"})
         # A lookup or save the model calls after an interruption is progress,
