@@ -57987,19 +57987,46 @@
       "emasRight": "ƏMAS düzdür",
       "usRight": "LeadDrive düzdür",
       "usThen": "Kart dəyişmir. ƏMAS-da düzəltmək siyahıya düşür",
+      "title": {
+        "left": "{name}: işdən çıxıb?",
+        "missing": "{name}: müqavilə niyə ƏMAS-da yoxdur?",
+        "who": "{name}: eyni adamdır?",
+        "pay": "{name}: əmək haqqı nə qədərdir?",
+        "position": "{name}: hansı vəzifədədir?",
+        "leave": "{name}: ildə neçə gün məzuniyyəti var?",
+        "hired": "{name}: nə vaxtdan işləyir?"
+      },
+      "hint": {
+        "left": "LeadDrive-da {day} tarixində çıxıb, ƏMAS-da müqaviləsi hələ qüvvədədir. Xitam əmri ƏMAS-da imzalanmayıbsa, müqavilə davam edir.",
+        "missing": "LeadDrive-da işləyir ({day}), amma faylda yoxdur.",
+        "who": "Ad oxşardır, amma LeadDrive-da FİN yoxdur. ƏMAS-da: {what}.",
+        "pay": "İki yerdə iki məbləğ yazılıb.",
+        "position": "Vəzifə dəyişibsə, dəyişiklik ƏMAS-da imzalanandan sonra qüvvəyə minir.",
+        "leave": "Qalıq günlər bu rəqəmdən hesablanır.",
+        "hired": "Staj və məzuniyyət bu tarixdən hesablanır."
+      },
+      "short": {
+        "left": "Çıxıb, müqaviləsi açıqdır",
+        "missing": "ƏMAS-da müqaviləsi yoxdur",
+        "who": "Eyni adamdır?",
+        "pay": "Əmək haqqı fərqlidir",
+        "position": "Vəzifəsi fərqlidir",
+        "leave": "Məzuniyyət günləri fərqlidir",
+        "hired": "İşə başlama tarixi fərqlidir"
+      },
       "left": {
-        "title": "{name}: işdən çıxıb?",
-        "hint": "LeadDrive-da {day} tarixində çıxıb, ƏMAS-da müqaviləsi hələ qüvvədədir. Xitam əmri ƏMAS-da imzalanmayıbsa, müqavilə davam edir.",
-        "short": "Çıxıb, müqaviləsi açıqdır",
         "us": "Bəli, çıxıb",
         "usThen": "ƏMAS-da xitam əmrini imzalamaq siyahıya düşür",
-        "emas": "Yox, işləyir",
-        "emasThen": "Kartını açıb işə qaytarmaq siyahıya düşür"
+        "emas": "Yox, işləyir"
+      },
+      "emasThen": {
+        "left": "Kartını açıb işə qaytarmaq siyahıya düşür",
+        "pay": "Kartda bu məbləğ yazılır",
+        "position": "Kartda bu vəzifə yazılır",
+        "leave": "Kartda yazılır, qalıq yenidən hesablanır",
+        "hired": "Tarixi kartda düzəltmək siyahıya düşür"
       },
       "missing": {
-        "title": "{name}: müqavilə niyə ƏMAS-da yoxdur?",
-        "hint": "LeadDrive-da işləyir ({day}), amma faylda yoxdur.",
-        "short": "ƏMAS-da müqaviləsi yoxdur",
         "usOver": "Hələ bağlanmayıb",
         "us": "Müqavilə lazımdır",
         "usThen": "ƏMAS-da müqavilə bağlamaq siyahıya düşür",
@@ -58008,9 +58035,6 @@
         "outsideThen": "Yadda saxlanır, bir də soruşulmur"
       },
       "who": {
-        "title": "{name}: eyni adamdır?",
-        "hint": "Ad oxşardır, amma LeadDrive-da FİN yoxdur. ƏMAS-da: {what}.",
-        "short": "Eyni adamdır?",
         "same": "Eyni adamdır",
         "sameThen": "LeadDrive-da: {what}. FİN kartına yazılır",
         "other": "Başqa adamdır",
@@ -58018,30 +58042,8 @@
         "otherThen": "Yeni əməkdaş kimi əlavə olunur"
       },
       "pay": {
-        "title": "{name}: əmək haqqı nə qədərdir?",
-        "hint": "İki yerdə iki məbləğ yazılıb.",
-        "short": "Əmək haqqı fərqlidir",
-        "emasThen": "Kartda bu məbləğ yazılır",
         "from": "Nə vaxtdan?",
         "fromHint": "Faylda bu tarix yoxdur, maaş hesablanması üçün lazımdır."
-      },
-      "position": {
-        "title": "{name}: hansı vəzifədədir?",
-        "hint": "Vəzifə dəyişibsə, dəyişiklik ƏMAS-da imzalanandan sonra qüvvəyə minir.",
-        "short": "Vəzifəsi fərqlidir",
-        "emasThen": "Kartda bu vəzifə yazılır"
-      },
-      "leave": {
-        "title": "{name}: ildə neçə gün məzuniyyəti var?",
-        "hint": "Qalıq günlər bu rəqəmdən hesablanır.",
-        "short": "Məzuniyyət günləri fərqlidir",
-        "emasThen": "Kartda yazılır, qalıq yenidən hesablanır"
-      },
-      "hired": {
-        "title": "{name}: nə vaxtdan işləyir?",
-        "hint": "Staj və məzuniyyət bu tarixdən hesablanır.",
-        "short": "İşə başlama tarixi fərqlidir",
-        "emasThen": "Tarixi kartda düzəltmək siyahıya düşür"
       }
     },
     "result": {

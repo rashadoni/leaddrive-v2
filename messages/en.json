@@ -57991,19 +57991,46 @@
       "emasRight": "ƏMAS is right",
       "usRight": "LeadDrive is right",
       "usThen": "The card stays. Correcting ƏMAS goes on the list",
+      "title": {
+        "left": "{name}: no longer works?",
+        "missing": "{name}: why is there no contract in ƏMAS?",
+        "who": "{name}: the same person?",
+        "pay": "{name}: what is the salary?",
+        "position": "{name}: what is the position?",
+        "leave": "{name}: how many days of leave a year?",
+        "hired": "{name}: working since when?"
+      },
+      "hint": {
+        "left": "In LeadDrive they left on {day}, but the contract is still in force in ƏMAS. Until the order ending it is signed there, it goes on.",
+        "missing": "Works in LeadDrive ({day}), but is not in the file.",
+        "who": "The name is alike, but LeadDrive has no FİN. In ƏMAS: {what}.",
+        "pay": "Two places say two different sums.",
+        "position": "If the position changed, the change is in force once signed in ƏMAS.",
+        "leave": "What is left is counted from this number.",
+        "hired": "Service and leave are counted from this day."
+      },
+      "short": {
+        "left": "Left, the contract is open",
+        "missing": "No contract in ƏMAS",
+        "who": "The same person?",
+        "pay": "The salary differs",
+        "position": "The position differs",
+        "leave": "The days of leave differ",
+        "hired": "The first working day differs"
+      },
       "left": {
-        "title": "{name}: no longer works?",
-        "hint": "In LeadDrive they left on {day}, but the contract is still in force in ƏMAS. Until the order ending it is signed there, it goes on.",
-        "short": "Left, the contract is open",
         "us": "Yes, left",
         "usThen": "Signing the end in ƏMAS goes on the list",
-        "emas": "No, still works",
-        "emasThen": "Opening the card and taking them back goes on the list"
+        "emas": "No, still works"
+      },
+      "emasThen": {
+        "left": "Opening the card and taking them back goes on the list",
+        "pay": "The card takes this sum",
+        "position": "The card takes this position",
+        "leave": "Goes on the card, what is left is recounted",
+        "hired": "Correcting the day on the card goes on the list"
       },
       "missing": {
-        "title": "{name}: why is there no contract in ƏMAS?",
-        "hint": "Works in LeadDrive ({day}), but is not in the file.",
-        "short": "No contract in ƏMAS",
         "usOver": "Not made yet",
         "us": "A contract is needed",
         "usThen": "Making it in ƏMAS goes on the list",
@@ -58012,9 +58039,6 @@
         "outsideThen": "Remembered, not asked again"
       },
       "who": {
-        "title": "{name}: the same person?",
-        "hint": "The name is alike, but LeadDrive has no FİN. In ƏMAS: {what}.",
-        "short": "The same person?",
         "same": "The same person",
         "sameThen": "In LeadDrive: {what}. The FİN goes on the card",
         "other": "Another person",
@@ -58022,30 +58046,8 @@
         "otherThen": "Added as a new employee"
       },
       "pay": {
-        "title": "{name}: what is the salary?",
-        "hint": "Two places say two different sums.",
-        "short": "The salary differs",
-        "emasThen": "The card takes this sum",
         "from": "From which day?",
         "fromHint": "The file does not say, and the payroll needs it."
-      },
-      "position": {
-        "title": "{name}: what is the position?",
-        "hint": "If the position changed, the change is in force once signed in ƏMAS.",
-        "short": "The position differs",
-        "emasThen": "The card takes this position"
-      },
-      "leave": {
-        "title": "{name}: how many days of leave a year?",
-        "hint": "What is left is counted from this number.",
-        "short": "The days of leave differ",
-        "emasThen": "Goes on the card, what is left is recounted"
-      },
-      "hired": {
-        "title": "{name}: working since when?",
-        "hint": "Service and leave are counted from this day.",
-        "short": "The first working day differs",
-        "emasThen": "Correcting the day on the card goes on the list"
       }
     },
     "result": {

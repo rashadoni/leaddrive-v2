@@ -73,6 +73,8 @@ pgDescribe("Personnel → «ƏMAS-dan gətir» on real PostgreSQL", () => {
     if (bytes) form.set("file", new File([new Uint8Array(bytes)], name))
     return json(await route.POST(new NextRequest(URL_, { method: "POST", body: form }), { params: Promise.resolve({}) }))
   }
+  /** The clock of this file stands still: two presses a moment apart must not share their time, or «the latest» is a toss. */
+  const newCheck = () => { vi.setSystemTime(Date.now() + 1000); return randomUUID() }
   const preview = async (bytes: Buffer, links = {}) => (await send({ action: "preview", links: JSON.stringify(links) }, bytes)).body.data as EmasPreview
   const apply = async (bytes: Buffer, check: string, items: EmasApplyItem[], links = {}) => send({ action: "apply", check, links: JSON.stringify(links), items: JSON.stringify(items) }, bytes)
   const results = async (...args: Parameters<typeof apply>) => (await apply(...args)).body.data.results as EmasApplyResult[]
@@ -156,7 +158,7 @@ pgDescribe("Personnel → «ƏMAS-dan gətir» on real PostgreSQL", () => {
     admin()
     const book = await emasBook([RAUF, { "FİN": "3CCCC33", "Tam adı": "YENİYEV SƏBUHİ ƏLİ OĞLU", ssn: "9876543210123", "Doğum tarixi": "05.05.1995", "İşçinin aylıq əmək haqqı": "900,50", "Vəzifənin adı": "Anbardar", "Struktur bölmə": "Anbar", "İşçinin işə başlama tarixi": "15.06.2025", "Müqavilənin bağlanma tarixi": "14.06.2025", "Müqavilənin bitmə tarixi": "14.06.2030", "Sənədin nömrəsi": "ƏM-3", "İş rejimi": "Tam iş vaxtı", "İş yeri: əsas və ya əlavə": "Əsas iş yeri", "Məzuniyyət günlərinin sayı (Ümumi)": 30, "Əlavə məzuniyyət günlərinin sayı": 9 },
       { "FİN": "4DDDD44", "Tam adı": "ADAŞLI KAMRAN VƏLİ OĞLU" }])
-    const plan = await preview(book), check = randomUUID()
+    const plan = await preview(book), check = newCheck()
     expect(plan.cases.filter((one) => one.group === "new").map((one) => [one.id, one.name, one.namesake])).toEqual([["r3", "Səbuhi Yeniyev", false], ["r4", "Kamran Adaşlı", true]])
     expect(await results(book, check, [item(plan, "r3", { phone: "12" })])).toEqual([{ id: "r3", outcome: "FAILED", code: "MTM_ATTENDANCE_EMPLOYEE_PHONE_INVALID" }])
     expect(await results(book, check, [item(plan, "r3"), { id: "r4", key: "0".repeat(32) }])).toEqual([{ id: "r3", outcome: "WRITTEN" }, { id: "r4", outcome: "CHANGED" }])
@@ -175,7 +177,7 @@ pgDescribe("Personnel → «ƏMAS-dan gətir» on real PostgreSQL", () => {
   it("writes what HR settled, lists the rest, and takes it back for ten minutes", async () => {
     admin()
     const book = await emasBook([{ ...RAUF, "İşçinin aylıq əmək haqqı": 1200, "Vəzifənin adı": "Baş kassir", "Məzuniyyət günlərinin sayı (Ümumi)": 25, "Əlavə məzuniyyət günlərinin sayı": 4, ssn: "111" }, { "FİN": "2BBBB22", "Tam adı": "SINAQLI LALƏ", "Doğum tarixi": "03.03.1993", "İşçinin işə başlama tarixi": "01.02.2026", "Vəzifənin adı": "Satıcı" }])
-    const plan = await preview(book), check = randomUUID()
+    const plan = await preview(book), check = newCheck()
     expect(plan.cases.find((one) => one.id === "r2")!.questions.map((one) => one.kind)).toEqual(["pay", "position", "leave"])
     const rauf = item(plan, "r2", { answers: { pay: "emas", position: "emas", leave: "emas" } })
     // A salary without its day is refused before anything else of it is written.
@@ -212,7 +214,7 @@ pgDescribe("Personnel → «ƏMAS-dan gətir» on real PostgreSQL", () => {
 
   it("leaves what was changed since, and is late after ten minutes", async () => {
     admin()
-    const book = await emasBook([{ ...RAUF, "Vəzifənin adı": "Müdir" }]), plan = await preview(book), first = randomUUID(), second = randomUUID(), answers = { position: "emas" as const }
+    const book = await emasBook([{ ...RAUF, "Vəzifənin adı": "Müdir" }]), plan = await preview(book), first = newCheck(), second = newCheck(), answers = { position: "emas" as const }
     await results(book, first, [item(plan, "r2", { answers })])
     await bypass(() => prisma.mtmAgent.update({ where: { id: "ems-rauf" }, data: { position: "Direktor" } }))
     // The blanks filled in the personal file go back; the position, changed by hand meanwhile, stays.
