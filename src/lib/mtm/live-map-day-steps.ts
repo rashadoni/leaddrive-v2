@@ -65,10 +65,13 @@ export function liveMapDaySteps(
   executions: readonly MtmRoutePointExecution[],
   nowMs: number,
   toleranceMinutes: number = MTM_ROUTE_TIMING_TOLERANCE_MINUTES,
+  /** The next stop as the server reads it; the first one waiting when it did not say. */
+  nextPointId: string | null = null,
 ): LiveMapDayStep[] {
   const ordered = [...points].sort((left, right) => left.orderIndex - right.orderIndex)
   const facts = new Map(executions.map((fact) => [fact.pointId, fact]))
   let nextTaken = false
+  const named = nextPointId != null && ordered.some((point) => point.id === nextPointId && point.status === "PENDING")
   return ordered.map((point, index) => {
     const fact = facts.get(point.id)
     // A visit that is open is open: the agent is there now, whatever the stop's own status says.
@@ -77,7 +80,7 @@ export function liveMapDaySteps(
     if (point.status === "SKIPPED") state = "SKIPPED"
     else if (inVisit) state = "IN_VISIT"
     else if (point.status === "VISITED" || fact?.checkInAt) state = "VISITED"
-    else if (!nextTaken) {
+    else if (named ? point.id === nextPointId : !nextTaken) {
       state = "NEXT"
       nextTaken = true
     } else state = "PLANNED"

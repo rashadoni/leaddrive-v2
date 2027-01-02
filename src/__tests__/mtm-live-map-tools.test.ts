@@ -306,8 +306,8 @@ describe("«who is nearest» — the distance to the point picked on the map", (
       // Beside the map: name, status, distance. The signal waits for the wide table.
       expect(cell("near", "distance")?.className).not.toContain("hidden")
       expect(cell("near", "signal")?.className).toContain("hidden @2xl:block")
-      // The distance heading carries a sort arrow by default: it gets the room for it.
-      expect((container.querySelector('[data-testid="live-map-roster"]') as HTMLElement).style.getPropertyValue("--roster-narrow")).toBe("2.25rem minmax(0,1.4fr) minmax(0,1fr) 6.5rem")
+      // Beside the map a person is three lines; the distance stands in the last of them.
+      expect((container.querySelector('[data-testid="live-map-roster"]') as HTMLElement).style.getPropertyValue("--roster-narrow")).toBe("2.5rem minmax(0,1fr) auto")
       expect((container.querySelector('[data-testid="roster-column-distance"]') as HTMLElement).textContent).toBe("До точки")
       expect((container.querySelector('[data-testid="roster-column-distance"]') as HTMLElement).closest('[role="columnheader"]')?.getAttribute("aria-sort")).toBe("ascending")
     })
@@ -597,7 +597,7 @@ describe("the wiring of the tools", () => {
   })
 
   it("gives the map the whole screen through the browser's own full screen, on the map's frame", () => {
-    expect(page).toContain('<div ref={mapFrameRef} data-testid="mtm-map-frame" className="relative isolate order-1')
+    expect(page).toContain('<div ref={mapFrameRef} data-testid="mtm-map-frame" className={`relative isolate order-1')
     expect(page).toContain("void mapFrameRef.current?.requestFullscreen?.()?.catch?.(() => undefined)")
     expect(page).toContain('document.addEventListener("fullscreenchange", onChange)')
   })

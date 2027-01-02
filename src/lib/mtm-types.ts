@@ -77,7 +77,22 @@ export interface LiveMapAgent {
   routeCompletion?: number
 }
 
+/** The next stop of an employee's day, as the live map is told it. */
+export interface MtmLiveNextStop {
+  pointId: string
+  routeId: string
+  customerName: string | null
+  plannedTime: string | null
+  /** When he arrives by the roads; null when the roads gave no answer or he is not on his way. */
+  arrivesAt: string | null
+  metersLeft: number | null
+  /** Minutes past the planned time, beyond the tolerance. A stop without a planned time is never late. */
+  lateMinutes: number | null
+}
+
 export interface MtmDashboardAgent extends Omit<LiveMapAgent, "latitude" | "longitude" | "recordedAt" | "freshness"> {
+  /** The number to call him on: the work one, else the card's. Given to a person at a browser only. */
+  phone?: string | null
   fieldStatus: string
   routeCompletion: number
   freshness: MtmGpsFreshness
@@ -109,8 +124,14 @@ export interface MtmDashboardAgent extends Omit<LiveMapAgent, "latitude" | "long
   workdayCompletedAt?: string | null
   /** When the visit the agent is in was opened — it may be an earlier day. Only with CHECKED_IN. */
   openVisitSince?: string | null
-  /** Since when he has not moved, outside a visit. Only with STOPPED, and only where tracking was unbroken. */
+  /** At whom that visit is. Only with CHECKED_IN. */
+  openVisitCustomer?: string | null
+  /** Since when he has not moved, outside a visit. With STOPPED, or LATE while standing; only where tracking was unbroken. */
   stationarySince?: string | null
+  /** With LATE: the route was not begun in time, or the next stop is reached later than planned. */
+  lateReason?: "NOT_STARTED" | "NEXT_STOP" | null
+  /** Where he goes next (src/lib/mtm/live-next-stop.ts). Null — nothing is left today. */
+  nextStop?: MtmLiveNextStop | null
   /** Stops visited and stops in all of today's routes that count; 0 of 0 = no route. */
   routeVisited?: number
   routeTotal?: number
@@ -370,6 +391,10 @@ export function presentMtmDashboardAgent(
     freshness,
     fieldStatus: freshness === "STALE" || freshness === "NO_LOCATION" ? "OFFLINE" : agent.fieldStatus,
     ...(agent.stationarySince && forgetStanding ? { stationarySince: null } : {}),
+    // When he arrives was counted from a place that is no longer live: the next
+    // stop stays named, the time and «gecikəcək» go with the position.
+    ...(agent.nextStop && !isLiveMapAgentPositionVisible(freshness, agent.workdayState)
+      ? { nextStop: { ...agent.nextStop, arrivesAt: null, metersLeft: null, lateMinutes: null } } : {}),
   }
 }
 

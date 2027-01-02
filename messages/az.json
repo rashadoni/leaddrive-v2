@@ -21745,6 +21745,32 @@
     "distanceDetail": "Müştəridən {distance} (icazə {radius})"
   },
   "mtmMap": {
+    "next": {
+      "lateBy": "{minutes} dəq gecikəcək",
+      "visits": "{done} / {total} vizit",
+      "arrives": "Təxminən {time} çatacaq",
+      "left": "Bu gün üçün nöqtə qalmayıb"
+    },
+    "panel": {
+      "arrives": "Növbəti müştəriyə çatacaq",
+      "arrivesHint": "İndi olduğu yerdən yollarla hesablanır. Beş dəqiqəyə qədər yuxarı yuvarlaqlaşdırılır, müştəri də eyni vaxtı görür.",
+      "roadLeft": "Yol qalıb",
+      "roadLeftHint": "İndi olduğu yerdən günün qalan bütün nöqtələrinədək küçələrlə.",
+      "visits": "Vizit edilib",
+      "visitsHint": "Edilmiş vizitlər və bugünkü marşrutların bütün vizitləri.",
+      "battery": "Telefonun batareyası",
+      "inVisit": "Vizit gedir",
+      "inVisitHint": "Bu müştəridə «Gəldim» düyməsini basandan keçən vaxt.",
+      "goingTo": "Növbəti: {name}",
+      "at": "İndi buradadır: {name}",
+      "allDone": "Bu günün bütün vizitləri edilib",
+      "noNext": "Bu gün üçün növbəti nöqtə yoxdur",
+      "call": "Zəng et",
+      "more": "Daha çox",
+      "less": "Yığ",
+      "close": "Bağla",
+      "done": "Edilib"
+    },
     "movement": {
       "DRIVE": "maşınla",
       "WALK": "piyada",
@@ -21775,7 +21801,7 @@
       "chipOnRoad": "Yalnız hərəkətdə olanlar: son 5 dəqiqədə telefon hərəkət bildirib və ya 50 m-dən çox yer dəyişib.",
       "chipStopped": "Yalnız tətbiqi əlaqədə olan, amma son 5 dəqiqə bir yerdə (50 m daxilində) duranlar.",
       "chipRouteFinished": "Yalnız bu günkü marşrutu bitirənlər: bütün nöqtələrə baş çəkilib və ya marşrut bağlanıb.",
-      "chipLate": "Yalnız bu günkü marşrutu başlamayanlar, halbuki MTM ayarlarındakı gecikmə saatı artıq keçib.",
+      "chipLate": "MTM ayarlarındakı gecikmə saatı keçsə də bugünkü marşruta başlamayanlar və növbəti müştəriyə plandan 15 dəqiqədən çox gec çatacaq olanlar.",
       "chipOffline": "Yalnız canlı siqnalı olmayanlar: koordinat {minutes} dəqiqədən köhnədir, heç gəlməyib və ya tətbiq əlaqədə deyil.",
       "agents": "Server giriş zonanızdan neçə əməkdaş göndərib — siyahının filtrlərindən əvvəl.",
       "appPresence": "«{online}» — tətbiq son {minutes} dəqiqədə serverlə əlaqə saxlayıb. Bu, GPS-ə yox, tətbiqin özünə aiddir.",
@@ -21827,7 +21853,6 @@
       "recordedAt": "Telefonun xəritədəki nişanın dayandığı koordinatı yazdığı vaxt.",
       "routeCompletion": "Bu günkü marşrutun icrası: baş çəkilən nöqtələrin günün bütün nöqtələrinə nisbəti.",
       "accuracy": "GPS dəqiqliyi: əməkdaş bu nöqtədən {meters} m-ə qədər aralıda ola bilər — telefonun öz qiymətləndirməsi.",
-      "eta": "Marşrutun növbəti nöqtəsinə təxminən nə qədər yol: indiki sürətlə düz xətt üzrə məsafə, dayanıbsa — 30 km/saat ilə.",
       "historyToday": "Bu gün harada olub: xəritədə yolu, dayanmaları və vizitləri saatı ilə.",
       "onlyThis": "Qalanların hamısını xəritədən gizlət. Onları qaytarmaq üçün — siyahının üstündə «{all}» və ya «{layers}» bölməsində «{showAll}».",
       "alerts": "Onun xəbərdarlıqları: xəbərdarlıqlar bölməsi artıq ona görə seçilmiş açılacaq.",

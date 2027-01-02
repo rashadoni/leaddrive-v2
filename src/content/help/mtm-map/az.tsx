@@ -23,16 +23,16 @@ export default function MtmmapHelpAz() {
 
       <HelpSection title="Səhifəni bir baxışda anlayın">
         <p>
-          Başlıqda iki aydın rejim — <HelpKey>İndi</HelpKey> və <HelpKey>Tarixçə</HelpKey> — həmçinin
-          son yenilənmə vaxtı və <HelpKey>Yenilə</HelpKey> düyməsi var. Aşağıdakı qısa xülasə
-          komandanın cari GPS vəziyyətlərini göstərir. Əsas iş sahəsi əməkdaş siyahısı və xəritədir.
+          Solda əməkdaşların siyahısı, sağda xəritədir. Hər sətirdə heç nə basmadan görünür: əməkdaş nə edir, kimə gedir, orada saat
+          neçədə olacaq və neçə vizit edib. Vaxt yollarla hesablanır. Siyahının üstündə <HelpKey>İndi</HelpKey> və{" "}
+          <HelpKey>Tarixçə</HelpKey>, axtarış və sayı ilə birlikdə vəziyyətlər var. Vəziyyətə basın, yalnız onlar qalacaq.
         </p>
         <dl className="rounded-md border p-3">
           <HelpDef term="Aktual">Yalnız serverin qəbul etdiyi yeni koordinat. Cari yer kimi göstərilir.</HelpDef>
           <HelpDef term="Son məlum">Real yaşı göstərilən gecikmiş koordinat. Heç vaxt aktual kimi təqdim edilmir.</HelpDef>
           <HelpDef term="GPS yoxdur">Əməkdaş siyahıda qalır, amma xəritə üçün qəbul edilən koordinat yoxdur.</HelpDef>
           <HelpDef term="Tarixçə">Açıq şəkildə tələb etdiyiniz, seçilmiş tarixə aid GPS izi.</HelpDef>
-          <HelpDef term="ETA">Seçilmiş əməkdaşın növbəti plan dayanacağına təxmini çatma vaxtı.</HelpDef>
+          <HelpDef term="Gecikir">Marşrut ayarlardakı saata qədər başlanmayıb və ya növbəti müştəriyə plandan 15 dəqiqədən çox gec çatacaq. Planda vaxtı olmayan nöqtə gecikmiş sayılmır.</HelpDef>
         </dl>
       </HelpSection>
 
@@ -48,11 +48,12 @@ export default function MtmmapHelpAz() {
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
-          <p>Siyahıdan bir əməkdaş seçin.</p>
+          <p>Əməkdaşa siyahıda və ya xəritədə basın.</p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">
-            Xəritə əməkdaşın qəbul edilən cari koordinatına fokuslanır. Məlumat varsa, bu günün plan
-            marşrutu, nömrələnmiş dayanacaqlar və ETA göstərilir. Əməkdaş seçimi onun tam hərəkət
-            tarixçəsini yükləmir.
+            Xəritənin altında onun günü açılır: növbəti müştəriyə nə vaxt çatacaq, nə qədər yol qalıb, neçə vizit edilib və bütün
+            nöqtələr ardıcıllıqla. Xəritədə tünd xətt qalan yoldur, solğun xətt keçdiyi yol.{" "}
+            <HelpKey>Daha çox</HelpKey> günün hadisələrini, telefonunu və keçidləri açır, <HelpKey>Zəng et</HelpKey> ona zəng edir. Fasilədə
+            yeri və çatma vaxtı göstərilmir.
           </HelpCallout>
         </HelpStep>
       </HelpSection>
@@ -74,11 +75,11 @@ export default function MtmmapHelpAz() {
         </HelpStep>
       </HelpSection>
 
-      <HelpSection title="Əlavə alətlər">
+      <HelpSection title="Xəritədəki düymələr">
         <p>
-          <HelpKey>Əlavə alətlər</HelpKey> bloku xəritəni sadə saxlamaq üçün ilkin olaraq bağlıdır.
-          Yalnız <HelpKey>Geozona</HelpKey>, <HelpKey>İstilik xəritəsi</HelpKey> və ya son hadisələr
-          lazım olduqda açın. Bloku bağlamaq koordinatları və cari seçimi dəyişmir.
+          <HelpKey>Laylar</HelpKey> müştəriləri, öz zonalarınızı, adları və izi açır. <HelpKey>Ünvan və ya nöqtə</HelpKey> kimin daha yaxın
+          olduğunu göstərir, <HelpKey>Xətkeş</HelpKey> məsafəni ölçür, <HelpKey>Tam ekran</HelpKey> xəritəni böyüdür. Siyahının üstündəki{" "}
+          <HelpKey>Cədvəl</HelpKey> onu bütün sütunları olan geniş cədvələ çevirir.
         </p>
       </HelpSection>
 

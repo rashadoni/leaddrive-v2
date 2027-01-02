@@ -23,16 +23,17 @@ export default function MtmmapHelpEn() {
 
       <HelpSection title="Understand the page at a glance">
         <p>
-          The header has two clear modes — <HelpKey>Live</HelpKey> and <HelpKey>History</HelpKey> —
-          plus the last update time and <HelpKey>Refresh</HelpKey>. Below it, a compact summary shows
-          the team's current GPS states. The employee list and map are the main work area.
+          The employees are on the left, the map is on the right. Each row says without a press what the person is doing, whom he is going
+          to, when he will be there and how many visits are done. The time is counted along the roads. Above the list are{" "}
+          <HelpKey>Live</HelpKey> and <HelpKey>History</HelpKey>, the search, and the statuses with how many people are in each. Press a status to
+          keep only them.
         </p>
         <dl className="rounded-md border p-3">
           <HelpDef term="Live">Only a recent, server-accepted coordinate. Shown as a current location.</HelpDef>
           <HelpDef term="Last known">A delayed coordinate with its real age. It is never presented as live.</HelpDef>
           <HelpDef term="No GPS">The employee remains in the list, but there is no admissible map coordinate.</HelpDef>
           <HelpDef term="History">A date-specific GPS trail that you request explicitly.</HelpDef>
-          <HelpDef term="ETA">Estimated arrival at the selected employee's next planned stop.</HelpDef>
+          <HelpDef term="Late">The route was not started by the hour in the settings, or the next customer will be reached more than 15 minutes later than planned. A stop with no planned time is never late.</HelpDef>
         </dl>
       </HelpSection>
 
@@ -48,11 +49,12 @@ export default function MtmmapHelpEn() {
           </HelpCallout>
         </HelpStep>
         <HelpStep n={2}>
-          <p>Choose an employee in the list.</p>
+          <p>Press an employee in the list or on the map.</p>
           <HelpCallout kind="see" label="What you'll see">
-            The map focuses the employee's current admissible coordinate. Today's planned route,
-            numbered stops and ETA appear when that data exists. Selecting an employee does not load
-            their full movement history.
+            His day opens under the map: when he is at the next customer, how much road is left, how many visits are done and all the
+            stops in order. On the map the dark line is the way ahead, the pale one is behind him.{" "}
+            <HelpKey>More</HelpKey> opens the day&apos;s events, his phone and links; <HelpKey>Call</HelpKey> rings him. On a break neither his place nor
+            an arrival time is shown.
           </HelpCallout>
         </HelpStep>
       </HelpSection>
@@ -74,11 +76,11 @@ export default function MtmmapHelpEn() {
         </HelpStep>
       </HelpSection>
 
-      <HelpSection title="Additional tools">
+      <HelpSection title="Buttons on the map">
         <p>
-          <HelpKey>Additional tools</HelpKey> is closed by default so the main map stays simple. Open
-          it only when you need <HelpKey>Geofence</HelpKey>, <HelpKey>Heatmap</HelpKey> or recent
-          events. Closing it does not change employee locations or your current selection.
+          <HelpKey>Layers</HelpKey> turn on customers, your own zones, names and the trail. <HelpKey>Address or point</HelpKey> shows who is
+          nearest, <HelpKey>Ruler</HelpKey> measures a distance, <HelpKey>Full screen</HelpKey> opens the map wide. <HelpKey>Table</HelpKey> above the
+          list turns it into a wide table with every column.
         </p>
       </HelpSection>
 
@@ -102,7 +104,7 @@ export default function MtmmapHelpEn() {
       <HelpCallout kind="security">
         <p>
           Locations, statuses, routes and events are limited to your organization. The page cannot
-          edit an employee's location or route.
+          edit an employee&apos;s location or route.
         </p>
       </HelpCallout>
     </div>

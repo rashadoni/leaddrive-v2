@@ -29,6 +29,7 @@ import {
   MTM_STOPPED_DWELL_MS,
   type MtmLiveRouteFact,
 } from "@/lib/mtm/live-field-status"
+import { liveNextStop, readLiveNextStops, type LiveRouteStopsFact } from "@/lib/mtm/live-next-stop"
 import { groupMtmLiveFeedAlerts } from "@/lib/mtm/live-feed-alerts"
 import { shownMtmStationarySince } from "@/lib/mtm/stationary-anchor"
 import { MTM_MOVING_MIN_STORED_SPEED } from "@/lib/mtm/gps-speed"
@@ -111,6 +112,8 @@ type AgentWithLocations = Prisma.MtmAgentGetPayload<{
     manager: { select: { name: true } }
     tags: true
     mapColor: true
+    phone: true
+    workPhone: true
     workdays: { select: { id: true; status: true; workDate: true; startedAt: true; pausedAt: true; completedAt: true; totalPausedSeconds: true; startLatitude: true; startLongitude: true } }
   }
 }> & { locations: NewestFix[] }
@@ -118,10 +121,15 @@ type AgentWithLocations = Prisma.MtmAgentGetPayload<{
 type AgentLocationRow = NewestFix
 
 type TodayRouteRow = Prisma.MtmRouteGetPayload<{
-  select: { agentId: true; totalPoints: true; visitedPoints: true; status: true }
+  select: {
+    id: true; agentId: true; totalPoints: true; visitedPoints: true; status: true
+    points: { select: { id: true; orderIndex: true; status: true; plannedTime: true; visitedAt: true; customer: { select: { name: true; latitude: true; longitude: true } } } }
+  }
 }>
 
-type ActiveVisitRow = Prisma.MtmVisitGetPayload<{ select: { agentId: true; checkInAt: true } }>
+type ActiveVisitRow = Prisma.MtmVisitGetPayload<{
+  select: { agentId: true; checkInAt: true; routePointId: true; customer: { select: { name: true } } }
+}>
 
 export const GET = withRouteFieldWebRlsAuth("read", async (req, auth) => {
   const orgId = auth.orgId
@@ -320,6 +328,8 @@ export const GET = withRouteFieldWebRlsAuth("read", async (req, auth) => {
         // reach this handler — so they are read only for somebody who is
         // given them (notesReader above).
         ...(readsNotes ? MTM_AGENT_WEB_ONLY_SELECT : {}),
+        // «Zəng et» under the map: for a person at a browser only, as the notes above.
+        ...(readsNotes ? { phone: true, workPhone: true } : {}),
         ...(fieldSessionEnabled ? { workdays: {
           // Keep an unfinished prior-day shift visible. Calling it "not
           // started" would hide the exact anomaly the operator must resolve.
@@ -346,13 +356,37 @@ export const GET = withRouteFieldWebRlsAuth("read", async (req, auth) => {
     // (src/lib/mtm/live-field-status.ts, review of #205).
     const todayRoutes = await prisma.mtmRoute.findMany({
       where: { organizationId: orgId, date: { gte: routeToday, lt: routeTomorrow }, deletedAt: null, ...scopedWhere },
-      select: { agentId: true, totalPoints: true, visitedPoints: true, status: true },
+      select: {
+        id: true, agentId: true, totalPoints: true, visitedPoints: true, status: true,
+        // The stops themselves: the row says where he goes next (src/lib/mtm/live-next-stop.ts).
+        points: {
+          where: { deletedAt: null },
+          orderBy: { orderIndex: "asc" },
+          select: {
+            id: true, orderIndex: true, status: true, plannedTime: true, visitedAt: true,
+            customer: { select: { name: true, latitude: true, longitude: true } },
+          },
+        },
+      },
     })
+    const stopsByAgent = new Map<string, LiveRouteStopsFact[]>()
     const routesByAgent = new Map<string, MtmLiveRouteFact[]>()
     for (const r of todayRoutes as TodayRouteRow[]) {
       const list = routesByAgent.get(r.agentId) ?? []
       list.push({ status: r.status, totalPoints: r.totalPoints, visitedPoints: r.visitedPoints })
       routesByAgent.set(r.agentId, list)
+      const stops = stopsByAgent.get(r.agentId) ?? []
+      stops.push({
+        id: r.id,
+        status: r.status,
+        points: (r.points ?? []).map((point) => ({
+          id: point.id, orderIndex: point.orderIndex, status: point.status,
+          plannedTime: point.plannedTime, visitedAt: point.visitedAt,
+          customerName: point.customer?.name ?? null,
+          latitude: point.customer?.latitude ?? null, longitude: point.customer?.longitude ?? null,
+        })),
+      })
+      stopsByAgent.set(r.agentId, stops)
     }
     const dayRoutesByAgent = new Map(
       [...routesByAgent.entries()].map(([agentId, routes]) => [agentId, combineMtmDayRoutes(routes)]),
@@ -411,15 +445,17 @@ export const GET = withRouteFieldWebRlsAuth("read", async (req, auth) => {
     // so the map may not pretend it did; when it was opened goes out with it.
     const activeVisits = await prisma.mtmVisit.findMany({
       where: { organizationId: orgId, status: "CHECKED_IN", deletedAt: null, ...scopedWhere },
-      select: { agentId: true, checkInAt: true },
+      select: { agentId: true, checkInAt: true, routePointId: true, customer: { select: { name: true } } },
     })
     const openVisitSinceByAgent = new Map<string, Date | null>()
+    const openVisitByAgent = new Map<string, ActiveVisitRow>()
     for (const visit of activeVisits as ActiveVisitRow[]) {
       const known = openVisitSinceByAgent.get(visit.agentId)
       const opened = visit.checkInAt instanceof Date ? visit.checkInAt : null
       // One open visit per agent is the rule; should there be two, the older says how long.
       if (!openVisitSinceByAgent.has(visit.agentId) || (opened && (!known || opened < known))) {
         openVisitSinceByAgent.set(visit.agentId, opened)
+        openVisitByAgent.set(visit.agentId, visit)
       }
     }
     const checkedInAgents = new Set(openVisitSinceByAgent.keys())
@@ -446,7 +482,7 @@ export const GET = withRouteFieldWebRlsAuth("read", async (req, auth) => {
       : new Map()
 
     // Determine field status per agent
-    const agentLocations = (agents as AgentWithLocations[]).map((a) => {
+    const fieldRows = (agents as AgentWithLocations[]).map((a) => {
       const loc = a.locations.find((candidate: AgentLocationRow) => isLiveMapAdmissibleLocation(candidate, maxAccuracyMeters)) ?? null
       const dayRoutes = dayRoutesByAgent.get(a.id) ?? null
       const isCheckedIn = checkedInAgents.has(a.id)
@@ -504,6 +540,7 @@ export const GET = withRouteFieldWebRlsAuth("read", async (req, auth) => {
         // stored key: the palette that turns it into a hex is the browser's.
         tags: readsMtmAgentNotes(notesReader, a.id) ? a.tags ?? [] : [],
         mapColor: readsMtmAgentNotes(notesReader, a.id) ? a.mapColor ?? null : null,
+        phone: readsNotes ? a.workPhone || a.phone || null : null,
         fieldStatus,
         freshness,
         workdayState,
@@ -529,6 +566,7 @@ export const GET = withRouteFieldWebRlsAuth("read", async (req, auth) => {
         // Only with the status it explains: an old GPS point says «offline»
         // first, and then nothing is claimed about a visit either.
         openVisitSince: fieldStatus === "CHECKED_IN" ? openVisitSinceByAgent.get(a.id) ?? null : null,
+        openVisitCustomer: fieldStatus === "CHECKED_IN" ? openVisitByAgent.get(a.id)?.customer?.name ?? null : null,
         // Only with the status it explains, only for a position the map
         // shows — never on a break, whose last point is where the work
         // stopped — and only when the anchor is about that very point:
@@ -547,6 +585,26 @@ export const GET = withRouteFieldWebRlsAuth("read", async (req, auth) => {
           recordedAt: loc.recordedAt,
         } : {}),
       }
+    })
+
+    // Where each of them goes next and when he is there, by the roads. A time
+    // is said only for somebody on his way: not in a visit, not on a break,
+    // not from an old signal.
+    const nextStops = await readLiveNextStops(fieldRows.map((row) => ({
+      agentId: row.agentId,
+      position: (row.fieldStatus === "ON_ROAD" || row.fieldStatus === "STOPPED") && row.workdayState !== "CLOSED" &&
+        row.latitude != null && row.longitude != null && isLiveMapAgentPositionVisible(row.freshness, row.workdayState)
+        ? { latitude: row.latitude, longitude: row.longitude }
+        : null,
+      next: liveNextStop(stopsByAgent.get(row.agentId) ?? [], openVisitByAgent.get(row.agentId)?.routePointId ?? null),
+    })), now)
+    const agentLocations = fieldRows.map((row) => {
+      const nextStop = nextStops.get(row.agentId) ?? null
+      // «Gecikir» has two meanings now, and both are said: the route was not
+      // begun by the company's hour (as before), or the next stop is reached
+      // later than it was planned for.
+      const lateReason = row.fieldStatus === "LATE" ? "NOT_STARTED" as const : nextStop?.lateMinutes ? "NEXT_STOP" as const : null
+      return { ...row, fieldStatus: lateReason ? "LATE" as const : row.fieldStatus, lateReason, nextStop }
     })
 
     // Status counts

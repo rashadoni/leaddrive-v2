@@ -53,7 +53,7 @@ export const ROSTER_ACTION_TEXT = "text-orange-700 dark:text-primary"
  * does; under the map (a phone) and in the wide table it opens downwards.
  */
 export interface RosterMenuPlacement {
-  side: "left" | "bottom"
+  side: "right" | "bottom"
   /** What the menu stands beside when it opens to the left: the list's heading. */
   anchor: RefObject<HTMLElement | null> | null
 }
@@ -197,7 +197,7 @@ export function LiveMapRosterColumnMenu(props: RosterColumnMenuProps & {
   const { column, label, filter, sortDirection, className, placement, onOpenChange } = props
   const tMap = useTranslations("mtmMap")
   const SortIcon = sortDirection === "desc" ? ArrowDown : ArrowUp
-  const beside = placement.side === "left" && placement.anchor != null
+  const beside = placement.side === "right" && placement.anchor != null
 
   return (
     <Popover onOpenChange={onOpenChange}>
@@ -229,7 +229,7 @@ export function LiveMapRosterColumnMenu(props: RosterColumnMenuProps & {
       {/* Never taller than the room the screen has left: under a heading that
           follows the scroll, a menu cut off by the screen cannot be scrolled to. */}
       <PopoverContent
-        side={beside ? "left" : "bottom"}
+        side={beside ? "right" : "bottom"}
         align="start"
         sideOffset={beside ? 8 : 4}
         collisionPadding={8}

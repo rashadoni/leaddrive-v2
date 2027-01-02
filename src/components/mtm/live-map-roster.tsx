@@ -3,7 +3,7 @@
 import { Hint, HintValue } from "@/components/hint"
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type Ref, type RefObject } from "react"
 import { useLocale, useTranslations } from "next-intl"
-import { AlertTriangle, Check, ChevronDown, ChevronRight, Download, Filter, Loader2, Maximize2, Minimize2, PanelRightClose, Printer, SlidersHorizontal, X } from "lucide-react"
+import { AlertTriangle, Check, ChevronDown, ChevronRight, Download, Filter, Loader2, Maximize2, Minimize2, PanelLeftClose, Printer, SlidersHorizontal, X } from "lucide-react"
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
 import { FIELD_STATUS_LABEL_KEYS, type MtmDashboardAgent } from "@/lib/mtm-types"
@@ -14,6 +14,7 @@ import { liveMapDuration } from "@/lib/mtm/live-map-state-since"
 import { mtmSpeedKmh } from "@/lib/mtm/gps-speed"
 import type { MtmLiveMovement } from "@/lib/mtm/movement-mode"
 import { MovementBadge } from "@/components/mtm/movement-badge"
+import { AgentAvatar } from "@/components/mtm/agent-avatar"
 import {
   activeRosterFilterColumns,
   availableRosterColumns,
@@ -58,6 +59,16 @@ export const ROSTER_STATUS_DOT_CLASS: Record<string, string> = {
   OFFLINE: "bg-muted-foreground/50",
 }
 
+/** The same colour as a word: the list beside the map and the panel under it say the status so (owner, 2027-01-02). */
+export const ROSTER_STATUS_TEXT_CLASS: Record<string, string> = {
+  CHECKED_IN: "text-green-700 dark:text-green-400",
+  ON_ROAD: "text-blue-600 dark:text-blue-400",
+  STOPPED: "text-amber-700 dark:text-amber-300",
+  ROUTE_FINISHED: "text-emerald-700 dark:text-emerald-300",
+  LATE: "text-red-600 dark:text-red-400",
+  OFFLINE: "text-muted-foreground",
+}
+
 const STATUS_LABEL_KEYS: Record<string, string> = FIELD_STATUS_LABEL_KEYS
 
 const SORT_KIND: Record<RosterColumnId, RosterSortKind> = {
@@ -84,13 +95,19 @@ const WIDE_TRACK: Record<RosterColumnId, string> = {
 }
 const TICK_TRACK = "2.25rem"
 /**
- * Beside the map and on a phone: the tick, the name, the status word, the age
- * of the signal. Name and status share the room by ratio — a fixed status
- * column took its full width first and left a phone five letters of a name.
+ * Beside the map and on a phone a person is three lines (owner, 2027-01-02,
+ * mock-up «Route & Field»): his letters and name with what he is doing; where
+ * he is going and when he is there; the day as a bar. The same cells as in the
+ * wide table, placed by NARROW_PLACE.
  */
-const NARROW_TRACKS = `${TICK_TRACK} minmax(0,1.4fr) minmax(0,1fr) 5rem`
-/** With a point picked the last column is the distance, sorted by default: its heading carries an arrow as well. */
-const NARROW_TRACKS_WITH_POINT = `${TICK_TRACK} minmax(0,1.4fr) minmax(0,1fr) 6.5rem`
+const NARROW_TRACKS = "2.5rem minmax(0,1fr) auto"
+/** Where a cell of the wide table stands in those three lines; `auto` gives it back to the table. */
+const NARROW_PLACE: Partial<Record<RosterColumnId, string>> = {
+  name: "col-start-2 row-start-1 @2xl:col-auto @2xl:row-auto",
+  status: "col-start-3 row-start-1 justify-self-end @2xl:col-auto @2xl:row-auto @2xl:justify-self-auto",
+  signal: "col-start-3 row-start-3 justify-self-end text-xs @2xl:col-auto @2xl:row-auto @2xl:justify-self-auto @2xl:text-[13px]",
+  distance: "col-start-3 row-start-3 justify-self-end text-xs @2xl:col-auto @2xl:row-auto @2xl:justify-self-auto @2xl:text-[13px]",
+}
 
 /**
  * The wide table starts where its default columns have room to be read
@@ -118,6 +135,8 @@ export interface LiveMapRosterProps {
   agents: MtmDashboardAgent[]
   /** The same people after the search, the filters and the sort — what the list shows and the map may draw. */
   rows: MtmDashboardAgent[]
+  /** The statuses as words to press, with how many there are. Under the search, above the people. */
+  statusSlot?: ReactNode
   /** The name search. The page owns it: the server narrows the roster by it, so `agents` already is the answer. */
   searchSlot: ReactNode
   filters: RosterFilters
@@ -135,7 +154,7 @@ export interface LiveMapRosterProps {
   onSelect: (agentId: string) => void
   /** Set on what opens under the selected row: scrolling it into view shows the row and the day together. */
   selectedDetailRef?: Ref<HTMLDivElement>
-  /** What opens under the selected row: the day, the buttons. */
+  /** What opens under the selected row: the day, the buttons. Null — nothing is asked for. */
   renderDetail: (agent: MtmDashboardAgent) => ReactNode
   /** The clock the freshness is judged by (anchored to the server's answer). */
   nowMs: number
@@ -217,7 +236,7 @@ function bringListBackFromBehindItsHeading(aside: HTMLElement | null, heading: H
  * its own.
  */
 export function LiveMapRoster({
-  agents, rows, searchSlot, filters, onFiltersChange, view, onViewChange, onHide, hiddenOnWide = false,
+  agents, rows, statusSlot, searchSlot, filters, onFiltersChange, view, onViewChange, onHide, hiddenOnWide = false,
   hiddenAgentIds, onToggleAgentOnMap, onSetAgentsOnMap, selectedAgentId, onSelect, selectedDetailRef,
   renderDetail, nowMs, movements, workforceEnabled, formatClock, formatVisitOpened, isEarlierDay,
   formatDistance = (meters) => `${Math.round(meters)} m`, exportFileName, printTitle, printNote,
@@ -295,7 +314,7 @@ export function LiveMapRoster({
   // A layout remembered from another organization may name a column this roster does not have.
   const groupBy: RosterGroupBy = view.groupBy === "none" || available.includes(view.groupBy) ? view.groupBy : "none"
   const trackStyle = {
-    "--roster-narrow": hasPoint ? NARROW_TRACKS_WITH_POINT : NARROW_TRACKS,
+    "--roster-narrow": NARROW_TRACKS,
     "--roster-wide": [TICK_TRACK, ...wideColumns.map((column) => WIDE_TRACK[column])].join(" "),
   } as CSSProperties
   /** A column lives in the narrow list, in the wide table, or in both. */
@@ -380,7 +399,7 @@ export function LiveMapRoster({
   const roomForTable = useSyncExternalStore(ROOM_FOR_TABLE.subscribe, ROOM_FOR_TABLE.read, () => false)
   const tableShown = view.width === "wide" && roomForTable
   const menuPlacement: RosterMenuPlacement = besideMap && !tableShown && !hiddenOnWide
-    ? { side: "left", anchor: headingRef }
+    ? { side: "right", anchor: headingRef }
     : { side: "bottom", anchor: null }
   const filtersFloat = besideMap && !hiddenOnWide
   // The list put away on a wide screen takes its open filters with it: they
@@ -598,6 +617,40 @@ export function LiveMapRoster({
     }
   }
 
+  /** Beside the map only: where he is going, when he is there, and how much of the day is done. */
+  const goingCells = (agent: MtmDashboardAgent): ReactNode => {
+    const inVisit = agent.fieldStatus === "CHECKED_IN"
+    const next = agent.nextStop ?? null
+    const total = agent.routeTotal ?? 0
+    const visited = Math.min(agent.routeVisited ?? 0, total)
+    const place = inVisit ? agent.openVisitCustomer : next?.customerName
+    const visiting = inVisit ? liveMapDuration(agent.openVisitSince, nowMs) : null
+    const time = visiting
+      ? tMap(`since.duration.${visiting.unit}`, { ...visiting })
+      : next?.arrivesAt ? formatClock(next.arrivesAt) : ""
+    const late = !inVisit && next?.lateMinutes ? tMap("next.lateBy", { minutes: next.lateMinutes }) : ""
+    const where = place || (total > 0 && !next ? tMap("next.left") : "")
+    return (
+      <>
+        <div role="cell" data-column="going" className="col-start-2 col-end-4 row-start-2 flex min-w-0 items-baseline gap-2 @2xl:hidden" data-testid={`live-map-agent-going-${agent.agentId}`}>
+          <span className="min-w-0 flex-1 truncate text-muted-foreground" title={where || undefined}>{where}</span>
+          {late ? <span className="shrink-0 text-xs font-medium text-red-600 dark:text-red-400">{late}</span> : null}
+          {time ? <span className={cn("shrink-0 font-semibold tabular-nums", late && "text-red-600 dark:text-red-400")} title={!visiting && next?.arrivesAt ? tMap("next.arrives", { time }) : undefined}>{time}</span> : null}
+        </div>
+        <div role="cell" data-column="day" className="col-start-2 row-start-3 flex min-w-0 items-center gap-2 @2xl:hidden">
+          {total > 0 ? (
+            <>
+              <span aria-hidden="true" className={cn("h-[3px] min-w-0 flex-1 overflow-hidden rounded-full bg-border", ROSTER_STATUS_TEXT_CLASS[agent.fieldStatus])}>
+                <span className="block h-full rounded-full bg-current" style={{ width: `${Math.round((visited / total) * 100)}%` }} />
+              </span>
+              <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{tMap("next.visits", { done: visited, total })}</span>
+            </>
+          ) : null}
+        </div>
+      </>
+    )
+  }
+
   const cell = (agent: MtmDashboardAgent, column: RosterColumnId): ReactNode => {
     switch (column) {
       case "name": {
@@ -654,8 +707,9 @@ export function LiveMapRoster({
         const moving = status === "ON_ROAD" && movement && movement.mode !== "STAY" ? movement.mode : null
         const badge = moving ?? (status === "STOPPED" && movement ? "STAY" : null)
         const movingKmh = moving ? mtmSpeedKmh(rosterSpeed(agent)) : null
+        const movingText = movingKmh != null ? ` · ${tMap("roster.kmh", { value: movingKmh })}` : ""
         const label = moving
-          ? `${tMap(`roster.moving.${moving}`)}${movingKmh != null ? ` · ${tMap("roster.kmh", { value: movingKmh })}` : ""}`
+          ? `${tMap(`roster.moving.${moving}`)}${movingText}`
           : valueLabel("status", status)
         // «Стоит · 40 мин»: how long, not since when — the question a
         // dispatcher asks of somebody standing («давно он там?»).
@@ -667,11 +721,12 @@ export function LiveMapRoster({
             ? tMap("since.STANDING", { time: formatVisitOpened(agent.stationarySince) })
             : label
         return (
-          <span className="flex min-w-0 items-center gap-1.5" data-testid={`live-map-agent-status-${agent.agentId}`} title={title}>
+          <span className={cn("flex min-w-0 items-center gap-1.5 font-medium @2xl:font-normal @2xl:text-foreground", ROSTER_STATUS_TEXT_CLASS[status])} data-testid={`live-map-agent-status-${agent.agentId}`} title={title}>
             {badge
               ? <MovementBadge mode={badge} size={18} testId={`live-map-agent-movement-${agent.agentId}`} />
               : <span className={cn("h-2 w-2 shrink-0 rounded-full", ROSTER_STATUS_DOT_CLASS[status])} aria-hidden="true" />}
-            <span className="min-w-0 truncate">{label}{since ? <span className="hidden text-muted-foreground @2xl:inline"> · {since}</span> : null}{standingText ? <span className="hidden text-muted-foreground @2xl:inline" data-testid={`live-map-agent-standing-${agent.agentId}`}> · {standingText}</span> : null}</span>
+            {/* Beside the map the name has the room; how fast he goes is on his marker. */}
+            <span className="min-w-0 truncate">{moving ? <>{tMap(`roster.moving.${moving}`)}<span className="hidden @2xl:inline">{movingText}</span></> : label}{since ? <span className="hidden text-muted-foreground @2xl:inline"> · {since}</span> : null}{standingText ? <span className="hidden text-muted-foreground @2xl:inline" data-testid={`live-map-agent-standing-${agent.agentId}`}> · {standingText}</span> : null}</span>
             {stale ? (
               <span className="shrink-0 @2xl:hidden" data-testid={`live-map-agent-visit-stale-${agent.agentId}`}>
                 <AlertTriangle className="h-3.5 w-3.5 text-amber-600" aria-hidden="true" />
@@ -684,7 +739,7 @@ export function LiveMapRoster({
       case "signal": {
         const age = rosterSignalAge(agent.recordedAt, nowMs)
         const tone = agent.freshness === "ONLINE"
-          ? "font-medium text-blue-700 dark:text-blue-400"
+          ? "text-muted-foreground @2xl:font-medium @2xl:text-blue-700 dark:@2xl:text-blue-400"
           : agent.freshness === "DELAYED" ? "font-medium text-amber-700 dark:text-amber-300" : "text-muted-foreground"
         const freshness = tMap(`freshness.${agent.freshness.toLowerCase()}`)
         return (
@@ -772,7 +827,7 @@ export function LiveMapRoster({
       data-testid="live-map-roster"
       data-width={view.width}
       style={trackStyle}
-      className={cn("@container order-2 min-w-0 scroll-mt-3 rounded-lg border border-border bg-card text-[13px] sm:scroll-mt-4 lg:scroll-mt-8", hiddenOnWide && "lg:hidden")}
+      className={cn("@container order-2 min-w-0 scroll-mt-3 border-border bg-card text-[13px] max-lg:rounded-lg max-lg:border sm:scroll-mt-4 lg:scroll-mt-8", hiddenOnWide && "lg:hidden")}
     >
       <div ref={tableRef} role="table" aria-label={tMap("agents")} data-testid="live-map-roster-table" style={steadyHeight ? { minHeight: steadyHeight, overflowAnchor: "none" } : undefined}>
       {/* The heading follows the screen while the page scrolls: with a hundred
@@ -782,20 +837,20 @@ export function LiveMapRoster({
           would show through the band above it. Not on a screen too short to
           spare the room. */}
       <div ref={headingRef} role="none" data-testid="live-map-roster-heading" className={cn(
-          "-top-3 z-20 rounded-t-lg border-b border-border bg-card sm:-top-4 lg:-top-8",
+          "-top-3 z-20 border-b border-border bg-card sm:-top-4 lg:-top-8",
           // With the filters open in it the heading can be taller than the screen: then it stays in its place.
           !filtersInList && "[@media(min-height:600px)]:sticky",
         )}>
         <div role="caption">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 pt-2">
-          <h4 className="text-xs font-semibold uppercase text-muted-foreground">{tMap("agents")}</h4>
+          <h2 className="text-base font-semibold">{tMap("agents")}</h2>
           <HintValue className="text-xs tabular-nums text-muted-foreground" text={tMap("hint.shownCount")}>
             <span role="status" data-testid="live-map-roster-count">
               {tMap("roster.shownCount", { shown: rows.length, total: agents.length })}
             </span>
           </HintValue>
           {/* The list's own tools keep to the right edge together. */}
-          <div className="ml-auto flex items-center gap-1.5">
+          <div className="ml-auto flex items-center gap-1.5 [&_svg]:hidden @2xl:[&_svg]:block">
             {/* The list as a file: what is shown, in this order. A word on it, not an arrow alone. */}
             {exportFileName ? (
               <Hint wrap text={tMap("roster.export.hint")}>
@@ -861,7 +916,7 @@ export function LiveMapRoster({
                   the panel stands beside. */}
               <PopoverAnchor virtualRef={headingRef as RefObject<HTMLElement>} />
               <PopoverContent
-                side="left"
+                side="right"
                 align="start"
                 sideOffset={8}
                 collisionPadding={8}
@@ -959,7 +1014,7 @@ export function LiveMapRoster({
               <div className="hidden p-2 lg:block">
                 <Hint text={tMap("hint.hideRoster")}>
                   <button type="button" onClick={onHide} data-testid="live-map-roster-hide" className="inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-md border border-border text-xs font-semibold hover:bg-muted">
-                    <PanelRightClose className="h-3.5 w-3.5" aria-hidden="true" />{tMap("roster.hide")}
+                    <PanelLeftClose className="h-3.5 w-3.5" aria-hidden="true" />{tMap("roster.hide")}
                   </button>
                 </Hint>
               </div>
@@ -974,6 +1029,7 @@ export function LiveMapRoster({
             {filtersPanel(false, "")}
           </div>
         ) : null}
+        {statusSlot ? <div className="px-3 pt-2">{statusSlot}</div> : null}
         {/* Who is on the map: all of the list, nobody, or the ones ticked below. */}
         <div className="flex flex-wrap items-center gap-x-3 px-3 pt-1 text-xs" data-testid="live-map-on-map-bar">
           <span className="text-muted-foreground">{tMap("layers.onMapCount", { shown: tick.onMap, total: tick.total })}</span>
@@ -987,7 +1043,6 @@ export function LiveMapRoster({
               {tMap("layers.selectNone")}
             </button>
           </Hint>
-          <span className="ml-auto text-muted-foreground">{tMap("selectForDetails")}</span>
         </div>
         {filteredColumns.length > 0 ? (
           <div className="flex flex-wrap items-center gap-1 px-3 pb-1" data-testid="live-map-roster-filters">
@@ -1007,7 +1062,8 @@ export function LiveMapRoster({
           </div>
         ) : null}
         </div>
-        <div role="row" className={cn(ROW_GRID, "border-t border-border bg-muted/40")}>
+        {/* The headings belong to the table. Beside the map the same filters are under «Фильтры», the order under «Вид». */}
+        <div role="row" className={cn(ROW_GRID, "hidden border-t border-border bg-muted/40 @2xl:grid")}>
           <div role="columnheader" className="flex justify-center">
             <Hint text={tMap("roster.masterTick")}>
               <label className={TICK_BOX}>
@@ -1093,6 +1149,7 @@ export function LiveMapRoster({
               ) : null}
               {collapsed ? null : group.agents.map((agent) => {
                 const isSelected = selectedAgentId === agent.agentId
+                const detail = isSelected ? renderDetail(agent) : null
                 return (
                   <Fragment key={agent.agentId}>
                     <div
@@ -1102,37 +1159,42 @@ export function LiveMapRoster({
                       onClick={() => onSelect(agent.agentId)}
                       className={cn(
                         ROW_GRID,
-                        "min-h-9 cursor-pointer border-b border-border transition-colors hover:bg-muted/50 [@media(pointer:coarse)]:min-h-11",
-                        // Rows far off the screen are not laid out until they come near (a row is 36 px + its line, 44 px on touch).
-                        !isSelected && "[contain-intrinsic-size:auto_37px] [content-visibility:auto] [@media(pointer:coarse)]:[contain-intrinsic-size:auto_45px]",
+                        "min-h-9 cursor-pointer gap-x-2 border-b border-border px-3 py-2.5 transition-colors hover:bg-muted/50 @2xl:gap-x-0 @2xl:p-0 [@media(pointer:coarse)]:min-h-11",
+                        UNDER_HEADING,
+                        // Rows far off the screen are not laid out until they come near (three lines and the border beside the map, one in the table).
+                        !isSelected && "[contain-intrinsic-size:auto_89px] [content-visibility:auto] @2xl:[contain-intrinsic-size:auto_37px]",
                         isSelected && "bg-muted/60 shadow-[inset_3px_0_0_hsl(var(--primary))] hover:bg-muted/60",
                       )}
                     >
-                      <div role="cell" className="flex justify-center">
+                      <div aria-hidden="true" className="col-start-1 row-start-1 row-end-3 self-start @2xl:hidden">
+                        <AgentAvatar agentId={agent.agentId} name={agent.name} mapColor={agent.mapColor} className="h-9 w-9 text-xs" />
+                      </div>
+                      <div role="cell" className="col-start-1 row-start-3 flex justify-center @2xl:col-auto @2xl:row-auto">
                         {/* «Галочкой выбирать»: tick the employees to see on the map at
                             the same time (owner, 2026-10-09). The tick is not a click on the row. */}
-                        <label className={TICK_BOX} title={tMap("layers.agentOnMap", { name: agent.name })} onClick={(event) => event.stopPropagation()}>
+                        <label className={cn(TICK_BOX, "h-6 @2xl:h-9 [@media(pointer:coarse)]:h-11")} title={tMap("layers.agentOnMap", { name: agent.name })} onClick={(event) => event.stopPropagation()}>
                           <input
                             type="checkbox"
                             checked={!hiddenAgentIds.has(agent.agentId)}
                             onChange={() => onToggleAgentOnMap(agent.agentId)}
                             aria-label={tMap("layers.agentOnMap", { name: agent.name })}
                             data-testid={`live-map-agent-on-map-${agent.agentId}`}
-                            className={cn(TICK_INPUT, UNDER_HEADING)}
+                            className={cn(TICK_INPUT, UNDER_HEADING, "accent-zinc-500 @2xl:accent-[hsl(var(--primary))]")}
                           />
                         </label>
                       </div>
                       {drawnColumns.map((column) => (
-                        <div key={column} role="cell" data-column={column} className={cn("min-w-0 px-1", columnClass(column))}>
+                        <div key={column} role="cell" data-column={column} className={cn("min-w-0 @2xl:px-1", NARROW_PLACE[column], columnClass(column))}>
                           {cell(agent, column)}
                         </div>
                       ))}
+                      {goingCells(agent)}
                     </div>
-                    {isSelected ? (
+                    {isSelected && detail ? (
                       // Brought into view together with the row above it: the
                       // margin is the heading plus that one row.
                       <div ref={selectedDetailRef} role="row" data-testid="live-map-roster-detail-row" className="scroll-mb-2 scroll-mt-[calc(var(--roster-head,11rem)+3rem)] border-b border-border bg-card shadow-[inset_3px_0_0_hsl(var(--primary))]">
-                        <div role="cell" className="p-2">{renderDetail(agent)}</div>
+                        <div role="cell" className="p-2">{detail}</div>
                       </div>
                     ) : null}
                   </Fragment>
