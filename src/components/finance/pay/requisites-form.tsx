@@ -54,7 +54,7 @@ export function NoAccountYet({ companyId, payKey, onSaved }: { companyId: string
   const [open, setOpen] = useState(false)
   if (open && companyId) return <div className="mt-3"><RequisitesForm companyId={companyId} card={null} onSaved={() => { setOpen(false); onSaved() }} onClose={() => setOpen(false)} /></div>
   return (
-    <p className="mt-2 text-[14px] text-muted-foreground" data-testid="requisites-missing">
+    <p className="mt-2 text-sm text-muted-foreground" data-testid="requisites-missing">
       {t(companyId ? "requisites.missing" : "requisites.noCard")}{" "}
       {canWrite && (companyId ? <button type="button" className={LINK} data-testid="requisites-write" onClick={() => setOpen(true)}>{t("requisites.write")}</button> : payKey.startsWith("bill-") && <Link className={LINK} href={`/finance/pay/new?of=${payKey}`}>{t("requisites.choose")}</Link>)}
     </p>

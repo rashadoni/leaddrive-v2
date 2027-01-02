@@ -39,24 +39,30 @@ function InvalidateSize() {
  * employee who is standing still, and the same coordinate coming back would
  * otherwise leave him without the marker and without a way to it.
  */
-function FollowPoint({ latitude, longitude, recentreKey, destination }: {
+function FollowPoint({ latitude, longitude, recentreKey, destination, covered }: {
   latitude: number
   longitude: number
   recentreKey: number
   destination: { latitude: number; longitude: number } | null
+  covered: { left: number; bottom: number }
 }) {
   const map = useMap()
   const signature = `${latitude.toFixed(5)},${longitude.toFixed(5)}`
   useEffect(() => {
     // On a customer's link both are kept in view: where he is and where he is coming to.
     if (destination) {
-      map.fitBounds(L.latLngBounds([[latitude, longitude], [destination.latitude, destination.longitude]]), { padding: [48, 48], maxZoom: ZOOM })
+      map.fitBounds(L.latLngBounds([[latitude, longitude], [destination.latitude, destination.longitude]]), { paddingTopLeft: [80 + covered.left, 48], paddingBottomRight: [48, 48 + covered.bottom], maxZoom: ZOOM })
       return
     }
-    map.setView([latitude, longitude], map.getZoom())
+    const zoom = map.getZoom()
+    // In the middle of what the panel leaves open, not of the whole box.
+    const middle = covered.left || covered.bottom
+      ? map.unproject(map.project([latitude, longitude], zoom).add([-covered.left / 2, covered.bottom / 2]), zoom)
+      : L.latLng(latitude, longitude)
+    map.setView(middle, zoom)
     // `signature` stands for the pair: the same point again must not re-centre.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [map, signature, recentreKey])
+  }, [map, signature, recentreKey, covered.left, covered.bottom])
   return null
 }
 
@@ -77,6 +83,7 @@ function FollowPoint({ latitude, longitude, recentreKey, destination }: {
  * Loaded only in the browser (Leaflet needs a window).
  */
 /** The customer's own pin on a link the bot sent him: a plain dot, not an agent's marker. */
+const NOT_COVERED = { left: 0, bottom: 0 }
 const DESTINATION_ICON = L.divIcon({
   className: "mtm-share-destination",
   html: '<span style="display:block;width:18px;height:18px;border-radius:50%;background:#111827;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35)"></span>',
@@ -84,7 +91,7 @@ const DESTINATION_ICON = L.divIcon({
   iconAnchor: [9, 9],
 })
 
-export default function LocationShareLinkMap({ latitude, longitude, name, recentreKey, destination = null }: {
+export default function LocationShareLinkMap({ latitude, longitude, name, recentreKey, destination = null, covered = NOT_COVERED }: {
   latitude: number
   longitude: number
   /** The employee's name: its first letter is on the marker. */
@@ -93,6 +100,8 @@ export default function LocationShareLinkMap({ latitude, longitude, name, recent
   recentreKey: number
   /** On a link the bot sent a customer: the customer's own place. */
   destination?: { latitude: number; longitude: number } | null
+  /** How much of the map the page's panel hides, in pixels from that edge. */
+  covered?: { left: number; bottom: number }
 }) {
   const icon = useMemo(() => {
     // The marker of the managers' own map, as it draws a fresh position.
@@ -102,9 +111,10 @@ export default function LocationShareLinkMap({ latitude, longitude, name, recent
 
   return (
     <MapContainer center={[latitude, longitude]} zoom={ZOOM} attributionControl={false} style={{ position: "absolute", inset: 0 }}>
-      <AttributionControl prefix={false} />
+      {/* At the top: the page's panel lies over the foot of the map. */}
+      <AttributionControl position="topright" prefix={false} />
       <InvalidateSize />
-      <FollowPoint latitude={latitude} longitude={longitude} recentreKey={recentreKey} destination={destination} />
+      <FollowPoint latitude={latitude} longitude={longitude} recentreKey={recentreKey} destination={destination} covered={covered} />
       <CartoBasemap />
       {/* Not a button: pressing it would open nothing. */}
       <Marker position={[latitude, longitude]} icon={icon} interactive={false} keyboard={false} />

@@ -76,6 +76,9 @@ const BAKU_MIDNIGHT = "2026-10-12T20:00:00.000Z"
 /** Recorded three minutes and ten seconds before the server answered. */
 const POINT = { latitude: 40.4093, longitude: 49.8671, recordedAt: iso(SERVER_NOW - 190_000) }
 
+/** jsdom lays nothing out: the panel hides none of the map. */
+const OPEN = { left: 0, bottom: 0 }
+
 describe("the public page of a location link", () => {
   let root: Root
   let container: HTMLDivElement
@@ -165,10 +168,11 @@ describe("the public page of a location link", () => {
       expect(text("location-share-link-expires")).toBe("Ссылка действует до 18:00")
       // Said on the page until 2026-10-12; it is the link's description for a messenger's preview now, not a line the visitor reads.
       expect(byTestId("location-share-link-scope")).toBeNull()
-      expect(container.textContent).toContain("Страница обновляется сама.")
+      // It went with the new page (owner, 2027-01-02): «Обновлено … только что» says the same.
+      expect(container.textContent).not.toContain("обновляется сама")
       expect(byTestId("location-share-link-map")?.getAttribute("aria-label")).toBe("Карта: где сейчас находится сотрудник")
       // The map is handed the point, the name for the marker's letter and how many times «Обновить» was pressed — and nothing else.
-      expect(lastMap()).toEqual({ latitude: 40.4093, longitude: 49.8671, name: "Нигяр Примерова", recentreKey: 0 })
+      expect(lastMap()).toEqual({ latitude: 40.4093, longitude: 49.8671, name: "Нигяр Примерова", recentreKey: 0, covered: OPEN })
       // Asked once, of the public route, never from a cache.
       expect(requests).toEqual([{ path: ASKED, cache: "no-store" }])
     })
@@ -181,7 +185,7 @@ describe("the public page of a location link", () => {
       })
       await open()
       expect(state()).toBe("available")
-      expect(Object.keys(lastMap() ?? {}).sort()).toEqual(["latitude", "longitude", "name", "recentreKey"])
+      expect(Object.keys(lastMap() ?? {}).sort()).toEqual(["covered", "latitude", "longitude", "name", "recentreKey"])
       expect(container.innerHTML).not.toMatch(/994|example\.test|12[.,]5|\b41\b|270|\b37\b|pink|стажёр|agent-internal|org-internal|Аптека|09:00|05:00/)
     })
 
@@ -204,7 +208,7 @@ describe("the public page of a location link", () => {
       await open()
       server = () => available({ latitude: 40.4201, longitude: 49.8802, recordedAt: iso(SERVER_NOW + elapsed() - 15_000) })
       await forward(30_000)
-      expect(lastMap()).toEqual({ latitude: 40.4201, longitude: 49.8802, name: "Нигяр Примерова", recentreKey: 0 })
+      expect(lastMap()).toEqual({ latitude: 40.4201, longitude: 49.8802, name: "Нигяр Примерова", recentreKey: 0, covered: OPEN })
       expect(container.querySelectorAll('[data-testid="map-stand-in"]')).toHaveLength(1)
     })
   })
@@ -648,7 +652,7 @@ describe("the public page of a location link", () => {
       // The same coordinate comes back to a press as well — and the map is told to return to it.
       await act(async () => { byTestId("location-share-link-refresh")?.click() })
       await forward(50, 50)
-      expect(lastMap()).toEqual({ latitude: 40.4093, longitude: 49.8671, name: "Нигяр Примерова", recentreKey: 1 })
+      expect(lastMap()).toEqual({ latitude: 40.4093, longitude: 49.8671, name: "Нигяр Примерова", recentreKey: 1, covered: OPEN })
       await act(async () => { byTestId("location-share-link-refresh")?.click() })
       await forward(50, 50)
       expect(lastMap()?.recentreKey).toBe(2)
@@ -1086,8 +1090,29 @@ describe("the public page of a location link", () => {
       await open()
       expect(state()).toBe("available")
       expect(container.textContent).toContain("Ваш представитель едет к вам")
-      expect(text("location-share-link-eta")).toBe("Будет примерно в 14:30 · через 25 мин")
-      expect(lastMap()).toEqual({ latitude: 40.4093, longitude: 49.8671, name: "Нигяр Примерова", recentreKey: 0, destination: DESTINATION })
+      expect(text("location-share-link-eta")).toBe("25 минутБудет примерно в 14:30")
+      // No number in the answer — no button that calls nobody.
+      expect(byTestId("location-share-link-call")).toBeNull()
+      expect(lastMap()).toEqual({ latitude: 40.4093, longitude: 49.8671, name: "Нигяр Примерова", recentreKey: 0, covered: OPEN, destination: DESTINATION })
+    })
+
+    it("lets the customer call him: the number of the answer, dialled and readable", async () => {
+      server = () => available({ trip: { destination: DESTINATION, arrivesAt: ARRIVES, phone: "+994505550147" } })
+      await open()
+      expect(byTestId("location-share-link-call")?.getAttribute("href")).toBe("tel:+994505550147")
+      expect(text("location-share-link-call").replace(/\s+/g, " ")).toBe("Позвонить+994 50 555 01 47")
+
+      act(() => root.unmount())
+      root = createRoot(container)
+      server = () => available({ trip: { destination: DESTINATION, arrivesAt: ARRIVES, phone: "javascript:alert(1)" } })
+      await open()
+      expect(byTestId("location-share-link-call")).toBeNull()
+    })
+
+    it("says a long wait in hours and minutes", async () => {
+      server = () => available({ trip: { destination: DESTINATION, arrivesAt: iso(SERVER_NOW + 80 * 60_000) } })
+      await open()
+      expect(text("location-share-link-eta").replace(/\s+/g, " ")).toMatch(/^1 час ?20 минутБудет примерно в/)
     })
 
     it("leaves the time out when the server has none, or once it has passed", async () => {

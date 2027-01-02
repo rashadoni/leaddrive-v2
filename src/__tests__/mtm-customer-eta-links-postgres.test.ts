@@ -169,13 +169,15 @@ pgDescribe("«агент едет к вам» on a real Postgres", () => {
     contactPhones?: { mobilePhone?: string | null; whatsappPhone?: string | null } | null
     customerPhone?: string | null
     appLanguage?: string
+    phone?: string | null
+    workPhone?: string | null
   } = {}) {
     const n = ++sequence
     const agentId = `agent-${n}`
     const workDate = await today()
     const startedAt = new Date(Date.now() - 60 * 60_000)
     await bypass(async () => {
-      await prisma.mtmAgent.create({ data: { id: agentId, organizationId: ORG, name: `Elçin Məmmədov ${n}`, appLanguage: options.appLanguage ?? "ru" } })
+      await prisma.mtmAgent.create({ data: { id: agentId, organizationId: ORG, name: `Elçin Məmmədov ${n}`, appLanguage: options.appLanguage ?? "ru", phone: options.phone ?? null, workPhone: options.workPhone ?? null } })
       const workday = await prisma.mtmAgentWorkday.create({
         data: {
           organizationId: ORG,
@@ -301,6 +303,27 @@ pgDescribe("«агент едет к вам» on a real Postgres", () => {
     expect(arrived.body.state).toBe("ARRIVED")
     expect(arrived.body.data).not.toHaveProperty("latitude")
     expect(arrived.body.data).not.toHaveProperty("trip")
+  })
+
+  it("gives the customer a number to call while he is on the way: the work phone, else the card's own — and none once he has arrived", async () => {
+    await switchOn()
+    const opened = async (phones: { phone?: string; workPhone?: string }) => {
+      const before = sms.length
+      const agent = await agentOnTheWay(phones)
+      await tick()
+      const token = tokenIn(sms[before].message)![1]
+      return { ...agent, token, body: (await open(token)).body }
+    }
+    expect((await opened({ phone: "+994501112299", workPhone: "+994 12 555 10 10, daxili 105" })).body.data?.trip).toMatchObject({ phone: "+994125551010" })
+    const own = await opened({ phone: "+994501112299" })
+    expect(own.body.data?.trip).toMatchObject({ phone: "+994501112299" })
+
+    await bypass(() => prisma.mtmVisit.create({
+      data: { organizationId: ORG, agentId: own.agentId, customerId: own.customerId, routeId: own.routeId, routePointId: own.stopId, status: "CHECKED_IN", checkInAt: new Date() },
+    }))
+    const arrived = await open(own.token)
+    expect(arrived.body.state).toBe("ARRIVED")
+    expect(JSON.stringify(arrived.body)).not.toContain("994501112299")
   })
 
   it("shows no position while he is in a visit at somebody else, and sends nothing then", async () => {

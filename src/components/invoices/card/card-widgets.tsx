@@ -16,13 +16,13 @@ import { formatDateTime } from "@/lib/format-date"
 import { Bubble, Ticks } from "../whatsapp/phone"
 import type { CardInvoice, CardPayment, CardState } from "./model"
 
-export function CardWidget({ icon, title, action, children, testId, className }: { icon: string; title: string; action?: ReactNode; children: ReactNode; testId: string; className?: string }) {
+export function CardWidget({ icon, title, action, children, testId, className, titleClassName }: { icon: string; title: string; action?: ReactNode; children: ReactNode; testId: string; className?: string; titleClassName?: string }) {
   return (
     <section className={cn(PANEL, "flex flex-col gap-3 p-4 @[760px]:p-5", className)} data-testid={testId}>
       <header className="flex items-center gap-3">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={icon} alt="" className="h-9 w-9 shrink-0" />
-        <h2 className="min-w-0 flex-1 text-[18px] font-bold leading-tight tracking-tight">{title}</h2>{action}
+        <h2 className={cn("min-w-0 flex-1 text-[18px] font-bold leading-tight tracking-tight", titleClassName)}>{title}</h2>{action}
       </header>
       {children}
     </section>

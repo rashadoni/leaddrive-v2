@@ -5,6 +5,7 @@
  * gün», and «Komandanın təqvimi» under «Məzuniyyət». Each reads its own route (src/lib/mtm/kabinet/team.ts, lead.ts)
  * and says a refusal in words. The mock: docs/module-plans/mockups/employee-portal-card-sima.html.
  */
+import { dialOf } from "@/lib/phone-dial"
 import { useMemo, useState, type CSSProperties } from "react"
 import { useLocale, useTranslations } from "next-intl"
 import { ChevronLeft, ChevronRight, Phone, Search } from "lucide-react"
@@ -122,12 +123,6 @@ export function TabelSection({ onAskFix }: { onAskFix: () => void }) {
 // ── Əməkdaşlar ─────────────────────────────────────────────────────────────────────────────────────────────
 
 const NO_DEPARTMENT = "\u0000"
-
-/** What a phone dials: the number at the front of what HR wrote — «+994 12 555 10 10, daxili 105» dials the line, not the extension glued on. */
-export function dialOf(workPhone: string): string | null {
-  const number = /^\s*\+?[\d\s().-]+/.exec(workPhone)?.[0].replace(/[^\d+]/g, "") ?? ""
-  return number.replace(/\D/g, "").length >= 3 ? number : null
-}
 
 export function ColleaguesSection() {
   const t = useTranslations("kabinet"), locale = useLocale()
