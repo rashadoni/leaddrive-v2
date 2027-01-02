@@ -23,12 +23,12 @@ jobs:
       main_snapshot_sha: ${{ steps.identity.outputs.main_snapshot_sha }}
       anchor: ${{ steps.identity.outputs.anchor }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 20
       - name: Admit exact public source identities and shared clock
@@ -107,18 +107,18 @@ jobs:
       SUPPORT_HISTORICAL_ANCHOR: ${{ needs.prepare.outputs.anchor }}
     steps:
       - name: Checkout trusted current controller
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ needs.prepare.outputs.after_sha }}
           path: controller
           persist-credentials: false
       - name: Checkout exact approved runtime source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ env.SUPPORT_HISTORICAL_SOURCE_SHA }}
           path: runtime
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 20
       - name: Prepare bounded hosted build memory
@@ -135,7 +135,7 @@ jobs:
       - name: Cache the runtime's generated Prisma client
         # Its own schema and lockfile name the key, the one `static-checks`
         # and deploy.yml use.
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         id: cache-prisma-client
         with:
           path: runtime/node_modules/.prisma/client
@@ -219,7 +219,7 @@ jobs:
           node .support-ux-historical-control/support-ux-historical-layout-capture.mjs
       - name: Upload bounded non-secret capture receipts
         if: ${{ always() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: support-historical-layout-${{ matrix.stage }}-${{ needs.prepare.outputs.after_sha }}
           if-no-files-found: warn
@@ -237,18 +237,18 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.prepare.outputs.after_sha }}
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 20
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: support-historical-layout-before-${{ needs.prepare.outputs.after_sha }}
           path: artifacts/before
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: support-historical-layout-after-${{ needs.prepare.outputs.after_sha }}
           path: artifacts/after
@@ -258,7 +258,7 @@ jobs:
         run: node scripts/support-ux-historical-layout-compare.mjs artifacts/before/evidence.json artifacts/after/evidence.json "$AFTER_SHA" artifacts/comparison
       - name: Upload comparison even when a surface misses the target
         if: ${{ always() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: support-historical-layout-comparison-${{ needs.prepare.outputs.after_sha }}
           if-no-files-found: warn

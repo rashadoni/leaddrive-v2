@@ -27,7 +27,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Require reviewed current main and a deployed ancestor
@@ -43,7 +43,7 @@ jobs:
           [ "$EXPECTED_MAIN_SHA" = "$GITHUB_SHA" ]
           [ "$EXPECTED_MAIN_SHA" = "$(git rev-parse FETCH_HEAD)" ]
           git merge-base --is-ancestor "$EXPECTED_DEPLOYED_SHA" "$EXPECTED_MAIN_SHA"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 20
           cache: npm
@@ -56,7 +56,7 @@ jobs:
         env:
           RECIPIENT_PUBLIC_KEY: ${{ inputs.recipient_public_key }}
         run: node attendance-phone-access.cjs --phone-access-recipient "$RECIPIENT_PUBLIC_KEY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: attendance-phone-access-controller-${{ github.sha }}
           path: attendance-phone-access.cjs
@@ -72,7 +72,7 @@ jobs:
       group: production-deploy
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - uses: ./.github/actions/assert-production-environment-protection
@@ -91,10 +91,10 @@ jobs:
           [ "$EXPECTED_MAIN_SHA" = "$GITHUB_SHA" ]
           [ "$EXPECTED_MAIN_SHA" = "$(git rev-parse FETCH_HEAD)" ]
           git merge-base --is-ancestor "$EXPECTED_DEPLOYED_SHA" "$EXPECTED_MAIN_SHA"
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: attendance-phone-access-controller-${{ github.sha }}
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 20
       - uses: ./.github/actions/setup-production-ssh
@@ -131,7 +131,7 @@ jobs:
           }
           [ "$REMOTE_STATUS" -eq 0 ]
           node -e 'const r=require("./evidence/attendance-phone-access.json"); if(r.status!=="PASS"||r.artifactSha!==process.env.EXPECTED_DEPLOYED_SHA)process.exit(1); console.log(JSON.stringify({status:r.status,tenant:r.tenant,artifactSha:r.artifactSha,recipientSha256:r.recipientSha256}))'
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: attendance-phone-encrypted-access-${{ github.sha }}
           path: evidence/attendance-phone-access.json

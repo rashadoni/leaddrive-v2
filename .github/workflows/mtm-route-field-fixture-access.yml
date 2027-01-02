@@ -29,8 +29,8 @@ jobs:
       group: route-field-fixture-access-verify-${{ github.event.pull_request.number || github.ref }}
       cancel-in-progress: true
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 20
       - name: Test recipient encryption, context binding, privacy and unsafe-file refusal
@@ -46,7 +46,7 @@ jobs:
       group: production-deploy
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/assert-production-environment-protection
         with:
           github-token: ${{ github.token }}
@@ -62,7 +62,7 @@ jobs:
           git fetch --no-tags --depth=1 origin refs/heads/main
           [ "$EXPECTED_MAIN_SHA" = "$GITHUB_SHA" ]
           [ "$EXPECTED_MAIN_SHA" = "$(git rev-parse FETCH_HEAD)" ]
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 20
       - uses: ./.github/actions/setup-production-ssh
@@ -97,7 +97,7 @@ jobs:
           node -e 'if (require("./evidence/route-field-fixture-access.json").status !== "PASS") process.exit(1)'
       - name: Retain only encrypted access, never a plaintext credential
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: route-field-fixture-access-${{ github.run_id }}
           path: evidence/route-field-fixture-access.json

@@ -47,10 +47,10 @@ jobs:
       NODE_OPTIONS: --max-old-space-size=14336
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
 
@@ -67,7 +67,7 @@ jobs:
         # Restore only, never save, as `typecheck` in pr-checks.yml: the next
         # steps rewrite index.d.ts in place, and this key is shared with
         # static-checks and deploy.yml, which need the client as generated.
-        uses: actions/cache/restore@v5
+        uses: actions/cache/restore@v6
         id: cache-prisma-client
         with:
           path: node_modules/.prisma/client
@@ -189,7 +189,7 @@ jobs:
 
       - name: Keep the per-file table
         if: ${{ always() && matrix.leg == 'profile' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: typecheck-profile
           path: typecheck-profile.json

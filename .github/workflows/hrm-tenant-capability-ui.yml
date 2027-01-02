@@ -32,7 +32,7 @@ jobs:
     outputs:
       draft: ${{ steps.draft.outputs.draft }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           ref: ${{ env.HRM_UI_HEAD_SHA }}
       - id: draft
@@ -71,7 +71,7 @@ jobs:
           --health-timeout 5s
           --health-retries 20
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           ref: ${{ env.HRM_UI_HEAD_SHA }}
       - name: Bind evidence to exact checkout
@@ -115,7 +115,7 @@ jobs:
             echo "TENANT_PII_MASTER_KEY=$HRM_PII_SECRET"
             echo "HRM_UI_APP_LOG=${RUNNER_TEMP}/hrm-tenant-ui-app.log"
           } >> "$GITHUB_ENV"
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: "20"
           cache: npm
@@ -128,7 +128,7 @@ jobs:
           PRISMA_SKIP_POSTINSTALL_GENERATE: "1"
       - name: Cache generated Prisma client
         # The key `static-checks` and deploy.yml use: schema + pinned Prisma.
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         id: cache-prisma-client
         with:
           path: node_modules/.prisma/client
@@ -178,7 +178,7 @@ jobs:
           receipt = {"status": "FAILED", "headSha": os.environ["HRM_UI_HEAD_SHA"], "workflowSha": os.environ["GITHUB_SHA"], "runId": os.environ["GITHUB_RUN_ID"], "runAttempt": os.environ["GITHUB_RUN_ATTEMPT"]}
           (pathlib.Path(os.environ["HRM_UI_OUTPUT_DIR"]) / "workflow-failure.json").write_text(json.dumps(receipt, indent=2) + "\n")
           PY
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: hrm-tenant-ui-${{ env.HRM_UI_HEAD_SHA }}-${{ github.run_attempt }}
@@ -203,14 +203,14 @@ jobs:
       NEXTAUTH_URL: https://build.invalid
       NEXT_PUBLIC_CARTO_BASEMAPS_API_KEY: synthetic-build-only-no-provider-access
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           ref: ${{ env.HRM_UI_HEAD_SHA }}
       - name: Verify exact commit
         run: |
           [[ "$HRM_UI_HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]
           test "$(git rev-parse HEAD)" = "$HRM_UI_HEAD_SHA"
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: "20"
           cache: npm
@@ -219,7 +219,7 @@ jobs:
           PRISMA_SKIP_POSTINSTALL_GENERATE: "1"
       - name: Cache generated Prisma client
         # HRM_UI_HEAD_SHA's own schema and lockfile name the key.
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         id: cache-prisma-client
         with:
           path: node_modules/.prisma/client
@@ -257,7 +257,7 @@ jobs:
       - name: Checkout the build-worker trace patch of this workflow's commit
         # HRM_UI_HEAD_SHA may predate the patch script. The patch belongs to
         # the workflow that runs the build, not to the commit under test.
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
           path: .workflow-build-patch
@@ -308,7 +308,7 @@ jobs:
       - name: Cleanup cold build budget
         if: always()
         run: bash scripts/ci/prepare-hosted-build-runner.sh cleanup
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: hrm-tenant-build-${{ env.HRM_UI_HEAD_SHA }}-${{ github.run_attempt }}

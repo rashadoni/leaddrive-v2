@@ -65,11 +65,11 @@ jobs:
           --health-cmd "pg_isready -U postgres -d booking_preflight_test"
           --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '20'
       - name: Validate exact dispatch revision before inspection
@@ -113,11 +113,11 @@ jobs:
           mkdir -p "$RUNNER_TEMP/booking-preflight"
           printf '{"version":1,"status":"ERROR","productionObserved":false,"code":"INSPECTION_NOT_STARTED"}\n' \
             > "$RUNNER_TEMP/booking-preflight/result.json"
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
           fetch-depth: 1
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '20'
       - name: Require protected production route
@@ -183,7 +183,7 @@ jobs:
           [ "$transport_status" -eq 0 ] && [ "$validation_status" -eq 0 ]
       - name: Preserve sanitized success, conflict or failure evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: booking-preflight-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/booking-preflight/

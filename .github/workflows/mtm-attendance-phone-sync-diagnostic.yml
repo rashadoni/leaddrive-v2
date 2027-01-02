@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Require reviewed current main and a deployed ancestor
@@ -39,7 +39,7 @@ jobs:
           [ "$EXPECTED_MAIN_SHA" = "$GITHUB_SHA" ]
           [ "$EXPECTED_MAIN_SHA" = "$(git rev-parse FETCH_HEAD)" ]
           git merge-base --is-ancestor "$EXPECTED_DEPLOYED_SHA" "$EXPECTED_MAIN_SHA"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 20
           cache: npm
@@ -48,7 +48,7 @@ jobs:
         run: npx vitest run src/__tests__/mtm-attendance-phone-sync-diagnostic.test.ts src/__tests__/mtm-attendance-phone-fixture.test.ts --maxWorkers=1
       - name: Build the bounded read-only controller
         run: node scripts/build-mtm-attendance-phone-sync-diagnostic.mjs attendance-phone-sync-diagnostic.cjs
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: attendance-phone-sync-diagnostic-controller-${{ github.sha }}
           path: attendance-phone-sync-diagnostic.cjs
@@ -64,7 +64,7 @@ jobs:
       group: production-deploy
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - uses: ./.github/actions/assert-production-environment-protection
@@ -83,10 +83,10 @@ jobs:
           [ "$EXPECTED_MAIN_SHA" = "$GITHUB_SHA" ]
           [ "$EXPECTED_MAIN_SHA" = "$(git rev-parse FETCH_HEAD)" ]
           git merge-base --is-ancestor "$EXPECTED_DEPLOYED_SHA" "$EXPECTED_MAIN_SHA"
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: attendance-phone-sync-diagnostic-controller-${{ github.sha }}
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 20
       - uses: ./.github/actions/setup-production-ssh
@@ -120,7 +120,7 @@ jobs:
           }
           [ "$REMOTE_STATUS" -eq 0 ]
           node -e 'const r=require("./evidence/attendance-phone-sync-diagnostic.json"); if(r.status!=="PASS"||r.artifactSha!==process.env.EXPECTED_DEPLOYED_SHA)process.exit(1); console.log(JSON.stringify({status:r.status,tenant:r.tenant,artifactSha:r.artifactSha}))'
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: attendance-phone-sync-diagnostic-${{ github.sha }}
           path: evidence/attendance-phone-sync-diagnostic.json

@@ -93,7 +93,7 @@ jobs:
       code: ${{ steps.scope.outputs.code }}
       draft: ${{ steps.draft.outputs.draft }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - id: draft
@@ -250,10 +250,10 @@ jobs:
       VITEST_MAX_WORKERS: "4"
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
 
@@ -264,7 +264,7 @@ jobs:
         # a pull request's). Restore took 9 s there against 4.7 min of `npm ci`.
         # A package.json edited without its lockfile is still caught: the
         # `typecheck` job and the production build always run a fresh `npm ci`.
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         id: cache-deps
         with:
           path: node_modules
@@ -289,7 +289,7 @@ jobs:
         # fully determined by the schema and the Prisma version pinned in the
         # lockfile, so both are the key; any change to either regenerates.
         # deploy.yml's `checks-db` and `checks-unit` save the same key from main.
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         id: cache-prisma-client
         with:
           path: node_modules/.prisma/client
@@ -361,7 +361,7 @@ jobs:
       - name: Upload ERP test report
         # `mark.py rule --run <прогон>` скачивает именно этот артефакт.
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: erp-tests
           path: erp-tests.json
@@ -703,15 +703,15 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
 
       - name: Cache node_modules
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         id: cache-deps
         with:
           path: node_modules
@@ -726,7 +726,7 @@ jobs:
         run: npm ci --include=dev
 
       - name: Cache generated Prisma client
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         id: cache-prisma-client
         with:
           path: node_modules/.prisma/client
@@ -1285,15 +1285,15 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
 
       - name: Cache node_modules
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         id: cache-deps
         with:
           path: node_modules
@@ -1308,7 +1308,7 @@ jobs:
         run: npm ci --include=dev
 
       - name: Cache generated Prisma client
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         id: cache-prisma-client
         with:
           path: node_modules/.prisma/client
@@ -1927,16 +1927,16 @@ jobs:
       VITEST_MAX_WORKERS: "4"
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
 
       - name: Cache node_modules
         # The key static-checks-db and deploy.yml's checks halves use.
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         id: cache-deps
         with:
           path: node_modules
@@ -1966,7 +1966,7 @@ jobs:
 
       - name: Cache generated Prisma client
         # The key static-checks-db and deploy.yml use: schema + pinned Prisma.
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         id: cache-prisma-client
         with:
           path: node_modules/.prisma/client
@@ -2061,10 +2061,10 @@ jobs:
     timeout-minutes: 60
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
 
@@ -2083,7 +2083,7 @@ jobs:
         # Restore only, never save: the next step but one rewrites
         # index.d.ts in place, and this key is shared with static-checks and
         # deploy.yml, which need the client exactly as generated.
-        uses: actions/cache/restore@v5
+        uses: actions/cache/restore@v6
         id: cache-prisma-client
         with:
           path: node_modules/.prisma/client
@@ -2146,10 +2146,10 @@ jobs:
     timeout-minutes: 90
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
 

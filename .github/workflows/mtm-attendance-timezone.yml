@@ -38,11 +38,11 @@ jobs:
           --health-cmd "pg_isready -U postgres -d attendance_timezone_test"
           --health-interval 5s --health-timeout 5s --health-retries 20
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -63,7 +63,7 @@ jobs:
       - run: npx prisma validate --schema prisma/schema.prisma
       - name: Cache generated Prisma client
         # The key `static-checks` and deploy.yml use: schema + pinned Prisma.
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         id: cache-prisma-client
         with:
           path: node_modules/.prisma/client
@@ -131,7 +131,7 @@ jobs:
           receipt['green']={'status':'PASS','passed':report['numPassedTests'],'failed':0,'nonUtcRegressionPassed':len(regression),'utcGuardAndRiskPassed':len(clock)}
           path.write_text(json.dumps(receipt,indent=2)+'\n')
           PY
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: attendance-non-utc-${{ github.event.pull_request.head.sha || github.sha }}

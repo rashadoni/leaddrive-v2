@@ -22,7 +22,7 @@ jobs:
     outputs:
       draft: ${{ steps.draft.outputs.draft }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - id: draft
@@ -57,11 +57,11 @@ jobs:
           --health-cmd "pg_isready -U postgres -d booking_role_sandbox"
           --health-interval 5s --health-timeout 5s --health-retries 20
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 2
           persist-credentials: false
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: '20'
           cache: npm
@@ -114,7 +114,7 @@ jobs:
           PRISMA_SKIP_POSTINSTALL_GENERATE: '1'
       - name: Cache generated Prisma client
         # The key `static-checks` and deploy.yml use: schema + pinned Prisma.
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         id: cache-prisma-client
         with:
           path: node_modules/.prisma/client
@@ -168,7 +168,7 @@ jobs:
           node scripts/booking/role-browser-evidence.mjs
       - name: Retain sanitized evidence only
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: booking-role-sandbox-${{ github.sha }}-${{ github.run_attempt }}
           path: artifacts/booking-role-sandbox
