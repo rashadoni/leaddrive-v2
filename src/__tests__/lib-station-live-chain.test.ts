@@ -51,6 +51,16 @@ describe("our own voice service for a listed caller", () => {
     expect(await answer(chainOf(), { enabled: false })).toEqual({ enabled: false })
   })
 
+  it("sends every call of the line there when the file says all, and only the line's", async () => {
+    const all = { config: async () => ({ ...FILE, phones: "all" }) }
+    const callerOf = vi.fn(async () => null)
+    expect((await answer(chainOf({ ...all, callerOf }), LINE)).liveChain).toMatchObject({ host: FILE.host, port: 8444 })
+    expect(callerOf).not.toHaveBeenCalled()
+    expect(await answer(chainOf(all), { ...LINE, variant: "agent_tools" })).toEqual({ ...LINE, variant: "agent_tools" })
+    expect(await answer(chainOf(all), { enabled: false })).toEqual({ enabled: false })
+    expect(await answer(chainOf(all), LINE, "live-token-1")).toEqual(LINE)
+  })
+
   it("fails to Google: no file, an unreadable file, a database that does not answer", async () => {
     expect(await answer(chainOf({ config: async () => null }), LINE)).toEqual(LINE)
     expect(await answer(chainOf({ config: async () => { throw new Error("ENOENT") } }), LINE)).toEqual(LINE)
@@ -59,7 +69,8 @@ describe("our own voice service for a listed caller", () => {
 
   it("takes only a whole and well-formed file", () => {
     expect(parseLiveChain(FILE)).toEqual(FILE)
-    for (const change of [{ host: "a/b" }, { host: "" }, { port: 80 }, { port: "8444" }, { certSha256: "ab" }, { secret: "short" }, { phones: ["0501234567"] }, { phones: "+994500000001" }])
+    expect(parseLiveChain({ ...FILE, phones: "all" })).toEqual({ ...FILE, phones: "all" })
+    for (const change of [{ host: "a/b" }, { host: "" }, { port: 80 }, { port: "8444" }, { certSha256: "ab" }, { secret: "short" }, { phones: ["0501234567"] }, { phones: "+994500000001" }, { phones: "ALL" }, { phones: ["all"] }])
       expect(parseLiveChain({ ...FILE, ...change }), JSON.stringify(change)).toBeNull()
   })
 })
