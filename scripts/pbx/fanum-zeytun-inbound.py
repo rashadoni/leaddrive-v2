@@ -286,6 +286,10 @@ def _zeytun_phone_band_taps(count=63, cutoff=3500.0, rate=24000.0):
 
 
 ZEYTUN_PHONE_BAND_TAPS = _zeytun_phone_band_taps()
+# The voice comes from the synthesis at full scale, 15 dB over the caller, and its peaks are cut
+# (owner's call 2027-01-02: «səsiniz xışıltılı gəlir»; the silence of the same recording is clean).
+# 6 dB lower leaves room for them in the phone's own codec.
+ZEYTUN_VOICE_GAIN = 0.5
 
 
 def zeytun_phone_band(pcm24, state):
@@ -317,7 +321,7 @@ def zeytun_phone_band(pcm24, state):
     for index, tap in enumerate(taps):
         term = audioop.mul(wide[4 * index:4 * (index + count)], 4, tap)
         total = term if total is None else audioop.add(total, term, 4)
-    filtered = array.array("h", audioop.lin2lin(audioop.mul(total, 4, 256), 4, 2))
+    filtered = array.array("h", audioop.lin2lin(audioop.mul(total, 4, 256 * ZEYTUN_VOICE_GAIN), 4, 2))
     return filtered[phase::3].tobytes(), (buffer[-keep:], (phase - count) % 3)
 
 

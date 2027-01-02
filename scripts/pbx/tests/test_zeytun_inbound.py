@@ -3202,11 +3202,12 @@ class SpeechRelayTests(unittest.TestCase):
         def tone(freq):
             return array.array("h", [int(12000 * math.sin(2 * math.pi * freq * i / 24000))
                                      for i in range(24000)]).tobytes()
-        for freq, low, high in [(300, 8300, 8600), (1000, 8300, 8600), (3000, 8000, 8600),
+        for freq, low, high in [(300, 4150, 4300), (1000, 4150, 4300), (3000, 4000, 4300),
                                 (4500, 0, 60), (6000, 0, 60), (9000, 0, 60)]:
             out, _ = bridge_module.zeytun_phone_band(tone(freq), None)
             self.assertEqual(len(out), 8000 * 2)
             self.assertTrue(low <= audioop.rms(out[400:], 2) <= high, freq)
+            # Half the level on purpose (ZEYTUN_VOICE_GAIN): at full scale its peaks were cut on the phone.
             # What the core did before: a 6 kHz tone reached the line whole, as 2 kHz.
         self.assertGreater(audioop.rms(audioop.ratecv(tone(6000), 2, 1, 24000, 8000, None)[0], 2), 8000)
 
