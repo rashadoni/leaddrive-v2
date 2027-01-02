@@ -45,7 +45,7 @@ export function liveMapStateSince(agent: LiveMapStateSinceSource): LiveMapStateS
   if (visit) facts.push({ basis: "VISIT", since: visit, ongoing: true })
   // Only with the status it explains: once the map says «в пути», «на месте»
   // or «не в сети», an old stopping moment explains nothing.
-  const standing = agent.fieldStatus === "STOPPED" ? moment(agent.stationarySince) : null
+  const standing = agent.fieldStatus === "STOPPED" || agent.fieldStatus === "LATE" ? moment(agent.stationarySince) : null
   if (standing) facts.push({ basis: "STANDING", since: standing, ongoing: true })
   const pause = agent.workdayState === "PAUSED" ? moment(agent.workdayPausedAt) : null
   if (pause) facts.push({ basis: "BREAK", since: pause, ongoing: true })

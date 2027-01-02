@@ -183,8 +183,10 @@ describe("since when", () => {
     expect(liveMapStateSince({ fieldStatus: "STOPPED", workdayState: "ACTIVE", stationarySince: null })).toEqual([])
     expect(liveMapStateSince({ fieldStatus: "STOPPED", workdayState: "ACTIVE", stationarySince: "2026-10-09T09:20:00.000Z" }))
       .toEqual([{ basis: "STANDING", since: "2026-10-09T09:20:00.000Z", ongoing: true }])
+    // Late and standing (owner, 2027-01-02): how long he stands is still worth saying.
+    expect(liveMapStateSince({ fieldStatus: "LATE", workdayState: "ACTIVE", stationarySince: "2026-10-09T09:20:00.000Z" })).toHaveLength(1)
     // He drove off, checked in, or his phone went silent: the old stopping moment explains nothing.
-    for (const fieldStatus of ["ON_ROAD", "CHECKED_IN", "OFFLINE", "ROUTE_FINISHED", "LATE"]) {
+    for (const fieldStatus of ["ON_ROAD", "CHECKED_IN", "OFFLINE", "ROUTE_FINISHED"]) {
       expect(liveMapStateSince({ fieldStatus, workdayState: "ACTIVE", stationarySince: "2026-10-09T09:20:00.000Z" }).map((fact) => fact.basis))
         .not.toContain("STANDING")
     }

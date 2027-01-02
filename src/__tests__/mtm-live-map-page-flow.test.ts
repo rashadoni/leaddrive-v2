@@ -82,13 +82,14 @@ import { resetLiveMapPlaceCacheForTests } from "@/components/mtm/live-map-agent-
 import { resetLiveMapShareLinkCacheForTests } from "@/components/mtm/live-map-agent-share"
 import { locationShareLinkExpiresAt } from "@/lib/mtm/location-share-link"
 import { liveMapTrailSegments, type LiveMapTrailPoint } from "@/lib/mtm/live-map-trails"
+import type { MtmLiveNextStop } from "@/lib/mtm-types"
 import { readHint } from "./helpers/hint"
 
 const METERS_PER_DEGREE = (Math.PI * 6_371_000) / 180
 const CENTRE = { latitude: 40.4093, longitude: 49.8671 }
 const northOf = (meters: number) => ({ latitude: CENTRE.latitude + meters / METERS_PER_DEGREE, longitude: CENTRE.longitude })
 
-interface Row { agentId: string; name: string; fieldStatus: string; meters: number | null; minutesAgo: number; battery?: number; workdayState?: string; managerId?: string; managerName?: string; tags?: string[]; pausedSeconds?: number; lastSeenAt?: string }
+interface Row { agentId: string; name: string; fieldStatus: string; meters: number | null; minutesAgo: number; battery?: number; workdayState?: string; managerId?: string; managerName?: string; tags?: string[]; pausedSeconds?: number; lastSeenAt?: string; routeTotal?: number; routeVisited?: number; nextStop?: MtmLiveNextStop }
 let rosterRows: Row[]
 let requests: string[]
 /** What the journal and the road server answer for the selected employee's card. */
@@ -194,7 +195,7 @@ function answer(now: number) {
         workdayPausedAt: workforceEnabled && row.workdayState === "PAUSED" ? iso(35) : null, workdayCompletedAt: null,
         workdayPausedSeconds: workforceEnabled ? row.pausedSeconds ?? 0 : null,
         locationState: row.meters == null ? "NO_LOCATION_REPORTED" : "AVAILABLE",
-        routeCompletion: 0, routeVisited: 0, routeTotal: 0, openVisitSince: null,
+        routeCompletion: 0, routeVisited: row.routeVisited ?? 0, routeTotal: row.routeTotal ?? 0, openVisitSince: null, nextStop: row.nextStop ?? null,
         ...(row.meters == null ? {} : { ...northOf(row.meters), accuracy: 10, speed: 20, battery: row.battery ?? 70, recordedAt: iso(row.minutesAgo) }),
       })),
       liveFeed: [],
@@ -237,12 +238,22 @@ describe("the live map page, end to end", () => {
   let root: Root
   let container: HTMLDivElement
 
+  let opensCard = true
   const byTestId = (testId: string) => document.body.querySelector<HTMLElement>(`[data-testid="${testId}"]`)
   const settle = async (ms = 0) => { await act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)) }) }
   const press = async (element: Element | null | undefined) => {
     if (!(element instanceof HTMLElement)) throw new Error("element not found")
     await act(async () => { element.click() })
     await settle()
+    // «Подробнее» under the map opens the rest of what is known about the one
+    // selected; most of this file is about that card, so it is opened with him.
+    if (opensCard && element.dataset.testid?.startsWith("live-map-agent-card-")) {
+      const more = byTestId("live-map-agent-more")
+      if (more?.getAttribute("aria-expanded") === "false") {
+        await act(async () => { more.click() })
+        await settle()
+      }
+    }
   }
   const rowIds = () => [...container.querySelectorAll('[data-testid^="live-map-agent-card-"]')].map((row) => row.getAttribute("data-testid")!.replace("live-map-agent-card-", ""))
   const onMap = () => (hoisted.map.props?.agents as Array<{ agentId: string }>).map((agent) => agent.agentId)
@@ -266,6 +277,7 @@ describe("the live map page, end to end", () => {
   }
 
   beforeEach(() => {
+    opensCard = true
     ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
     vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} })
     window.localStorage.clear()
@@ -332,6 +344,11 @@ describe("the live map page, end to end", () => {
       if (url.pathname === "/api/v1/mtm/routes") {
         if (routeDelayMs > 0) await new Promise((resolve) => setTimeout(resolve, routeDelayMs))
         return Response.json({ success: true, data: { routes } })
+      }
+      if (url.pathname === "/api/v1/mtm/routes/path") {
+        const asked = (JSON.parse(String(init?.body)) as { lines: unknown[] }).lines
+        const both = [{ path: [[1, 1], [2, 2]], metres: 1_000, seconds: 60 }, { path: [[2, 2], [3, 3]], metres: 7_400, seconds: 900 }]
+        return Response.json({ success: true, data: { lines: asked.length === 2 ? both : both.slice(1) } })
       }
       if (url.pathname === "/api/v1/mtm/activity") return Response.json({ success: true, data: { logs: activityLogs } })
       if (url.pathname === "/api/v1/mtm/alerts") return Response.json({ success: true, data: { groups: [] } })
@@ -421,9 +438,9 @@ describe("the live map page, end to end", () => {
     await press(byTestId("live-map-roster-filters-done"))
     expect(rowIds()).toEqual(["near"])
     expect(onMap()).toEqual(["near"])
-    expect(byTestId("mtm-map-status-chip-all")?.textContent).toContain("(1)")
-    expect(byTestId("mtm-map-status-chip-ON_ROAD")?.textContent).toContain("(0)")
-    expect(byTestId("mtm-map-status-chip-STOPPED")?.textContent).toContain("(1)")
+    expect(byTestId("mtm-map-status-chip-all")?.textContent).toMatch(/ 1$/)
+    expect(byTestId("mtm-map-status-chip-ON_ROAD")?.textContent).toMatch(/ 0$/)
+    expect(byTestId("mtm-map-status-chip-STOPPED")?.textContent).toMatch(/ 1$/)
   })
 
   it("takes an unticked employee off the map and keeps him in the list; selecting him puts him back", async () => {
@@ -437,6 +454,46 @@ describe("the live map page, end to end", () => {
     expect(onMap().sort()).toEqual(["far", "mid", "near"])
     expect((byTestId("live-map-agent-on-map-mid") as HTMLInputElement).checked).toBe(true)
     expect(requests).toContain("/api/v1/mtm/routes?agentId=mid&date=2026-10-09")
+  })
+
+  // Owner, 2027-01-02, mock-up «Route & Field»: pressing a person opens his day
+  // under the map; everything else known about him waits for «Подробнее».
+  it("opens the selected employee's day under the map, the rest on «Подробнее», and closes it", async () => {
+    opensCard = false
+    await open()
+    expect(byTestId("live-map-agent-panel")).toBeNull()
+    await press(byTestId("live-map-agent-card-mid"))
+    expect(byTestId("live-map-agent-panel")).not.toBeNull()
+    expect(byTestId("live-map-agent-detail")).toBeNull()
+    await press(byTestId("live-map-agent-more"))
+    expect(byTestId("live-map-agent-detail")).not.toBeNull()
+    // Left open, it is open for the next one as well.
+    await press(byTestId("live-map-agent-card-far"))
+    expect(byTestId("live-map-agent-detail")).not.toBeNull()
+    await press(byTestId("live-map-agent-close"))
+    expect(byTestId("live-map-agent-panel")).toBeNull()
+    expect(mapProp("focusAgentId")).toBeNull()
+  })
+
+  it("draws his day along the streets, names one next stop everywhere and says how much road is left", async () => {
+    opensCard = false
+    routes = [{ id: "route-1", status: "IN_PROGRESS", date: "2026-10-09", points: [
+      { id: "p0", orderIndex: 0, status: "PENDING", plannedTime: null, visitedAt: null, visits: [], customer: { id: "c0", name: "Пропущенная", address: null, ...northOf(4_000), geofenceRadius: null } },
+      { id: "p1", orderIndex: 1, status: "VISITED", plannedTime: null, visitedAt: new Date(Date.now() - 1_800_000).toISOString(), visits: [], customer: { id: "c1", name: "Первая", address: null, ...northOf(1_000), geofenceRadius: null } },
+      { id: "p2", orderIndex: 2, status: "PENDING", plannedTime: null, visitedAt: null, visits: [], customer: { id: "c2", name: "Вторая", address: null, ...northOf(5_000), geofenceRadius: null } },
+    ] }]
+    const mid = rosterRows.findIndex((row) => row.agentId === "mid")
+    rosterRows[mid] = { ...rosterRows[mid], routeTotal: 3, routeVisited: 1, nextStop: { pointId: "p2", routeId: "route-1", customerName: "Вторая", plannedTime: null, arrivesAt: new Date(Date.now() + 900_000).toISOString(), metersLeft: 3_000, lateMinutes: 22 } }
+    await open()
+    // Said on the row before anybody is pressed.
+    expect(byTestId("live-map-agent-going-mid")?.textContent).toMatch(/^Втораяопоздает на 22 мин\d{2}:\d{2}$/)
+    await press(byTestId("live-map-agent-card-mid"))
+    for (let turn = 0; turn < 100 && !mapProp("roadAhead"); turn += 1) await settle(10)
+    expect(mapProp("roadBehind")).toEqual([[1, 1], [2, 2]])
+    expect(mapProp("roadAhead")).toEqual([[2, 2], [3, 3]])
+    expect(byTestId("live-map-agent-fact-road")?.textContent).toContain("7,4 км")
+    expect(byTestId("live-map-agent-fact-visits")?.textContent).toContain("1 / 3")
+    expect((mapProp<Array<{ name: string; status: string }>>("plannedRoute")).find((stop) => stop.status === "NEXT")?.name).toBe("Вторая")
   })
 
   it("lets go of the selected employee when a filter takes his row away", async () => {
@@ -1080,8 +1137,8 @@ describe("the live map page, end to end", () => {
       const canvas = byTestId("mtm-map-canvas")!
       const side = byTestId("mtm-map-side")!
       const roster = byTestId("live-map-roster")!
-      // The canvas has two places: the map, and the column — the card and the list are in the column, the card first.
-      expect([...canvas.children]).toEqual([byTestId("mtm-map-frame"), side])
+      // The canvas has the heading, the map, and the column — the card and the list are in the column, the card first.
+      expect([...canvas.children]).toEqual([byTestId("mtm-map-heading"), byTestId("mtm-map-frame"), side])
       expect([...side.children]).toEqual([card(), roster])
       // …and drawn in that order, top to bottom: a column that is not turned over, and a card that is not sent after the list.
       expect(side.className.split(" ")).toEqual(expect.arrayContaining(["flex", "flex-col"]))
@@ -1984,20 +2041,25 @@ describe("the live map page, end to end", () => {
         await open()
         await press(byTestId("live-map-agent-card-near"))
         for (let turn = 0; turn < 150 && !byTestId("mtm-map-selected-route")?.textContent?.includes("Клиника"); turn += 1) await settle(20)
-        return byTestId("live-map-agent-detail")?.textContent ?? ""
+        return `${byTestId("live-map-agent-panel")?.textContent} ${byTestId("live-map-agent-detail")?.textContent}`
       }
+      // What the server said before he pressed «Перерыв» may still be in hand.
+      const nextStop = { pointId: "p1", routeId: "route-1", customerName: "Клиника", plannedTime: null, arrivesAt: new Date(Date.now() + 900_000).toISOString(), metersLeft: 5_000, lateMinutes: null }
       // At work, the same row: both are said.
-      rosterRows[1] = onBreak({ workdayState: "ACTIVE", fieldStatus: "ON_ROAD" })
+      rosterRows[1] = { ...onBreak({ workdayState: "ACTIVE", fieldStatus: "ON_ROAD" }), nextStop }
       const working = await card()
-      expect(working).toContain("До точки")
+      expect(working).toMatch(/Будет у следующего клиента/)
+      expect(working).toMatch(/Следующий: Клиника/)
       expect(working).toMatch(/\d+ км\/ч/)
 
       await act(async () => { root.unmount() })
       root = createRoot(container)
-      rosterRows[1] = onBreak()
+      rosterRows[1] = { ...onBreak(), nextStop }
       const resting = await card()
       expect(byTestId("mtm-map-selected-route")?.textContent).toContain("Клиника")
-      expect(resting).not.toContain("До точки")
+      expect(resting).not.toMatch(/Будет у следующего клиента/)
+      // Where he is going next is his route, not his whereabouts: it stays.
+      expect(resting).toMatch(/Следующий: Клиника/)
       expect(resting).not.toMatch(/\d+ км\/ч/)
     })
 
@@ -2129,6 +2191,7 @@ describe("the live map page, end to end", () => {
       await act(async () => { root.render(createElement(MtmMapPage)) })
       await forward(1_000)
       await act(async () => { byTestId("live-map-agent-card-near")!.click() })
+      await act(async () => { byTestId("live-map-agent-more")!.click() })
       await forward(2_000)
       const placeText = () => byTestId("live-map-agent-place-text")?.textContent ?? "<нет строки>"
       expect(placeText()).toBe("в зоне клиента Аптека на углу")
@@ -2387,6 +2450,7 @@ describe("the live map page, end to end", () => {
       await act(async () => { root.render(createElement(MtmMapPage)) })
       await forward(1_000)
       await act(async () => { byTestId("live-map-agent-card-near")!.click() })
+      await act(async () => { byTestId("live-map-agent-more")!.click() })
       await forward(2_000)
       expect(byTestId("live-map-agent-share")).not.toBeNull()
       expect(count("/api/v1/mtm/locations/share-links")).toBe(1)
@@ -2411,6 +2475,7 @@ describe("the live map page, end to end", () => {
       await act(async () => { root.render(createElement(MtmMapPage)) })
       await forward(1_000)
       await act(async () => { byTestId("live-map-agent-card-near")!.click() })
+      await act(async () => { byTestId("live-map-agent-more")!.click() })
       await forward(2_000)
       expect(byTestId("live-map-agent-place-text")?.textContent).toBe("Nizami küçəsi")
       await forward(95_000)

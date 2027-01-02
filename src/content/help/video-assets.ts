@@ -456,7 +456,7 @@ const HELP_VIDEO_ENTRIES_RAW = [
   { slug: "report-builder-table", routes: [] },
   { slug: "ai-command-center", routes: ["/ai-command-center"] },
   { slug: "mtm-overview", routes: ["/mtm"], helpSlugs: ["mtm-overview"] },
-  { slug: "mtm-map", routes: ["/mtm/map"], helpSlugs: ["mtm-map"] },
+  { slug: "mtm-map", routes: ["/mtm/map"], helpSlugs: ["mtm-map"], ownButton: true },
   { slug: "mtm-routes", routes: ["/mtm/routes"], helpSlugs: ["mtm-routes"] },
   { slug: "mtm-visits", routes: ["/mtm/visits"], helpSlugs: ["mtm-visits"] },
   { slug: "mtm-tasks", routes: ["/mtm/tasks"], helpSlugs: ["mtm-tasks"] },

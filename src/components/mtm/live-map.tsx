@@ -72,10 +72,14 @@ interface Props {
   showHeatmap?: boolean
   geofenceRadius?: number
   plannedRoute?: RouteStop[]
+  /** The selected day along the streets: behind him, pale, and ahead. Null — the straight dashed line. */
+  roadBehind?: ReadonlyArray<[number, number]> | null
+  roadAhead?: ReadonlyArray<[number, number]> | null
   focusAgentId?: string | null
   /** Bumped by «Все сотрудники» to frame the whole team again. */
   everyoneTurn?: number
-  etaSeconds?: number | null
+  /** When the selected employee is at his next customer, in words. */
+  arrival?: string | null
   timeZone?: string
   showWorkdayStatus?: boolean
   /**
@@ -904,9 +908,11 @@ export default function MtmLiveMap({
   showHeatmap = false,
   geofenceRadius = 100,
   plannedRoute = [],
+  roadBehind = null,
+  roadAhead = null,
   focusAgentId = null,
   everyoneTurn = 0,
-  etaSeconds = null,
+  arrival = null,
   timeZone,
   showWorkdayStatus = true,
   onAgentSelect,
@@ -1203,8 +1209,18 @@ export default function MtmLiveMap({
             />
           ))}
 
-          {/* Planned-route corridor (dashed) */}
-          {routePath.length >= 2 && (
+          {/* The day along the streets: what is behind him pale, what is ahead in full. */}
+          {roadBehind && roadBehind.length >= 2 ? (
+            <Polyline positions={roadBehind as L.LatLngTuple[]} interactive={false} pathOptions={{ color: "#93b4f4", weight: 5, opacity: 0.85 }} />
+          ) : null}
+          {roadAhead && roadAhead.length >= 2 ? (
+            <>
+              <Polyline positions={roadAhead as L.LatLngTuple[]} interactive={false} pathOptions={{ color: "#ffffff", weight: 9, opacity: 0.9 }} />
+              <Polyline positions={roadAhead as L.LatLngTuple[]} interactive={false} pathOptions={{ color: "#2563eb", weight: 5, opacity: 1 }} />
+            </>
+          ) : null}
+          {/* Planned-route corridor (dashed), where the roads gave no line */}
+          {!roadAhead && routePath.length >= 2 && (
             <Polyline positions={routePath} pathOptions={{ color: "#6C63FF", weight: 2, opacity: 0.5, dashArray: "6 4" }} />
           )}
 
@@ -1449,11 +1465,9 @@ export default function MtmLiveMap({
                       {tMap(`freshness.${agent.freshness.toLowerCase()}`)}
                       {showWorkdayStatus ? ` · ${tMap(`workday.${agent.workdayState.toLowerCase()}`)}` : ""}
                     </div>
-                    {etaSeconds != null && isFocused && (
+                    {arrival && isFocused && (
                       <div style={{ fontSize: 12, color: "#6C63FF", fontWeight: 600, marginBottom: 2 }}>
-                        {tMap("eta.label")}: {etaSeconds < 60
-                          ? tMap("eta.seconds", { count: etaSeconds })
-                          : tMap("eta.minutes", { count: Math.round(etaSeconds / 60) })}
+                        {arrival}
                       </div>
                     )}
                     <div style={{ fontSize: 11, color: "#64748b" }}>

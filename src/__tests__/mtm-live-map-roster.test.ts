@@ -706,10 +706,16 @@ describe("the list on the page", () => {
     await draw()
     expect(rowIds()).toHaveLength(100)
     expect(byTestId("live-map-roster-count")?.textContent).toBe("100 из 100")
-    // A row is a single grid line of cells, not a card with lines of its own:
-    // the tick, then name, status, signal, workday, route, battery (nobody here has a team).
-    expect(row("p0").querySelectorAll('[role="cell"]')).toHaveLength(7)
+    // In the table a row is a single grid line of cells: the tick, then name,
+    // status, signal, workday, route, battery (nobody here has a team). Where he
+    // is going and his day's bar are for the list beside the map only (owner, 2027-01-02).
+    const cells = [...row("p0").querySelectorAll('[role="cell"]')]
+    expect(cells.filter((cell) => !cell.className.split(" ").includes("@2xl:hidden") || cell.getAttribute("data-column") === "signal")).toHaveLength(7)
     expect(row("p0").className).toContain("min-h-9")
+    // Placed in three lines beside the map, every cell is given back to the one line of the table.
+    for (const cell of cells.filter((entry) => /(^| )row-start-/.test(entry.className))) {
+      expect(cell.className, cell.getAttribute("data-column") ?? "tick").toMatch(/@2xl:row-auto|@2xl:hidden$|(^| )@2xl:hidden( |$)/)
+    }
     await openMenu("status")
     await press(byTestId("roster-filter-value-status-LATE"))
     expect(rowIds()).toHaveLength(25)
@@ -1060,8 +1066,10 @@ describe("the list on the page", () => {
       ["old", null],
     ])
     await draw()
-    expect(visibleText(cell("car", "status"))).toBe("Едет · 34 км/ч")
-    expect(visibleText(cell("foot", "status"))).toBe("Пешком · 5 км/ч")
+    expect(cell("car", "status").textContent).toBe("Едет · 34 км/ч")
+    expect(cell("foot", "status").textContent).toBe("Пешком · 5 км/ч")
+    // Beside the map the name has that room; the speed is on his marker and in the table.
+    expect(visibleText(cell("car", "status"))).toBe("Едет")
     expect(visibleText(cell("still", "status"))).toBe("Стоит")
     const badge = (agentId: string) => byTestId(`live-map-agent-movement-${agentId}`)?.getAttribute("data-mode") ?? null
     expect(["car", "foot", "still", "visit", "old"].map(badge)).toEqual(["DRIVE", "WALK", "STAY", null, null])
@@ -1163,8 +1171,11 @@ describe("the list on the page", () => {
       await act(async () => { for (const group of listeners.values()) for (const listener of group) listener() })
     }
     const settle = async () => { await act(async () => { await new Promise((resolve) => setTimeout(resolve, 30)) }) }
-    const HEADING = { left: 600, top: 100, width: 400, height: 160 }
+    const HEADING = { left: 60, top: 100, width: 400, height: 160 }
     const placeHeading = () => {
+      // jsdom has no layout: its page is nought wide, and nothing would fit to the right of anything.
+      Object.defineProperty(document.documentElement, "clientWidth", { value: 1_440, configurable: true })
+      Object.defineProperty(document.documentElement, "clientHeight", { value: 900, configurable: true })
       byTestId("live-map-roster-heading")!.getBoundingClientRect = () => ({
         ...HEADING, right: HEADING.left + HEADING.width, bottom: HEADING.top + HEADING.height, x: HEADING.left, y: HEADING.top, toJSON: () => ({}),
       }) as DOMRect
@@ -1175,7 +1186,7 @@ describe("the list on the page", () => {
       const wrapper = byTestId(testId)?.closest<HTMLElement>("[data-radix-popper-content-wrapper]")
       return { side: content?.getAttribute("data-side") ?? null, anchorWidth: wrapper?.style.getPropertyValue("--radix-popper-anchor-width") ?? null }
     }
-    const BESIDE_THE_LIST = { side: "left", anchorWidth: `${HEADING.width}px` }
+    const BESIDE_THE_LIST = { side: "right", anchorWidth: `${HEADING.width}px` }
     const UNDER_ITS_OWN_HEADING = { side: "bottom", anchorWidth: "0px" }
     const floating = () => byTestId("live-map-roster-filters-menu")?.closest("[data-radix-popper-content-wrapper]") != null
     beforeEach(() => {
@@ -1198,7 +1209,7 @@ describe("the list on the page", () => {
       Reflect.deleteProperty(document.documentElement, "clientHeight")
     })
 
-    it("beside the map: to the left of the list, over the map — the rows being filtered stay in sight", async () => {
+    it("beside the map: to the right of the list, over the map — the rows being filtered stay in sight", async () => {
       await draw()
       placeHeading()
       await openMenu("status")
@@ -1212,7 +1223,7 @@ describe("the list on the page", () => {
       // Closed by Escape, a press outside — or «Готово» at its foot, which says what is shown.
       expect(byTestId("live-map-roster-filters-done")?.textContent).toBe("Готово · показано 6 из 6")
       expect(byTestId("live-map-roster-heading")?.className).toContain("sticky")
-      // It is bounded by the room to the left of the list, so it is never cut by the edge of the screen.
+      // It is bounded by the room to the right of the list, so it is never cut by the edge of the screen.
       expect(byTestId("live-map-roster-filters-menu")?.className).toContain("var(--radix-popover-content-available-width)")
     })
 
@@ -1231,7 +1242,7 @@ describe("the list on the page", () => {
       expect(placed("live-map-roster-filters-menu")).toEqual(BESIDE_THE_LIST)
     })
 
-    it("«Таблица» remembered on a screen with no room for it: the list is narrow, so its menus open to the left", async () => {
+    it("«Таблица» remembered on a screen with no room for it: the list is narrow, so its menus open to the right", async () => {
       screen.roomForTable = false
       state.view = { ...state.view, width: "wide" }
       await draw()
@@ -1608,9 +1619,11 @@ describe("the page behind the list", () => {
     expect(page).toContain("const pickStatus = (status: string | null) => setRosterFilters((current) => pickRosterStatus(current, status))")
     expect(page).toContain("const statusChipOn = (status: string) => rosterStatusChipOn(rosterFilters, status)")
     for (const status of ["CHECKED_IN", "ON_ROAD", "STOPPED", "ROUTE_FINISHED", "LATE", "OFFLINE"]) {
-      expect(page).toContain(`aria-pressed={statusChipOn("${status}")} data-testid="mtm-map-status-chip-${status}" onClick={() => pickStatus("${status}")}`)
+      expect(page).toContain(`{ status: "${status}", label: tMap("fieldStatus.`)
     }
-    expect(page).toContain("onClick={() => pickStatus(null)}")
+    expect(page).toContain('{ status: null, label: tc("all")')
+    expect(page).toContain("const on = status ? statusChipOn(status) : !statusFilter")
+    expect(page).toContain("onClick={() => pickStatus(status)}")
     // A chip's number is what pressing it leaves: counted inside the other columns' filters.
     expect(page).toContain('const statusCounts = useMemo(() => applyRosterFilters(agents, rosterFilters, "status").reduce(')
   })
@@ -1631,7 +1644,7 @@ describe("the page behind the list", () => {
     expect(rows).toBeGreaterThan(-1)
     expect(roster.slice(rows)).not.toMatch(/overflow-(y-)?(auto|scroll)|max-h-/)
     // The offsets are <main>'s own padding; without them rows show through above the heading.
-    expect(roster).toContain('"-top-3 z-20 rounded-t-lg border-b border-border bg-card sm:-top-4 lg:-top-8",')
+    expect(roster).toContain('"-top-3 z-20 border-b border-border bg-card sm:-top-4 lg:-top-8",')
     // It follows the screen — except while it holds the open filters under the map, when it can be taller than the screen.
     expect(roster).toContain('!filtersInList && "[@media(min-height:600px)]:sticky",')
     expect(readFileSync("src/app/(dashboard)/layout.tsx", "utf8")).toMatch(/<main className=\{`[^`]*overflow-y-auto[^`]* p-3 sm:p-4 lg:p-8 /)
@@ -1640,14 +1653,14 @@ describe("the page behind the list", () => {
 
   it("brings the selected employee's day into view under the heading — on a selection, not on a poll", () => {
     expect(page).toMatch(/useEffect\(\(\) => \{\s*if \(selectedAgent\) setRosterHidden\(false\)\s*\}, \[selectedAgent\]\)/)
-    expect(page).toMatch(/if \(!selectedAgent \|\| rosterHidden\) return\s*selectedDetailRef\.current\?\.scrollIntoView\?\.\(\{ block: "nearest" \}\)\s*\}, \[selectedAgent, rosterHidden\]\)/)
+    expect(page).toMatch(/if \(!selectedAgent \|\| rosterHidden\) return\s*const shown = selectedDetailRef\.current \?\?[\s\S]{0,220}shown\?\.scrollIntoView\?\.\(\{ block: "nearest" \}\)\s*\}, \[selectedAgent, rosterHidden, detailsOpen\]\)/)
     expect(roster).toContain('scroll-mt-[calc(var(--roster-head,11rem)+3rem)]')
     expect(roster).toContain('aside.style.setProperty("--roster-head"')
   })
 
   it("gives the list the width that is asked for: beside the map, a table where a map still fits, or the map alone", () => {
-    expect(page).toContain('narrow: "lg:grid-cols-[minmax(0,1fr)_400px]"')
-    expect(page).toContain('wide: "lg:grid-cols-[minmax(0,1fr)_400px] min-[85rem]:grid-cols-[minmax(320px,1fr)_minmax(0,2fr)]"')
+    expect(page).toContain('narrow: "lg:grid-cols-[380px_minmax(0,1fr)]"')
+    expect(page).toContain('wide: "lg:grid-cols-[380px_minmax(0,1fr)] min-[85rem]:grid-cols-[minmax(0,2fr)_minmax(320px,1fr)]"')
     expect(page).toContain('hidden: "lg:grid-cols-1"')
     expect(roster).toContain('"ml-auto hidden min-[85rem]:inline-flex"')
     // A width breakpoint in px next to the named ones (which are in rem) is a
@@ -1667,7 +1680,7 @@ describe("the page behind the list", () => {
   })
 
   it("keeps the map's own layer order inside the map, so a menu of the list is never drawn behind it", () => {
-    expect(page).toContain('className="relative isolate order-1 h-[54vh]')
+    expect(page).toContain("className={`relative isolate order-1 flex")
   })
 
   it("lets the signal go on ageing in the list while polls fail", () => {

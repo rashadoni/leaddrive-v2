@@ -11,11 +11,15 @@ import { MtmFilterBar, MtmFilterSearch, MtmFilterSelect } from "@/components/mtm
 import { Button } from "@/components/ui/button"
 import { Hint, HintValue } from "@/components/hint"
 import dynamic from "next/dynamic"
-import { calculateDistance } from "@/lib/geo-utils"
 import { LiveMapDaySteps } from "@/components/mtm/live-map-day-steps"
 import { LiveMapLayersControl } from "@/components/mtm/live-map-layers-control"
 import { DEFAULT_LIVE_MAP_BASE_MAP, liveMapBaseMaps, parseLiveMapBaseMap, type LiveMapBaseMapId } from "@/lib/mtm/live-map-base-maps"
 import { LiveMapRoster } from "@/components/mtm/live-map-roster"
+import { LiveMapAgentPanel } from "@/components/mtm/live-map-agent-panel"
+import { HelpButton } from "@/components/help/help-button"
+import { HelpVideoButton } from "@/components/help/help-video-button"
+import { useRouteRoadLines } from "@/hooks/use-route-road-lines"
+import { mergeMtmDayRoutes } from "@/lib/mtm/merge-day-routes"
 import { LiveMapTools } from "@/components/mtm/live-map-tools"
 import { liveMtmMovement, type MtmLiveMovement } from "@/lib/mtm/movement-mode"
 import { extendLiveMapTrails, outlineCrossesItself, pathLengthMeters, polygonAreaSquareMeters, type LiveMapTrails } from "@/lib/mtm/live-map-trails"
@@ -36,7 +40,7 @@ import {
   type RosterView,
 } from "@/lib/mtm/live-map-roster"
 import { liveMapDaySteps } from "@/lib/mtm/live-map-day-steps"
-import { mtmSpeedKmh, mtmSpeedMoving } from "@/lib/mtm/gps-speed"
+import { mtmSpeedKmh } from "@/lib/mtm/gps-speed"
 import { createDateFormatter, formatDateTime, formatTime } from "@/lib/format-date"
 import { effectiveGeofenceRadius, formatMtmArea, formatMtmDistance } from "@/lib/mtm/visit-place-check"
 import { mtmLiveFeedHistoryHref, type MtmLiveFeedAlertGroup } from "@/lib/mtm/live-feed-alerts"
@@ -87,11 +91,11 @@ import { saveRouteCache, loadRouteCache, routeCacheKey } from "@/lib/mtm/route-c
 import type { LiveMapReferencePoint, RouteStop } from "@/components/mtm/live-map"
 import type { MtmRoutePoint, MtmRouteRecord } from "@/components/mtm/route-types"
 import { LocationHistoryPanel } from "@/components/mtm/location-history-panel"
-import { MTM_TAB_ROW, mtmChipClass, mtmTabClass } from "@/components/mtm/calm-classes"
+import { MTM_TAB_ROW, mtmTabClass } from "@/components/mtm/calm-classes"
 import {
-  MapPin, RefreshCw, Clock, WifiOff, Navigation,
-  Radio, AlertTriangle, History,
-  Battery, ShieldAlert, ArrowLeft, PauseCircle, Flag, Crosshair, Eye, Users,
+  RefreshCw, WifiOff, Navigation,
+  Radio, History,
+  Battery, ShieldAlert, ArrowLeft, Crosshair, Eye, Users,
 } from "lucide-react"
 
 const MtmLiveMap = dynamic(() => import("@/components/mtm/live-map"), { ssr: false })
@@ -207,10 +211,11 @@ function isAbortError(error: unknown): boolean {
 }
 
 /**
- * The map and the list side by side on a wide screen: beside the map, as a
+ * The list on the left and the map on the right, edge to edge under the
+ * header (owner, 2027-01-02, mock-up «Route & Field»); or the list as a
  * table, or the map alone. The table takes two thirds only where a third is
  * still a usable map (from 1360 px = 85rem); on a smaller laptop it stays the
- * list.
+ * list. On a phone: the heading, the map, the list.
  *
  * The breakpoint is written in rem on purpose. Tailwind orders its width rules
  * by value, and cannot compare `lg` (64rem) with a breakpoint in px: written as
@@ -218,8 +223,8 @@ function isAbortError(error: unknown): boolean {
  * on production «Таблица» changed its own label and nothing else (2026-10-09).
  */
 const CANVAS_COLUMNS = {
-  narrow: "lg:grid-cols-[minmax(0,1fr)_400px]",
-  wide: "lg:grid-cols-[minmax(0,1fr)_400px] min-[85rem]:grid-cols-[minmax(320px,1fr)_minmax(0,2fr)]",
+  narrow: "lg:grid-cols-[380px_minmax(0,1fr)]",
+  wide: "lg:grid-cols-[380px_minmax(0,1fr)] min-[85rem]:grid-cols-[minmax(0,2fr)_minmax(320px,1fr)]",
   hidden: "lg:grid-cols-1",
 } as const
 
@@ -585,7 +590,8 @@ export default function MtmMapPage() {
         throw failure
       }
       if (!isCurrentRequest()) return
-      const route = r.success && r.data?.routes?.length > 0 ? r.data.routes[0] : null
+      // Several routes a day are one day for the office: all their stops, in order.
+      const route = r.success ? mergeMtmDayRoutes((r.data?.routes ?? []) as MtmRouteRecord[]) : null
       setRouteSnapshot({ identity: requestIdentity, route, fromCache: false })
       // Online truth wins; cache the day-route so it survives a later dead zone.
       if (route) void saveRouteCache(key, route)
@@ -1348,13 +1354,18 @@ export default function MtmMapPage() {
   // it. What is brought into view is his day (the row is the line above it):
   // only on a new selection or when the list comes back, never on a poll.
   const selectedDetailRef = useRef<HTMLDivElement | null>(null)
+  // «Daha çox» under the map: everything else known about him, under his row.
+  // It stays as it was left when another employee is pressed.
+  const [detailsOpen, setDetailsOpen] = useState(false)
   useEffect(() => {
     if (selectedAgent) setRosterHidden(false)
   }, [selectedAgent])
   useEffect(() => {
     if (!selectedAgent || rosterHidden) return
-    selectedDetailRef.current?.scrollIntoView?.({ block: "nearest" })
-  }, [selectedAgent, rosterHidden])
+    const shown = selectedDetailRef.current ??
+      [...document.querySelectorAll<HTMLElement>('[data-selected="true"]')].find((row) => row.dataset.testid === `live-map-agent-card-${selectedAgent}`)
+    shown?.scrollIntoView?.({ block: "nearest" })
+  }, [selectedAgent, rosterHidden, detailsOpen])
 
   // Employees without an admissible coordinate remain in the roster, but the
   // map only receives finite, bounded coordinates with an evidence timestamp.
@@ -1401,10 +1412,13 @@ export default function MtmMapPage() {
   }, [agentRoute])
 
   // Transform route points to RouteStop[] for the map
+  const selectedRow = selectedAgent ? agents.find((agent) => agent.agentId === selectedAgent) ?? null : null
+  // The next stop is the server's: the row, the panel and the map name the same one.
+  const nextPointId = selectedRow?.nextStop?.pointId ?? null
   const routeStops: RouteStop[] = useMemo(() => {
     if (!agentRoute?.points) return []
     const points = [...agentRoute.points].sort((a: MtmRoutePoint, b: MtmRoutePoint) => a.orderIndex - b.orderIndex)
-    const firstPendingOrder = points.find((p) => p.status === "PENDING")?.orderIndex
+    const firstPendingOrder = (points.find((p) => p.id === nextPointId && p.status === "PENDING") ?? points.find((p) => p.status === "PENDING"))?.orderIndex
     const facts = new Map((routeExecution?.points ?? []).map((fact) => [fact.pointId, fact]))
     return points.flatMap((p): RouteStop[] => {
       const customer = p.customer
@@ -1427,13 +1441,13 @@ export default function MtmMapPage() {
         zoneRadiusMeters: effectiveGeofenceRadius(customer.geofenceRadius, contract?.geofenceRadiusMeters),
       }]
     })
-  }, [agentRoute, routeExecution, contract?.geofenceRadiusMeters])
+  }, [agentRoute, nextPointId, routeExecution, contract?.geofenceRadiusMeters])
   // The same day as steps for the list under the card: what each stop is right
   // now (visited, visit in progress, next, planned, skipped), its times, and
   // whether it is overdue. `presentationNow` is the server-anchored clock.
   const daySteps = useMemo(
-    () => liveMapDaySteps(agentRoute?.points ?? [], routeExecution?.points ?? [], presentationNow),
-    [agentRoute, routeExecution, presentationNow],
+    () => liveMapDaySteps(agentRoute?.points ?? [], routeExecution?.points ?? [], presentationNow, undefined, nextPointId),
+    [agentRoute, nextPointId, routeExecution, presentationNow],
   )
   const routeStopsWithoutCoordinates = (agentRoute?.points ?? [])
     .filter((point) => !hasMtmCoordinates(point.customer)).length
@@ -1478,22 +1492,25 @@ export default function MtmMapPage() {
     return tAlerts(`typeLabel_${FEED_ALERT_TYPES.has(message.alertType) ? message.alertType : "OTHER"}`)
   }
 
-  // ETA calculation: distance to next stop / speed
-  const etaSeconds = useMemo(() => {
-    if (!selectedAgent || !routeStops.length) return null
-    const nextStop = routeStops.find(s => s.status === "NEXT")
-    if (!nextStop) return null
-    const agent = agents.find(a => a.agentId === selectedAgent)
-    if (agent?.latitude == null || agent.longitude == null ||
-        !Number.isFinite(agent.latitude) || !Number.isFinite(agent.longitude)) return null
-    // Only from where he is: not from the grey point he left before a break,
-    // nor from a phone gone quiet or a closed workday — the same rule as the
-    // distance in the list and the street in the card.
-    if (!hasRenderableLivePosition(agent.freshness, agent.workdayState, workforceEnabled)) return null
-    const distMeters = calculateDistance(agent.latitude, agent.longitude, nextStop.latitude, nextStop.longitude)
-    const speedKmh = agent.speed != null && mtmSpeedMoving(agent.speed) ? agent.speed : 30 // fallback 30 km/h
-    return Math.round((distMeters / 1000) / speedKmh * 3600)
-  }, [selectedAgent, routeStops, agents, workforceEnabled])
+  // The day along the streets. Only from where he is: not from the grey point
+  // he left before a break, nor from a phone gone quiet or a closed workday —
+  // then the line joins the stops alone.
+  const selectedLivePosition = selectedRow && typeof selectedRow.latitude === "number" && typeof selectedRow.longitude === "number" &&
+    hasRenderableLivePosition(selectedRow.freshness, selectedRow.workdayState, workforceEnabled)
+    ? { latitude: selectedRow.latitude, longitude: selectedRow.longitude }
+    : null
+  const stopsBehind = routeStops.filter((stop) => stop.status === "VISITED")
+    .sort((a, b) => Date.parse(a.checkInAt ?? a.visitedAt ?? "") - Date.parse(b.checkInAt ?? b.visitedAt ?? "") || a.orderIndex - b.orderIndex)
+  const nextOrder = routeStops.find((stop) => stop.status === "NEXT")?.orderIndex ?? 0
+  const stopsAhead = routeStops.filter((stop) => stop.status === "NEXT" || stop.status === "PENDING")
+    // What he passed by comes after the rest: it is still to be done.
+    .sort((a, b) => Number(a.orderIndex < nextOrder) - Number(b.orderIndex < nextOrder) || a.orderIndex - b.orderIndex)
+  const roadLines = useRouteRoadLines({
+    key: showDayRoute && selectedAgent ? selectedAgent : null,
+    behind: [...stopsBehind, ...(selectedLivePosition && stopsBehind.length > 0 ? [selectedLivePosition] : [])],
+    ahead: [...(selectedLivePosition && stopsAhead.length > 0 ? [selectedLivePosition] : []), ...stopsAhead],
+    organizationId: orgId ? String(orgId) : "",
+  })
   const showRosterLoading = sessionStatus === "loading" || (Boolean(identityKey) && loading && !roster)
   // Where the selected employee pressed «Начать день»: a flag on the map, with the moment in its balloon.
   const selectedDayStartRow = selectedAgent ? agents.find((agent) => agent.agentId === selectedAgent) : undefined
@@ -1689,15 +1706,6 @@ export default function MtmMapPage() {
           {agent.accuracy != null ? <HintValue text={tMap("hint.accuracy", { meters: Math.round(agent.accuracy) })}>±{Math.round(agent.accuracy)} m</HintValue> : null}
           {agent.battery != null ? <HintValue className="inline-flex items-center" text={tMap("hint.battery")}><Battery className="mr-0.5 h-3 w-3" />{Math.round(agent.battery)}%</HintValue> : null}
         </div>
-        {etaSeconds != null && etaSeconds > 0 ? (
-          <div className="font-semibold text-blue-600">
-            <HintValue text={tMap("hint.eta")}>{tMap("eta.label")}</HintValue>: {etaSeconds < 60
-              ? tMap("eta.lessThanMinute")
-              : etaSeconds < 3600
-                ? tMap("eta.minutes", { count: Math.round(etaSeconds / 60) })
-                : tMap("eta.hours", { count: (etaSeconds / 3600).toFixed(1) })}
-          </div>
-        ) : null}
         {agent.locationState !== "AVAILABLE" ? (
           <div className="flex items-start gap-1 text-amber-700 dark:text-amber-300">
             <ShieldAlert className="mt-0.5 h-3 w-3 shrink-0" />
@@ -1752,25 +1760,7 @@ export default function MtmMapPage() {
     )
   }
 
-  return (
-    // C15: на планшете (834 px) фильтры и чипы статусов занимали два ряда
-    // выше карты, и менеджер открывал карту, не видя карты. Flex вместо
-    // отступов нужен, чтобы порядок можно было задать только для узких
-    // экранов; на lg+ порядок остаётся прежним.
-    <div className="flex flex-col gap-3">
-      {/* G — offline: the day-route below is served from the on-device cache */}
-      {mapMode === "live" && routeFromCache && (
-        <div className="flex items-center gap-2 rounded-md border border-l-4 border-zinc-200 border-l-amber-500 bg-card text-foreground dark:border-zinc-700 dark:border-l-amber-500 px-3 py-2 text-xs">
-          <WifiOff className="h-3.5 w-3.5 shrink-0" /> {tMap("offlineCachedRoute")}
-        </div>
-      )}
-      {/* Header */}
-      <MtmPageHeader
-        title={t("mtmMap")}
-        description={mapMode === "live" ? tMap("subtitle") : tMap("history.subtitle")}
-        help="mtm-map"
-        actions={<>
-          {returnHref ? (
+  const returnLink = returnHref ? (
             <Hint text={tMap("hint.back")}>
               <Button asChild variant="outline" size="sm" className="min-h-11">
                 <Link href={returnHref}>
@@ -1779,8 +1769,9 @@ export default function MtmMapPage() {
                 </Link>
               </Button>
             </Hint>
-          ) : null}
-          <div className={MTM_TAB_ROW} role="tablist" aria-label={tMap("modeLabel")}>
+          ) : null
+  const modeTabs = (
+    <div className={MTM_TAB_ROW} role="tablist" aria-label={tMap("modeLabel")}>
             <Hint text={tMap("hint.live")}>
               <Button
                 data-testid="mtm-map-mode-live"
@@ -1810,18 +1801,33 @@ export default function MtmMapPage() {
               </Button>
             </Hint>
           </div>
-          {mapMode === "live" && lastUpdate && (
-            <span className="text-xs text-muted-foreground flex items-center gap-1">
-              <Clock className="h-3 w-3" /> {tMap("lastUpdate")}: <HintValue text={tMap("hint.lastUpdate")}>{formatDateTime(lastUpdate, locale, { timeStyle: "short", timeZone: contract?.timezone })}</HintValue>
-            </span>
-          )}
-          {mapMode === "live" && <Hint wrap text={tMap("hint.refresh", { seconds: contract?.polling.minimumIntervalSeconds ?? 15 })}>
-            <Button className="min-h-11" variant="outline" size="sm" onClick={manualRefresh} disabled={refreshing || loading} data-testid="mtm-map-refresh">
-              <RefreshCw className={`mr-1 h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} /> {tc("refresh")}
-            </Button>
-          </Hint>}
-        </>}
-      />
+  )
+  const statusWords: Array<{ status: string | null; label: string; count: number; hint: string }> = [
+    { status: null, label: tc("all"), count: statusCounts.total, hint: tMap("hint.chipAll") },
+    { status: "LATE", label: tMap("fieldStatus.late"), count: statusCounts.late, hint: tMap("hint.chipLate") },
+    { status: "ON_ROAD", label: tMap("fieldStatus.onRoad"), count: statusCounts.onRoad, hint: tMap("hint.chipOnRoad") },
+    { status: "CHECKED_IN", label: tMap("fieldStatus.checkedIn"), count: statusCounts.checkedIn, hint: tMap("hint.chipCheckedIn") },
+    { status: "STOPPED", label: tMap("fieldStatus.stopped"), count: statusCounts.stopped, hint: tMap("hint.chipStopped") },
+    { status: "ROUTE_FINISHED", label: tMap("fieldStatus.routeFinished"), count: statusCounts.routeFinished, hint: tMap("hint.chipRouteFinished") },
+    { status: "OFFLINE", label: tMap("fieldStatus.offline"), count: statusCounts.offline, hint: tMap("hint.chipOffline", { minutes: delayedMinutes }) },
+  ]
+  const visiting = selectedRow?.fieldStatus === "CHECKED_IN" ? liveMapDuration(selectedRow.openVisitSince, presentationNow) : null
+  const arrivalText = selectedRow?.nextStop?.arrivesAt && selectedRow.fieldStatus !== "CHECKED_IN"
+    ? tMap("next.arrives", { time: formatTenantTime(selectedRow.nextStop.arrivesAt) })
+    : null
+
+  return (
+    // Live: edge to edge — the page's own padding (`p-3 sm:p-4 lg:p-8` on <main>) is taken back on a wide screen.
+    <div className={mapMode === "live" ? "flex flex-col gap-3 lg:-mx-8 lg:-mb-8 lg:-mt-8 lg:gap-0" : "flex flex-col gap-3"}>
+      {/* G — offline: the day-route below is served from the on-device cache */}
+      {mapMode === "live" && routeFromCache && (
+        <div className="flex items-center gap-2 rounded-md border border-l-4 border-zinc-200 border-l-amber-500 bg-card text-foreground dark:border-zinc-700 dark:border-l-amber-500 px-3 py-2 text-xs">
+          <WifiOff className="h-3.5 w-3.5 shrink-0" /> {tMap("offlineCachedRoute")}
+        </div>
+      )}
+      {mapMode === "history" ? (
+        <MtmPageHeader title={t("mtmMap")} description={tMap("history.subtitle")} help="mtm-map" actions={<><HelpVideoButton />{returnLink}{modeTabs}</>} />
+      ) : null}
 
       {mapMode === "history" ? <LocationHistoryPanel key={historyPanelKey} /> : (
       <>
@@ -1829,7 +1835,7 @@ export default function MtmMapPage() {
           stays up here is for a roster too long to load whole (over 500): the
           server narrows it by team before the list can. */}
       {contract?.rosterTruncated || teamFilter ? (
-        <div role="status" className="flex flex-wrap items-center gap-2 rounded-lg border border-l-4 border-zinc-200 border-l-amber-500 bg-card text-foreground dark:border-zinc-700 dark:border-l-amber-500 px-3 py-2 text-sm">
+        <div role="status" className="flex flex-wrap items-center gap-2 lg:mx-4 lg:mt-3 rounded-lg border border-l-4 border-zinc-200 border-l-amber-500 bg-card text-foreground dark:border-zinc-700 dark:border-l-amber-500 px-3 py-2 text-sm">
           {contract?.rosterTruncated ? <span>{tMap("rosterTruncated", { shown: contract.returnedAgents })}</span> : null}
           {teams.length > 0 ? (
             <Hint wrap text={tMap("hint.teamFilter")}>
@@ -1841,106 +1847,43 @@ export default function MtmMapPage() {
         </div>
       ) : null}
       {visibleLoadError ? (
-        <div role="alert" className="rounded-lg border border-l-4 border-zinc-200 border-l-amber-500 bg-card text-foreground dark:border-zinc-700 dark:border-l-amber-500 px-3 py-2 text-sm">
+        <div role="alert" className="lg:mx-4 lg:mt-3 rounded-lg border border-l-4 border-zinc-200 border-l-amber-500 bg-card text-foreground dark:border-zinc-700 dark:border-l-amber-500 px-3 py-2 text-sm">
           <div>{visibleLoadError}</div>
           {roster ? <div className="mt-1 text-xs">{tMap("refreshFailedAging")}</div> : null}
-        </div>
-      ) : null}
-      {/* Status filter tabs */}
-      <div className="-mx-1 flex flex-nowrap gap-1.5 overflow-x-auto px-1 pb-1 sm:mx-0 sm:flex-wrap sm:px-0" role="group" aria-label={tc("status")}>
-        <Hint text={tMap("hint.chipAll")}>
-          <Button className={`min-h-11 shrink-0 ${mtmChipClass(!statusFilter)}`} variant="outline" size="sm" aria-pressed={!statusFilter} data-testid="mtm-map-status-chip-all" onClick={() => pickStatus(null)}>
-            {tc("all")} ({statusCounts.total})
-          </Button>
-        </Hint>
-        <Hint text={tMap("hint.chipCheckedIn")}>
-          <Button variant="outline" size="sm" aria-pressed={statusChipOn("CHECKED_IN")} data-testid="mtm-map-status-chip-CHECKED_IN" onClick={() => pickStatus("CHECKED_IN")}
-            className={`min-h-11 shrink-0 ${mtmChipClass(statusChipOn("CHECKED_IN"))}`}>
-            <MapPin className="h-3 w-3 mr-1 text-green-700 dark:text-green-400" /> {tMap("fieldStatus.checkedIn")} ({statusCounts.checkedIn})
-          </Button>
-        </Hint>
-        <Hint text={tMap("hint.chipOnRoad")}>
-          <Button variant="outline" size="sm" aria-pressed={statusChipOn("ON_ROAD")} data-testid="mtm-map-status-chip-ON_ROAD" onClick={() => pickStatus("ON_ROAD")}
-            className={`min-h-11 shrink-0 ${mtmChipClass(statusChipOn("ON_ROAD"))}`}>
-            <Navigation className="h-3 w-3 mr-1 text-blue-700 dark:text-blue-400" /> {tMap("fieldStatus.onRoad")} ({statusCounts.onRoad})
-          </Button>
-        </Hint>
-        <Hint text={tMap("hint.chipStopped")}>
-          <Button variant="outline" size="sm" aria-pressed={statusChipOn("STOPPED")} data-testid="mtm-map-status-chip-STOPPED" onClick={() => pickStatus("STOPPED")}
-            className={`min-h-11 shrink-0 ${mtmChipClass(statusChipOn("STOPPED"))}`}>
-            <PauseCircle className="h-3 w-3 mr-1 text-amber-700 dark:text-amber-300" /> {tMap("fieldStatus.stopped")} ({statusCounts.stopped})
-          </Button>
-        </Hint>
-        <Hint text={tMap("hint.chipRouteFinished")}>
-          <Button variant="outline" size="sm" aria-pressed={statusChipOn("ROUTE_FINISHED")} data-testid="mtm-map-status-chip-ROUTE_FINISHED" onClick={() => pickStatus("ROUTE_FINISHED")}
-            className={`min-h-11 shrink-0 ${mtmChipClass(statusChipOn("ROUTE_FINISHED"))}`}>
-            <Flag className="h-3 w-3 mr-1 text-emerald-700 dark:text-emerald-300" /> {tMap("fieldStatus.routeFinished")} ({statusCounts.routeFinished})
-          </Button>
-        </Hint>
-        <Hint text={tMap("hint.chipLate")}>
-          <Button variant="outline" size="sm" aria-pressed={statusChipOn("LATE")} data-testid="mtm-map-status-chip-LATE" onClick={() => pickStatus("LATE")}
-            className={`min-h-11 shrink-0 ${mtmChipClass(statusChipOn("LATE"))}`}>
-            <AlertTriangle className="h-3 w-3 mr-1 text-red-600 dark:text-red-400" /> {tMap("fieldStatus.late")} ({statusCounts.late})
-          </Button>
-        </Hint>
-        <Hint text={tMap("hint.chipOffline", { minutes: delayedMinutes })}>
-          <Button variant="outline" size="sm" aria-pressed={statusChipOn("OFFLINE")} data-testid="mtm-map-status-chip-OFFLINE" onClick={() => pickStatus("OFFLINE")}
-            className={`min-h-11 shrink-0 ${mtmChipClass(statusChipOn("OFFLINE"))}`}>
-            <WifiOff className="h-3 w-3 mr-1 text-muted-foreground" /> {tMap("fieldStatus.offline")} ({statusCounts.offline})
-          </Button>
-        </Hint>
-      </div>
-
-      <div role="status" className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-lg border bg-card px-3 py-2 text-xs">
-        <HintValue className="font-semibold" text={tMap("hint.agents")}>{tMap("agents")}: {agents.length}</HintValue>
-        <span className="flex flex-wrap items-center gap-x-2">
-          <HintValue className="font-bold" text={appPresenceHint}>{tMap("appPresence")}:</HintValue>
-          <span className="text-green-700 dark:text-green-400">{tMap("presence.online")} {presenceCounts.online}</span>
-          <span className="text-muted-foreground">{tMap("presence.offline")} {presenceCounts.offline}</span>
-        </span>
-        <span className="flex flex-wrap items-center gap-x-2">
-          <HintValue className="font-bold" text={gpsFreshnessHint}>{tMap("gpsFreshness")}:</HintValue>
-          <span className="text-blue-700 dark:text-blue-400">{tMap("freshness.online")} {freshnessCounts.online}</span>
-          <span className="text-amber-700 dark:text-amber-300">{tMap("freshness.delayed")} {freshnessCounts.delayed}</span>
-          <span className="text-muted-foreground">{tMap("freshness.stale")} {freshnessCounts.stale}</span>
-          <span className="text-muted-foreground">{tMap("freshness.noLocation")} {freshnessCounts.noLocation}</span>
-        </span>
-        {workforceEnabled ? <span className="flex flex-wrap items-center gap-x-2">
-          <HintValue className="font-bold" text={tMap("hint.workday")}>{tMap("workdayState")}:</HintValue>
-          <span className="text-emerald-700 dark:text-emerald-400">{tMap("workday.active")} {workdayCounts.active}</span>
-          <span className="text-amber-700 dark:text-amber-300">{tMap("workday.paused")} {workdayCounts.paused}</span>
-          <span className="text-muted-foreground">{tMap("workday.closed")} {workdayCounts.closed}</span>
-          <span className="text-muted-foreground">{tMap("workday.not_started")} {workdayCounts.notStarted}</span>
-        </span> : null}
-      </div>
-
-      {/* Main: Map + Right sidebar */}
-      {stalePositions > 0 ? (
-        <div role="status" className="flex flex-wrap items-center gap-2 rounded-lg border border-zinc-300 bg-muted/40 px-3 py-2 text-xs text-muted-foreground dark:border-zinc-700">
-          <History className="h-3.5 w-3.5 shrink-0" />
-          {showLastKnown
-            ? tMap("lastKnownShown", { count: stalePositions })
-            : tMap("stalePositionsHidden", { count: stalePositions })}
-          <Hint text={tMap("hint.lastKnown")}>
-            <button
-              type="button"
-              onClick={() => setShowLastKnown((value) => !value)}
-              className="font-semibold text-foreground underline underline-offset-2"
-            >
-              {showLastKnown ? tMap("hideLastKnown") : tMap("showLastKnown")}
-            </button>
-          </Hint>
         </div>
       ) : null}
       {/* Owner rule (audit 2026-09-14): the page scrolls as one. The employee
           list grows with the roster instead of showing two or three names in a
           small scrolling frame; on wide screens the map stays in view beside
           it as a sticky column. */}
-      <div data-testid="mtm-map-canvas" data-roster={rosterHidden ? "hidden" : rosterView.width} className={`grid gap-3 max-lg:order-first ${CANVAS_COLUMNS[rosterHidden ? "hidden" : rosterView.width]} lg:items-start`} style={{ minHeight: 480 }}>
+      <div data-testid="mtm-map-canvas" data-roster={rosterHidden ? "hidden" : rosterView.width} className={`grid gap-3 max-lg:order-first lg:grid-rows-[auto_minmax(0,1fr)] lg:items-start lg:gap-0 ${CANVAS_COLUMNS[rosterHidden ? "hidden" : rosterView.width]}`}>
+        <header data-testid="mtm-map-heading" className={`order-0 min-w-0 bg-card max-lg:rounded-lg max-lg:border max-lg:border-border ${rosterHidden ? "lg:flex lg:items-end lg:justify-between lg:border-b lg:border-border" : "lg:col-start-1 lg:row-start-1 lg:border-r lg:border-border"}`}>
+          <div className="flex flex-wrap items-center gap-2 px-3 pt-3">
+            <h1 className="mr-auto text-2xl font-semibold tracking-tight">{t("mtmMap")}</h1>
+            <HelpVideoButton />
+            <HelpButton slug="mtm-map" variant="quiet" />
+          </div>
+          <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-1 px-3 pt-2">
+            {modeTabs}
+            <div className="flex items-center gap-2 pb-1">
+              {lastUpdate ? (
+                <HintValue className="text-xs tabular-nums text-muted-foreground" text={`${tMap("lastUpdate")}. ${tMap("hint.lastUpdate")}`}>{formatDateTime(lastUpdate, locale, { timeStyle: "short", timeZone: contract?.timezone })}</HintValue>
+              ) : null}
+              <Hint wrap text={tMap("hint.refresh", { seconds: contract?.polling.minimumIntervalSeconds ?? 15 })}>
+                <Button className="min-h-9 px-2 [@media(pointer:coarse)]:min-h-11" variant="ghost" size="sm" onClick={manualRefresh} disabled={refreshing || loading} data-testid="mtm-map-refresh">
+                  <RefreshCw className={`mr-1 h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />{tc("refresh")}
+                </Button>
+              </Hint>
+            </div>
+          </div>
+          {returnLink ? <div className="px-3 pt-2">{returnLink}</div> : null}
+        </header>
         {/* Map. `isolate` keeps Leaflet's own layer order (its panes go up to
             z-index 1000) inside the map: a menu opened from the list — above the
-            map on a phone, where the list stands under it — is not drawn behind it. */}
-        <div ref={mapFrameRef} data-testid="mtm-map-frame" className="relative isolate order-1 h-[54vh] min-h-[360px] overflow-hidden rounded-lg border border-zinc-200 bg-card lg:sticky lg:top-3 lg:h-[calc(100vh-7rem)] lg:min-h-[480px] dark:border-zinc-700">
+            map on a phone, where the list stands under it — is not drawn behind it.
+            The header of the application is 3.5rem; the map takes the rest and stays. */}
+        <div ref={mapFrameRef} data-testid="mtm-map-frame" className={`relative isolate order-1 flex min-w-0 flex-col overflow-hidden bg-card max-lg:rounded-lg max-lg:border max-lg:border-border lg:sticky lg:-top-8 lg:h-[calc(100dvh-3.5rem)] lg:min-h-[480px] ${rosterHidden ? "lg:col-start-1 lg:row-start-2" : rosterView.width === "wide" ? "lg:col-start-2 lg:row-span-2 lg:row-start-1" : "lg:col-start-2 lg:row-span-2 lg:row-start-1"}`}>
+          <div className="relative isolate min-h-0 max-lg:h-[54vh] max-lg:min-h-[360px] lg:flex-1">
           {showRosterLoading ? (
             <div className="h-full flex items-center justify-center text-muted-foreground text-sm">{tMap("loadingMap")}</div>
           ) : (
@@ -1952,7 +1895,9 @@ export default function MtmMapPage() {
               plannedRoute={showDayRoute ? routeStops : NO_ROUTE_STOPS}
               focusAgentId={selectedAgent}
               everyoneTurn={everyoneTurn}
-              etaSeconds={etaSeconds}
+              roadBehind={roadLines.behind?.path ?? null}
+              roadAhead={roadLines.ahead?.path ?? null}
+              arrival={arrivalText}
               timeZone={contract?.timezone}
               showWorkdayStatus={workforceEnabled}
               onAgentSelect={handleMapAgentSelect}
@@ -2077,12 +2022,30 @@ export default function MtmMapPage() {
               </button>
             </Hint>
           ) : null}
+          </div>
+          {selectedRow && !showRosterLoading ? (
+            <LiveMapAgentPanel
+              agent={selectedRow}
+              steps={daySteps}
+              routeReady={Boolean(visibleRouteSnapshot)}
+              roadLeft={selectedLivePosition && stopsAhead.length > 0 && roadLines.ahead?.metres != null
+                ? formatMtmDistance(roadLines.ahead.metres, locale, (unit, value) => tUnits(unit, { value }))
+                : null}
+              visitMinutes={visiting ? tMap(`since.duration.${visiting.unit}`, { ...visiting }) : null}
+              selectedStop={selectedStop}
+              onSelectStop={setSelectedStop}
+              formatTime={formatTenantTime}
+              detailsOpen={detailsOpen}
+              onToggleDetails={() => setDetailsOpen((open) => !open)}
+              onClose={() => handleAgentClick(selectedRow.agentId)}
+            />
+          ) : null}
         </div>
 
         {/* The employees' column: put away, or made the wide table, as one —
             the zones' card goes wherever the list goes. Under the map (a
             phone) the card stands between the map and the list. */}
-        <div data-testid="mtm-map-side" className={`order-2 flex min-w-0 flex-col gap-3 ${rosterHidden ? "lg:hidden" : ""}`}>
+        <div data-testid="mtm-map-side" className={`order-2 flex min-w-0 flex-col gap-3 lg:col-start-1 lg:row-start-2 lg:min-h-full lg:gap-0 lg:border-r lg:border-border lg:bg-card ${rosterHidden ? "lg:hidden" : ""}`}>
         {/* «Свои зоны» as a list: in the page's own flow, where a long list
             costs nothing — in «Слои», bounded by the map's frame, two zones
             were enough to make the panel scroll inside itself. Drawn exactly
@@ -2109,6 +2072,39 @@ export default function MtmMapPage() {
             hiddenOnWide={rosterHidden}
             agents={agents}
             rows={filteredAgents}
+            statusSlot={
+              <>
+                <div className="-mx-2 flex flex-wrap" role="group" aria-label={tc("status")}>
+                  {statusWords.map(({ status, label, count, hint }) => {
+                    const on = status ? statusChipOn(status) : !statusFilter
+                    return (
+                      <Hint key={status ?? "all"} text={hint}>
+                        <button type="button" aria-pressed={on} data-testid={`mtm-map-status-chip-${status ?? "all"}`} onClick={() => pickStatus(status)}
+                          className={`inline-flex min-h-8 items-center gap-1 px-2 text-[13px] hover:text-foreground [@media(pointer:coarse)]:min-h-11 ${on ? "font-semibold text-foreground shadow-[inset_0_-2px_0_currentColor]" : "text-muted-foreground"}`}>
+                          {label} <span className={`tabular-nums ${status === "LATE" && count > 0 ? "font-semibold text-red-600 dark:text-red-400" : ""}`}>{count}</span>
+                        </button>
+                      </Hint>
+                    )
+                  })}
+                </div>
+                {stalePositions > 0 ? (
+                  <div role="status" className="flex flex-wrap items-center gap-x-2 pt-1 text-xs text-muted-foreground">
+                    {showLastKnown
+                      ? tMap("lastKnownShown", { count: stalePositions })
+                      : tMap("stalePositionsHidden", { count: stalePositions })}
+                    <Hint text={tMap("hint.lastKnown")}>
+                      <button
+                        type="button"
+                        onClick={() => setShowLastKnown((value) => !value)}
+                        className="font-semibold text-foreground underline underline-offset-2"
+                      >
+                        {showLastKnown ? tMap("hideLastKnown") : tMap("showLastKnown")}
+                      </button>
+                    </Hint>
+                  </div>
+                ) : null}
+              </>
+            }
             searchSlot={
               // Owner 2026-09-27: filters in one row, not a card of labelled fields.
               <MtmFilterBar testId="mtm-map-filters">
@@ -2126,7 +2122,7 @@ export default function MtmMapPage() {
             selectedAgentId={selectedAgent}
             onSelect={handleAgentClick}
             selectedDetailRef={selectedDetailRef}
-            renderDetail={renderAgentDetail}
+            renderDetail={(agent) => (detailsOpen ? renderAgentDetail(agent) : null)}
             nowMs={presentationNow}
             movements={agentMovements}
             workforceEnabled={workforceEnabled}
@@ -2146,7 +2142,33 @@ export default function MtmMapPage() {
         </div>
       </div>
 
-      <section data-testid="mtm-map-live-feed" className="rounded-lg border bg-card p-3" aria-labelledby="mtm-map-live-feed-title">
+      {/* How many are in the network, how fresh the GPS is, whose day is on: the same people counted another way. */}
+      <div className="lg:px-4 lg:pt-4">
+      <div role="status" className="flex flex-wrap items-center gap-x-5 gap-y-2 px-1 text-xs">
+        <HintValue className="font-semibold" text={tMap("hint.agents")}>{tMap("agents")}: {agents.length}</HintValue>
+        <span className="flex flex-wrap items-center gap-x-2">
+          <HintValue className="font-bold" text={appPresenceHint}>{tMap("appPresence")}:</HintValue>
+          <span className="text-green-700 dark:text-green-400">{tMap("presence.online")} {presenceCounts.online}</span>
+          <span className="text-muted-foreground">{tMap("presence.offline")} {presenceCounts.offline}</span>
+        </span>
+        <span className="flex flex-wrap items-center gap-x-2">
+          <HintValue className="font-bold" text={gpsFreshnessHint}>{tMap("gpsFreshness")}:</HintValue>
+          <span className="text-blue-700 dark:text-blue-400">{tMap("freshness.online")} {freshnessCounts.online}</span>
+          <span className="text-amber-700 dark:text-amber-300">{tMap("freshness.delayed")} {freshnessCounts.delayed}</span>
+          <span className="text-muted-foreground">{tMap("freshness.stale")} {freshnessCounts.stale}</span>
+          <span className="text-muted-foreground">{tMap("freshness.noLocation")} {freshnessCounts.noLocation}</span>
+        </span>
+        {workforceEnabled ? <span className="flex flex-wrap items-center gap-x-2">
+          <HintValue className="font-bold" text={tMap("hint.workday")}>{tMap("workdayState")}:</HintValue>
+          <span className="text-emerald-700 dark:text-emerald-400">{tMap("workday.active")} {workdayCounts.active}</span>
+          <span className="text-amber-700 dark:text-amber-300">{tMap("workday.paused")} {workdayCounts.paused}</span>
+          <span className="text-muted-foreground">{tMap("workday.closed")} {workdayCounts.closed}</span>
+          <span className="text-muted-foreground">{tMap("workday.not_started")} {workdayCounts.notStarted}</span>
+        </span> : null}
+      </div>
+      </div>
+
+      <section data-testid="mtm-map-live-feed" className="rounded-lg border bg-card p-3 lg:m-4" aria-labelledby="mtm-map-live-feed-title">
         <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1">
           <h4 id="mtm-map-live-feed-title" className="text-xs font-semibold uppercase text-muted-foreground">{tMap("liveFeed")}</h4>
           <span className="flex items-center gap-1 rounded-full bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">

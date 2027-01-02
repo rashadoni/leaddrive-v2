@@ -21749,6 +21749,32 @@
     "distanceDetail": "{distance} from the customer (allowed {radius})"
   },
   "mtmMap": {
+    "next": {
+      "lateBy": "{minutes} min late",
+      "visits": "{done} / {total} visits",
+      "arrives": "Arrives about {time}",
+      "left": "No stops left today"
+    },
+    "panel": {
+      "arrives": "At the next customer",
+      "arrivesHint": "By the roads, from where he is now. Rounded up to five minutes, the same time the customer is told.",
+      "roadLeft": "Road left today",
+      "roadLeftHint": "Along the streets, from where he is now through every stop that is left.",
+      "visits": "Visits done",
+      "visitsHint": "Visits done and all visits of today's routes.",
+      "battery": "Phone battery",
+      "inVisit": "In the visit",
+      "inVisitHint": "How long ago he pressed «Arrived» at this customer.",
+      "goingTo": "Next: {name}",
+      "at": "At {name}",
+      "allDone": "All of today's visits are done",
+      "noNext": "No next stop today",
+      "call": "Call",
+      "more": "More",
+      "less": "Less",
+      "close": "Close",
+      "done": "Done"
+    },
     "movement": {
       "DRIVE": "by car",
       "WALK": "on foot",
@@ -21779,7 +21805,7 @@
       "chipOnRoad": "Only those on the move: in the last 5 minutes the phone reported movement or moved more than 50 m.",
       "chipStopped": "Only those whose app is connected but who have stayed in one place (within 50 m) for the last 5 minutes.",
       "chipRouteFinished": "Only those who finished today's route: every stop visited or the route closed.",
-      "chipLate": "Only those who have not started today's route although the lateness hour in the MTM settings has passed.",
+      "chipLate": "Those who have not started today's route although the lateness hour in the MTM settings has passed, and those who will reach the next customer more than 15 minutes later than planned.",
       "chipOffline": "Only those with no live signal: the position is older than {minutes} min, never arrived, or the app is not connected.",
       "agents": "How many employees in your access the server sent, before the list's filters.",
       "appPresence": "«{online}» means the app contacted the server in the last {minutes} min. It is about the app itself, not GPS.",
@@ -21831,7 +21857,6 @@
       "recordedAt": "When the phone recorded the position the map marker stands on.",
       "routeCompletion": "Today's route progress: the share of the day's stops already visited.",
       "accuracy": "GPS accuracy: the employee may be up to {meters} m from this point, by the phone's own estimate.",
-      "eta": "Roughly how long to the next route stop: the straight-line distance at the current speed, or at 30 km/h if standing still.",
       "historyToday": "Where they were today: the path on the map, stops and visits by time.",
       "onlyThis": "Hide everyone else from the map. Bring them back with «{all}» above the list or «{showAll}» in «{layers}».",
       "alerts": "Their alerts: the alerts section opens already narrowed to them.",
