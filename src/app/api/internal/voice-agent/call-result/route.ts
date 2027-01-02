@@ -879,7 +879,8 @@ async function recordInboundAiResult(params: {
   if (firstDelivery) {
     const spend = { durationSeconds: params.durationSeconds, usage: params.usage }
     // A consultation at our own voice service had no Google conversation: what it cost the service says itself.
-    if (phoneAgentMarker(call.consentAudit, params.callId)) journalPhoneAgentCallSpend(organizationId, await agentOnLiveChain(organizationId) ? { ...spend, durationSeconds: 0 } : spend)
+    const agent = phoneAgentMarker(call.consentAudit, params.callId)
+    if (agent) journalPhoneAgentCallSpend(organizationId, !agent.services.length && await agentOnLiveChain(organizationId) ? { ...spend, durationSeconds: 0 } : spend)
     else journalAiCallSpend(organizationId, spend)
   }
   if (!customerSpoke) {

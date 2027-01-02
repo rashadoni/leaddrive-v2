@@ -54,6 +54,6 @@ describe("the account of a call at our own voice service", () => {
     await ask(bearer(), { action: "spend", part: CALL, usd: 0.004, own: false })
     await ask(bearer(), { action: "spend", part: SECRET, usd: 0.004, own: false })
     expect((await ask(bearer(), { action: "spend", part: PART, usd: 90, own: true })).status).toBe(400)
-    expect(rows).toEqual([["org-1", 0.021, true], ["org-1", 0.004, false]])
+    expect(rows).toEqual([["org-1", 0.021, true, CALL], ["org-1", 0.004, false, CALL]])
   })
 })

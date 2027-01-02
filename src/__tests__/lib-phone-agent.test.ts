@@ -289,6 +289,8 @@ describe("a consultation held by our own voice service", () => {
     const f = fixture(liveCall({ settings: plant }))
     expect(await createPhoneAgentHandler(TOKEN, { ...f.dependencies, ownService: async () => false })(request(session))).toBeNull()
     expect(await fixture(liveCall({ direction: "outbound" })).route(request(session))).toBeNull()
+    // A demo call keeps the demo's own script.
+    expect(await ours({ demo: true }).route(request(session))).toBeNull()
   })
 
   it("keeps the whole text for our service where the station's copy is cut", () => {

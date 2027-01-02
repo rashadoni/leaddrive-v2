@@ -23,6 +23,7 @@ import { runWithRlsBypass } from "@/lib/rls-context"
 
 import { createPhoneAgentHost } from "./phone-agent/host"
 import { closingRule } from "./phone-agent/handler"
+import { PHONE_AGENT_MARKER, phoneAgentMarker } from "./phone-agent/marker"
 import { composePhoneAgentPrompt } from "./phone-agent/prompt"
 import { agentOnLiveChain, readLiveChainSecret } from "./station-live-chain"
 
@@ -51,11 +52,18 @@ export type LiveChainAccountDependencies = {
   ownKey: (organizationId: string) => Promise<string | null>
   /** The rules of a consultation, whole; null for a call of the order line. */
   rules?: (callId: string, organizationId: string) => Promise<string | null>
-  journal: (organizationId: string, usd: number, own: boolean) => Promise<void>
+  journal: (organizationId: string, usd: number, own: boolean, callId: string) => Promise<void>
   now: () => number
 }
 
 const MODEL = "fish + mai + gpt-6.3-astra + gpt-6.1-terra"
+
+/** The call, when its session was given as a consultation (phone-agent/handler.ts writes its record); null for the order line. */
+async function consultation(callId: string, organizationId: string) {
+  if (!await agentOnLiveChain(organizationId)) return null
+  const call = await createPhoneAgentHost({ lineGrant: async () => null }).loadCall(callId)
+  return call && phoneAgentMarker({ [PHONE_AGENT_MARKER]: call.marker }, callId) ? call : null
+}
 
 const defaults: LiveChainAccountDependencies = {
   secret: readLiveChainSecret,
@@ -76,12 +84,11 @@ const defaults: LiveChainAccountDependencies = {
     }
   },
   async rules(callId, organizationId) {
-    if (!await agentOnLiveChain(organizationId)) return null
-    const call = await createPhoneAgentHost({ lineGrant: async () => null }).loadCall(callId)
+    const call = await consultation(callId, organizationId)
     return call?.settings ? composePhoneAgentPrompt({ settings: call.settings, tail: closingRule, outbound: call.direction === "outbound", whole: true }).prompt : null
   },
-  async journal(organizationId, usd, own) {
-    const feature = await agentOnLiveChain(organizationId) ? "phone-agent" : "phone-line"
+  async journal(organizationId, usd, own, callId) {
+    const feature = await consultation(callId, organizationId).catch(() => null) ? "phone-agent" : "phone-line"
     const entry = { model: MODEL, costUsd: usd }
     if (own) await journalAiCallOnCurrentKey(organizationId, "openrouter", feature, entry)
     else await recordAiUsage({ orgId: organizationId, feature, provider: "openrouter", keySource: "platform", ...entry })
@@ -110,7 +117,7 @@ export function createLiveChainAccount(dependencies: LiveChainAccountDependencie
     if (!settled.has(parsed.data.part)) {
       if (settled.size >= SETTLED_MAX) settled.delete(settled.values().next().value as string)
       settled.add(parsed.data.part)
-      if (parsed.data.usd > 0) await dependencies.journal(organizationId, parsed.data.usd, parsed.data.own)
+      if (parsed.data.usd > 0) await dependencies.journal(organizationId, parsed.data.usd, parsed.data.own, callId)
     }
     return { status: 200, body: { ok: true } }
   }

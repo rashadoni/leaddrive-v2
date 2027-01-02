@@ -68,6 +68,8 @@ export type PhoneAgentCall = {
   fromNumber: string | null
   /** call_logs.consentAudit.phoneAgent, as stored. */
   marker: unknown
+  /** A demo call speaks the demo's own script, never the organization's. */
+  demo?: boolean
   /** The call's VoIP channel settings; null when the channel is gone or switched off. */
   settings: unknown
 }
@@ -121,7 +123,7 @@ export function createPhoneAgentHandler(runtimeToken: string, dependencies: Phon
     // The station's own media handler reports "answered" and asks once more, as on the line.
     if (call.status === "answering" && !call.wasAnswered) return json({ enabled: false, status: "awaiting_answered" })
     if (call.status !== "in-progress" || !call.wasAnswered) return null
-    const booking = phoneBookingEnabled(call.settings) ? await dependencies.loadBooking(call.organizationId).catch(() => null) : null
+    const booking = phoneBookingEnabled(call.settings) && !outbound ? await dependencies.loadBooking(call.organizationId).catch(() => null) : null
     const now = new Date(clock())
     const services = booking?.services ?? []
     const marker: PhoneAgentMarker = { version: 1, providerCallId: call.providerCallId,
@@ -138,7 +140,7 @@ export function createPhoneAgentHandler(runtimeToken: string, dependencies: Phon
       promptChars: prompt.length, knowledgeCut }))
     return json({
       enabled: true, variant: PHONE_AGENT_VARIANT, prompt, opening: outbound ? readOutboundGreeting(call.settings) : policy.greeting, closing: PHONE_AGENT_CLOSING,
-      voice: null, pinSpeechLanguage: true, speech: consultation ? { ...PHONE_AGENT_SPEECH, model: "gemini-3.8-flash-lite-tts" } : PHONE_AGENT_SPEECH, maxSeconds: PHONE_AGENT_MAX_SECONDS,
+      voice: null, pinSpeechLanguage: true, speech: consultation && !offered.length ? { ...PHONE_AGENT_SPEECH, model: "gemini-3.8-flash-lite-tts" } : PHONE_AGENT_SPEECH, maxSeconds: PHONE_AGENT_MAX_SECONDS,
       // Service names help the recognizer hear them; the station takes short words only.
       vocabulary: offered.map((item) => item.title).filter((title) => title.length <= 40),
       tools: offered.length ? bookingToolDeclarations(offered) : [],
@@ -183,7 +185,7 @@ export function createPhoneAgentHandler(runtimeToken: string, dependencies: Phon
         const call = await dependencies.loadCall(input.data.callId)
         // Not this agent's call: no switch on its channel, or the pharmacy line's own channel.
         if (!call?.settings) return null
-        const consultation = await dependencies.ownService?.(call.organizationId) === true
+        const consultation = !call.demo && await dependencies.ownService?.(call.organizationId) === true
         if (!(consultation || phoneBookingEnabled(call.settings)) || await dependencies.heldByLine(call)) return null
         return await session(call, consultation)
       }

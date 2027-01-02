@@ -6,7 +6,7 @@ import { NextRequest } from "next/server"
 // client just to exercise this mocked database/notification boundary.
 // The number -> organization lookup is its own suite (voice-line-numbers-postgres);
 // here every call belongs to the installation's default organization, as before it.
-vi.mock("@/lib/voip/line-numbers", () => ({
+vi.mock("@/lib/voip/line-numbers", () => ({ callOrganization: vi.fn(async () => null),
   voiceOrganizationFor: async () => process.env.VOICE_AGENT_ORGANIZATION_ID
     ? { organizationId: process.env.VOICE_AGENT_ORGANIZATION_ID, channelConfigId: null } : null,
 }))

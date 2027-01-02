@@ -8,6 +8,7 @@
  * call's own routing fields. Everything after it runs in that organization's
  * tenant scope.
  */
+import { DEMO_AUDIT_VIA } from "@/lib/voice-agent/line-or-demo-call"
 import type { Prisma } from "@prisma/client"
 
 import { BOOKING_MODULE_ID, hasModule, moduleRecordFromOrgFields } from "@/lib/modules"
@@ -58,7 +59,7 @@ export function createPhoneAgentHost(options: {
       return { id: row.id, organizationId: row.organizationId, channelConfigId, providerCallId: callId,
         direction: row.direction, callMode: row.callMode, status: row.status, wasAnswered: row.wasAnswered,
         endedAt: row.endedAt ? row.endedAt.toISOString() : null, fromNumber: row.fromNumber || null,
-        marker: audit[PHONE_AGENT_MARKER], settings } satisfies PhoneAgentCall
+        marker: audit[PHONE_AGENT_MARKER], demo: audit.via === DEMO_AUDIT_VIA, settings } satisfies PhoneAgentCall
     },
 
     ownService: (organizationId) => agentOnLiveChain(organizationId),
