@@ -1579,6 +1579,16 @@ describe("middleware", async () => {
     warnSpy.mockRestore()
   })
 
+  it("lets search engines list the program's pages at its main address only", async () => {
+    const robots = async (host: string, pathname: string) => (await authMiddleware(makeReq({ host, pathname, auth: null } as never))).headers.get("x-robots-tag")
+    for (const host of ["app.staffdrive.app", "numune.staffdrive.app", "numune.leaddrive.app"]) {
+      expect(await robots(host, "/demo")).toBe("noindex, nofollow")
+      expect(await robots(host, "/plans")).toBe("noindex, nofollow")
+      expect(await robots(host, "/login")).toBe("noindex, nofollow")
+    }
+    expect(await robots("app.leaddrivecrm.org", "/demo")).toBeNull()
+  })
+
   it("refuses another company's session at a StaffDrive address", async () => {
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {})
     const res = await authMiddleware(makeReq({ host: "numune.staffdrive.app", pathname: "/mtm/attendance", auth: { user: { id: "u1", organizationId: "o", organizationSlug: "basqa", role: "admin" } } }))

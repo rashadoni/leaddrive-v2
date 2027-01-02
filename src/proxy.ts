@@ -1394,7 +1394,12 @@ export default function proxy(req: NextRequest, ...rest: unknown[]) {
     ? withSessionRefreshDeferred(() => authMiddleware(req, ...rest))
     : authMiddleware(req, ...rest)
   // The session is renewed on every request, so its cookie leaves from here too (lib/brand.ts).
-  return ownDomainOfHost(host) ? Promise.resolve(answer).then((response) => response instanceof Response ? withSessionCookieOfHost(response, host) : response) : answer
+  return ownDomainOfHost(host) ? Promise.resolve(answer).then((response) => {
+    if (!(response instanceof Response)) return response
+    // The same pages as at app.leaddrivecrm.org: search engines listed LeadDrive's prices and demo under StaffDrive's name.
+    response.headers.set("X-Robots-Tag", "noindex, nofollow")
+    return withSessionCookieOfHost(response, host)
+  }) : answer
 }
 
 export const config = {
