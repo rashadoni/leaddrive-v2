@@ -1167,7 +1167,7 @@ export function LiveMapRoster({
                       )}
                     >
                       <div aria-hidden="true" className="col-start-1 row-start-1 row-end-3 self-start @2xl:hidden">
-                        <AgentAvatar agentId={agent.agentId} name={agent.name} mapColor={agent.mapColor} className="h-9 w-9 text-xs" />
+                        <AgentAvatar name={agent.name} mapColor={agent.mapColor} className="h-9 w-9 text-xs" />
                       </div>
                       <div role="cell" className="col-start-1 row-start-3 flex justify-center @2xl:col-auto @2xl:row-auto">
                         {/* «Галочкой выбирать»: tick the employees to see on the map at

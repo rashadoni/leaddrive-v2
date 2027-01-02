@@ -52,7 +52,7 @@ export function LiveMapAgentPanel({ agent, steps, routeReady, roadLeft, visitMin
   return (
     <section data-testid="live-map-agent-panel" aria-label={agent.name} className="@container shrink-0 border-t border-border bg-card px-4 py-3 lg:px-6">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <AgentAvatar agentId={agent.agentId} name={agent.name} mapColor={agent.mapColor} className="h-11 w-11 text-sm" />
+        <AgentAvatar name={agent.name} mapColor={agent.mapColor} className="h-11 w-11 text-sm" />
         <div className="min-w-0 flex-1 basis-44">
           <div className="flex flex-wrap items-center gap-x-2.5">
             <h2 className="min-w-0 text-lg font-semibold leading-6">{agent.name}</h2>
