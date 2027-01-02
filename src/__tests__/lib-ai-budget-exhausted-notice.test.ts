@@ -16,20 +16,20 @@ import { ENTITY_TO_MODULE, NOTIFICATION_KINDS } from "@/lib/notifications/taxono
 import { canNotifyEntityType } from "@/lib/notifications/access"
 import { aiRefusalText } from "@/lib/ai/gateway/refusal-text"
 
-const EXHAUSTED = { limit: 300, resetsAt: "2027-01-01T00:00:00.000Z" }
+const EXHAUSTED = { resetsAt: "2027-01-01T00:00:00.000Z" }
 
 describe("the notice that the monthly AI limit is used up", () => {
-  it("names the limit, what stopped, until when, and where to raise it — in the reader's language", () => {
+  it("names what stopped, until when and who raises the limit, with no amount — in the reader's language", () => {
     const ru = aiBudgetNotificationText("ru", EXHAUSTED)
     expect(ru.title).toBe("Месячный лимит ИИ исчерпан")
-    expect(ru.message).toContain("$300.00")
     expect(ru.message).toContain("1 января")
     expect(ru.message).toContain("бот записи")
-    expect(ru.message).toContain("«Настройки → ИИ и расходы»")
+    expect(ru.message).toContain("LeadDrive")
+    // No amount: the client does not see what the AI cost (owner, 2027-01-02).
+    for (const lang of ["ru", "az", "en"]) expect(aiBudgetNotificationText(lang, EXHAUSTED).message, lang).not.toMatch(/[$₼]/)
 
     const az = aiBudgetNotificationText("az", EXHAUSTED)
     expect(az.title).toBe("Aylıq AI limiti bitib")
-    expect(az.message).toContain("$300.00")
     expect(az.message).toMatch(/1 yanvar/i)
 
     const en = aiBudgetNotificationText("en", EXHAUSTED)
@@ -45,13 +45,13 @@ describe("the notice that the monthly AI limit is used up", () => {
 
   // The month turns over at UTC midnight: the day named is the UTC one, whatever clock the server is on.
   it("names the first day of the next month, also for a month that ends a year or has 28 days", () => {
-    expect(aiBudgetNotificationText("ru", { limit: 5, resetsAt: "2027-03-01T00:00:00.000Z" }).message).toContain("1 марта")
-    expect(aiBudgetNotificationText("ru", { limit: 5, resetsAt: "2026-12-01T00:00:00.000Z" }).message).toContain("1 декабря")
-    expect(aiBudgetNotificationText("ru", { limit: 0.5, resetsAt: "2027-01-01T00:00:00.000Z" }).message).toContain("$0.50")
+    expect(aiBudgetNotificationText("ru", { resetsAt: "2027-03-01T00:00:00.000Z" }).message).toContain("1 марта")
+    expect(aiBudgetNotificationText("ru", { resetsAt: "2026-12-01T00:00:00.000Z" }).message).toContain("1 декабря")
+    expect(aiBudgetNotificationText("ru", { resetsAt: "2027-01-01T00:00:00.000Z" }).message).toContain("1 января")
   })
 
-  it("leads to the page where the limit is raised, and is not a notice anyone switches off", () => {
-    expect(AI_BUDGET_NOTIFICATION_URL).toBe("/settings/ai-spend")
+  it("leads to the page that says the AI is stopped, and is not a notice anyone switches off", () => {
+    expect(AI_BUDGET_NOTIFICATION_URL).toBe("/settings/ai-automation")
     // Settings is always on: no organization lacks the module the row is filed under.
     expect(ENTITY_TO_MODULE[AI_BUDGET_NOTIFICATION_ENTITY]).toBe("settings")
     // No kind: it adds no switch, and no section, to anyone's notification preferences.
@@ -74,7 +74,7 @@ describe("what a person reads when the limit stops their AI", () => {
       const text = aiRefusalText("budget_exceeded", locale)
       expect(text, locale).not.toMatch(/дневн|сутк|завтра|daily|tomorrow|gündəlik|günlük|sabah/i)
     }
-    expect(aiRefusalText("budget_exceeded", "ru")).toBe("Месячный лимит расходов на ИИ исчерпан. Администратор может поднять его в «Настройки → ИИ и расходы».")
+    expect(aiRefusalText("budget_exceeded", "ru")).toBe("Месячный лимит ИИ исчерпан. Напишите в LeadDrive, чтобы его поднять.")
     expect(aiRefusalText("budget_exceeded", "en")).toContain("monthly")
     expect(aiRefusalText("budget_exceeded", "az")).toContain("aylıq")
   })

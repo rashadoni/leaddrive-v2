@@ -149,25 +149,12 @@ export default function AiAutomationHelpAz() {
 
       <HelpSection title="AI büdcəsi — aylıq xərc limiti">
         <p>
-          AI funksiyaları pullu dil modellərinə müraciət edir. Büdcə kartı bu təqvim ayında LeadDrive
-          açarında nə qədər xərcləndiyini göstərir. Təşkilat{" "}
-          <strong>dollarla aylıq limit</strong> qoyubsa, yanında irəliləyiş zolağı görünür: limitə
-          yaxınlaşanda sarıya, limit dolanda qırmızıya çevrilir. Standart olaraq limit yoxdur.
+          AI funksiyaları pullu dil modellərinə müraciət edir. LeadDrive şirkətinizə aylıq limit qoyubsa və o bitibsə, bu kartda qırmızı «AI dayanıb» sətri görünür.
         </p>
         <HelpStep n={1}>
-          <p>
-            Limiti administrator <HelpKey>Parametrlər → AI və xərclər</HelpKey> bölməsində,{" "}
-            <HelpKey>Aylıq limit</HelpKey> blokunda qoyur. Büdcə kartındakı{" "}
-            <HelpKey>Xidmətlər üzrə xərclər</HelpKey> keçidi oraya aparır.
-          </p>
+          <p>Dayanan AI funksiyaları ayın 1-də yenidən işləyir. Daha tez lazımdırsa, LeadDrive-a yazın. Administratorlar həmin an zəngdə bildiriş və e-poçt alır.</p>
         </HelpStep>
         <HelpStep n={2}>
-          <p>
-            Ayın xərci limitə çatanda AI funksiyaları növbəti ayın 1-nə qədər və ya administrator
-            limiti artırana qədər dayanır. Administratorlar həmin an zəngdə bildiriş və e-poçt alır.
-          </p>
-        </HelpStep>
-        <HelpStep n={3}>
           <p>
             <HelpKey>Müştəriyə 30 gündə maks. AI cavabı</HelpKey> — bir müştərinin bütün kanallarda
             30 gündə aldığı AI cavablarının sayı. Bu qədər cavab almış müştəri əməkdaşa ötürülür.

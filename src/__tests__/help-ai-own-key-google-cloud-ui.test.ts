@@ -24,9 +24,9 @@ const PAGES = [
 ]
 
 const ARTICLES: Array<[string, ComponentType, { save: string; enter: string }]> = [
-  ["ru", AiOwnKeyHelpRu, { enter: "Ввести свой ключ", save: "Проверить и сохранить" }],
-  ["az", AiOwnKeyHelpAz, { enter: "Öz açarını daxil et", save: "Yoxla və yadda saxla" }],
-  ["en", AiOwnKeyHelpEn, { enter: "Enter your own key", save: "Check and save" }],
+  ["ru", AiOwnKeyHelpRu, { enter: "Поставить свой", save: "Проверить и сохранить" }],
+  ["az", AiOwnKeyHelpAz, { enter: "Öz açarımı qoy", save: "Yoxla və yadda saxla" }],
+  ["en", AiOwnKeyHelpEn, { enter: "Use my own", save: "Check and save" }],
 ]
 
 for (const [locale, Article, buttons] of ARTICLES) {
@@ -75,17 +75,15 @@ for (const [locale, Article, buttons] of ARTICLES) {
     })
 
     it("names the CRM's buttons as the CRM writes them", async () => {
-      const messages = (await import(`../../messages/${locale}.json`)).default as { aiSpend: Record<string, string> }
-      expect(messages.aiSpend.enterKey).toBe(buttons.enter)
-      expect(messages.aiSpend.keySave).toBe(buttons.save)
+      const messages = (await import(`../../messages/${locale}.json`)).default as { aiKeys: Record<string, string> }
+      expect(messages.aiKeys.put).toBe(buttons.enter)
+      expect(messages.aiKeys.save).toBe(buttons.save)
       const text = section().textContent ?? ""
       expect(text).toContain(buttons.enter)
       expect(text).toContain(buttons.save)
-      // And the note under the row sends the reader here for the voice's role.
-      expect(messages.aiSpend.cloudKeyNote).toContain("Agent Platform User")
     })
 
-    it("says what moves at once and what LeadDrive switches, so the reader does not wait for the wrong thing", () => {
+    it("says that LeadDrive switches the voice, so the reader does not wait for the wrong thing", () => {
       const steps = [...section().querySelectorAll("a")].map((link) => link.getAttribute("href"))
       // In the order the reader does them: the project, the two APIs, the account.
       expect(steps.filter((href) => PAGES.includes(href ?? ""))).toEqual(PAGES)

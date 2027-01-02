@@ -146,26 +146,12 @@ export default function AiAutomationHelpEn() {
 
       <HelpSection title="AI budget — a monthly spending cap">
         <p>
-          AI features call paid language models. The budget card shows what has been spent this
-          calendar month on the LeadDrive key. If the organization set a{" "}
-          <strong>monthly limit in USD</strong>, a progress bar runs beside it: amber near the limit,
-          red once it&apos;s reached. There is no limit unless one is set.
+          AI features call paid language models. If LeadDrive set a monthly limit for your company and it is used up, this card has a red line saying the AI is stopped.
         </p>
         <HelpStep n={1}>
-          <p>
-            An administrator sets the limit in <HelpKey>Settings → AI &amp; spend</HelpKey>, in the{" "}
-            <HelpKey>Monthly limit</HelpKey> block. The <HelpKey>Spend by service</HelpKey> link on
-            the budget card leads there.
-          </p>
+          <p>Stopped AI features work again from the 1st. To have them earlier, write to LeadDrive. Administrators get a notification in the bell and an e-mail at that moment.</p>
         </HelpStep>
         <HelpStep n={2}>
-          <p>
-            When the month&apos;s spend reaches the limit, AI features stop until the 1st of the next
-            month or until an administrator raises the limit. Administrators get a notification in
-            the bell and an e-mail at that moment.
-          </p>
-        </HelpStep>
-        <HelpStep n={3}>
           <p>
             <HelpKey>Max AI replies / customer / 30 days</HelpKey> is how many AI replies one
             customer gets in 30 days across all channels. A customer who has had that many is handed

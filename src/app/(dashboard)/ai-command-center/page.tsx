@@ -19,7 +19,7 @@ import { HelpButton } from "@/components/help/help-button"
 import { AgentMetricsSection } from "@/components/ai/agent-metrics-section"
 import {
   Zap, TrendingUp, Clock, Plus, Pencil, Trash2,
-  MessageSquare, ShieldCheck, Timer, DollarSign,
+  MessageSquare, ShieldCheck, Timer,
   Activity, AlertTriangle, Gauge, Star, BrainCircuit,
   Settings2, PlusCircle, Bell, ScrollText, Shield,
   X, Bot, User, Eye, CheckCircle, Sparkles, Power,
@@ -580,17 +580,6 @@ export default function AICommandCenterPage() {
               </div>
             </div>
 
-            {/* Total cost */}
-            <div className="rounded-xl border border-border bg-card text-card-foreground p-5 shadow-sm flex items-center gap-4">
-              <div className="h-12 w-12 rounded-full bg-muted flex items-center justify-center flex-shrink-0">
-                <DollarSign className="h-5 w-5 text-muted-foreground" />
-              </div>
-              <div>
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">{t("totalCost")}</p>
-                <p className="text-2xl font-bold text-foreground">${stats?.totalCost?.toFixed(3) || "0.000"}</p>
-              </div>
-            </div>
-
             {/* Quality */}
             <div className="rounded-xl border border-border bg-card text-card-foreground p-5 shadow-sm flex items-center gap-4">
               <div className="h-12 w-12 rounded-full bg-muted flex items-center justify-center flex-shrink-0">
@@ -711,7 +700,6 @@ export default function AICommandCenterPage() {
                             {latencySec}s
                           </span>
                         )}
-                        {log.costUsd != null && <span className="text-xs font-mono text-muted-foreground">${log.costUsd.toFixed(4)}</span>}
                         {totalTokens > 0 && <span className="text-xs font-mono text-muted-foreground">{totalTokens} tok</span>}
                         <span className="text-[10px] text-muted-foreground">{formatDateTime(log.createdAt, locale)}</span>
                         <Eye className={cn("h-4 w-4 transition-transform", isSelected ? "text-[hsl(var(--ai-from))] rotate-180" : "text-muted-foreground")} />
@@ -751,7 +739,7 @@ export default function AICommandCenterPage() {
                   {/* Body */}
                   <div className="p-5 space-y-5">
                     {/* KPI Cards */}
-                    <div className="grid grid-cols-4 gap-3">
+                    <div className="grid grid-cols-3 gap-3">
                       <div className="rounded-lg border border-border bg-background p-3 text-center">
                         <div className="text-[10px] text-muted-foreground uppercase tracking-wide">{t("latencyLabel")}</div>
                         <div className={cn("text-xl font-bold font-mono", selectedLog.latencyMs! > 10000 ? "text-red-500" : "text-emerald-600 dark:text-emerald-400")}>{latencySec}s</div>
@@ -761,11 +749,6 @@ export default function AICommandCenterPage() {
                         <div className="text-[10px] text-muted-foreground uppercase tracking-wide">{t("tokensLabel")}</div>
                         <div className="text-xl font-bold font-mono text-primary">{totalTokens}</div>
                         <div className="text-[10px] text-muted-foreground">{t("tokensInput", { input: selectedLog.promptTokens ?? 0, output: selectedLog.completionTokens ?? 0 })}</div>
-                      </div>
-                      <div className="rounded-lg border border-border bg-background p-3 text-center">
-                        <div className="text-[10px] text-muted-foreground uppercase tracking-wide">{t("costLabel")}</div>
-                        <div className="text-xl font-bold font-mono text-amber-600 dark:text-amber-400">${(selectedLog.costUsd ?? 0).toFixed(4)}</div>
-                        <div className="text-[10px] text-muted-foreground">{selectedLog.model || "—"}</div>
                       </div>
                       <div className="rounded-lg border border-border bg-background p-3 text-center">
                         <div className="text-[10px] text-muted-foreground uppercase tracking-wide">{t("qualityLabel")}</div>
@@ -1016,10 +999,6 @@ export default function AICommandCenterPage() {
                         <span className="flex items-center gap-1">
                           <MessageSquare className="h-3 w-3" />
                           {agentMetrics[agent.id].totalInteractions} msgs
-                        </span>
-                        <span className="flex items-center gap-1">
-                          <DollarSign className="h-3 w-3" />
-                          ${agentMetrics[agent.id].totalCost?.toFixed(4)}
                         </span>
                         <span className="flex items-center gap-1">
                           <Timer className="h-3 w-3" />

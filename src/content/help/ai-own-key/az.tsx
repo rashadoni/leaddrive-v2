@@ -2,7 +2,7 @@
 
 /**
  * Öz Gemini açarı — yardım məqaləsi (Azərbaycan dili). Yalnız administratorlar üçün:
- * «Parametrlər → AI və xərclər» ekranından açılır. Google addımları Google AI Studio
+ * «Parametrlər → AI açarları» ekranından açılır. Google addımları Google AI Studio
  * sənədlərinə əsasən (açar və ödəniş), 2026-11-23 tarixində oxunub.
  */
 import { HelpCallout, HelpDef, HelpKey, HelpLink, HelpScenario, HelpSection, HelpStep } from "@/components/help/help-content"
@@ -39,7 +39,7 @@ export default function AiOwnKeyHelpAz() {
           <p>Açarı tam kopyalayın.</p>
         </HelpStep>
         <HelpStep n={5}>
-          <p>CRM-də <HelpKey>Parametrlər</HelpKey> → <HelpKey>AI və xərclər</HelpKey> bölməsini açın. <HelpKey>AI provayderlərinin açarları</HelpKey> blokunda, Gemini sətrində <HelpKey>Öz açarını daxil et</HelpKey> düyməsini basın.</p>
+          <p>CRM-də <HelpKey>Parametrlər</HelpKey> → <HelpKey>AI açarları</HelpKey> bölməsini açın. Gemini kartında <HelpKey>Öz açarımı qoy</HelpKey> düyməsini basın.</p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">«Gemini açarı» sahəsi.</HelpCallout>
         </HelpStep>
         <HelpStep n={6}>
@@ -48,8 +48,8 @@ export default function AiOwnKeyHelpAz() {
         </HelpStep>
       </HelpSection>
 
-      <HelpSection title="Nitqin tanınması və xəttin səsi — sizin Google Cloud layihənizdə">
-        <p>Bunlar üçün sətir şəklində açar yox, Google Cloud layihənizdəki xidmət hesabının faylı lazımdır. Bu, ayrıca qoşulmadır — həmin blokda <HelpKey>Google Cloud</HelpKey> sətri.</p>
+      <HelpSection title="Zənglərdə səs — sizin Google Cloud layihənizdə">
+        <p>Bunlar üçün sətir şəklində açar yox, Google Cloud layihənizdəki xidmət hesabının faylı lazımdır. O, həmin səhifədə «Danışır» addımının altında, <HelpKey>Google Cloud</HelpKey> yerində qoyulur.</p>
         <HelpStep n={1}>
           <p><HelpLink href="https://console.cloud.google.com/">console.cloud.google.com</HelpLink> saytını açın, yuxarıda şirkətin layihəsini seçin (və ya yenisini yaradın) və orada ödənişi aktiv edin.</p>
         </HelpStep>
@@ -64,18 +64,25 @@ export default function AiOwnKeyHelpAz() {
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">Brauzer .json faylı yükləyəcək. Açar elə budur: onu parol kimi saxlayın.</HelpCallout>
         </HelpStep>
         <HelpStep n={5}>
-          <p>CRM-də <HelpKey>Google Cloud</HelpKey> sətrində <HelpKey>Öz açarını daxil et</HelpKey> düyməsini basın, faylı mətn redaktorunda açın, məzmununu bütöv yapışdırın və <HelpKey>Yoxla və yadda saxla</HelpKey> düyməsini basın.</p>
+          <p>CRM-də <HelpKey>Google Cloud</HelpKey> yanında <HelpKey>Öz açarımı qoy</HelpKey> düyməsini basın, faylı mətn redaktorunda açın, məzmununu bütöv yapışdırın və <HelpKey>Yoxla və yadda saxla</HelpKey> düyməsini basın.</p>
           <HelpCallout kind="see" label="Ekranda görəcəksiniz">Sətirdə «Sizin açar» və layihənin adı görünür. Google faylı qəbul etməsə, CRM bunu deyəcək və heç nə saxlamayacaq.</HelpCallout>
         </HelpStep>
-        <HelpCallout kind="warning" label="Vacibdir">Nitqin tanınması fayl saxlanan kimi sizin layihənizə keçir. Xəttin səsini sizin layihənizə LeadDrive keçirir — fayl saxlanandan sonra bizə yazın.</HelpCallout>
+        <HelpCallout kind="warning" label="Vacibdir">Xəttin səsini sizin layihənizə LeadDrive keçirir — fayl saxlanandan sonra bizə yazın.</HelpCallout>
+      </HelpSection>
+
+      <HelpSection title="Sifariş xəttinə zənglər: OpenRouter açarı">
+        <p>Bir OpenRouter açarı zəngin iki addımını ödəyir: «Eşidir» və «Cavab verir». O, yalnız telefonla sifariş xəttiniz varsa lazımdır.</p>
+        <HelpStep n={1}><p><HelpLink href="https://openrouter.ai/settings/keys">openrouter.ai/settings/keys</HelpLink> səhifəsini açın, daxil olun və açar yaradın. OpenRouter hesabında pul olmalıdır.</p></HelpStep>
+        <HelpStep n={2}><p>CRM-də <HelpKey>AI açarları</HelpKey> səhifəsində <HelpKey>OpenRouter</HelpKey> yanında <HelpKey>Öz açarımı qoy</HelpKey> düyməsini basın, açarı yapışdırın və <HelpKey>Yoxla və yadda saxla</HelpKey> düyməsini basın.</p></HelpStep>
+        <HelpCallout kind="tip" label="Vacib">Hesabda pul bitsə, zəng qırılmır: LeadDrive açarında davam edir.</HelpCallout>
       </HelpSection>
 
       <HelpSection title="İşlədiyini necə yoxlamaq">
-        <p>Növbəti zəngdən və ya assistentlə söhbətdən sonra bu ekrandakı xərclər cədvəlini açın: sətrin <HelpKey>Kimin açarı</HelpKey> sütununda «Sizin açar» yazılıb.</p>
+        <p>Kartda yaşıl «Sizin açar» nişanı, açarın son simvolları və yoxlandığı gün yazılıb. İşin haqqını artıq sizə xidmətin özü yazır.</p>
       </HelpSection>
 
       <HelpSection title="Əvvəlki kimi qaytarmaq">
-        <p>Gemini sətrində <HelpKey>Açarı sil</HelpKey> düyməsini basın. AI yenidən LeadDrive açarı ilə işləyir.</p>
+        <p>Kartda <HelpKey>Öz açarımı götür</HelpKey> düyməsini basın. Xidmət yenidən LeadDrive açarında işləyir.</p>
       </HelpSection>
 
       <HelpCallout kind="warning" label="Vacibdir">

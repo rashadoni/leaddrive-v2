@@ -22,6 +22,9 @@ function probe(provider: AiProvider, secret: string): Probe {
       return { url: "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1", init: { method: "GET", headers: { "x-goog-api-key": secret } } }
     case "openai":
       return { url: "https://api.openai.com/v1/models", init: { method: "GET", headers: { Authorization: `Bearer ${secret}` } } }
+    case "openrouter":
+      // What the key is and what is left of its limit; /models answers anybody.
+      return { url: "https://openrouter.ai/api/v1/key", init: { method: "GET", headers: { Authorization: `Bearer ${secret}` } } }
     case "voyage":
       return {
         url: "https://api.voyageai.com/v1/embeddings",

@@ -3546,7 +3546,7 @@ model AiInteractionLog {
 model TenantAiCredential {
   id             String       @id @default(cuid())
   organizationId String
-  provider       String // anthropic | gemini | openai | voyage | google_vision | google_speech
+  provider       String // anthropic | gemini | openai | voyage | google_vision | google_speech | openrouter
   secret         String
   keyHint        String
   status         String       @default("unchecked") // ok | invalid | unchecked

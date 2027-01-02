@@ -8,7 +8,7 @@ import { productLineOf } from "@/lib/product-line"
 import { TenantModulesCard } from "@/app/admin/tenants/[id]/tenant-modules-card"
 import TenantEditPage from "@/app/admin/tenants/[id]/edit/page"
 import { TENANT_MODULE_SECTIONS } from "@/lib/admin-sidebar-catalog"
-import { TENANT_AI_CONNECT, TENANT_AI_GROUPS, TENANT_AI_SCENARIOS, changeTenantAi, changeTenantAiTogether, readTenantAi } from "@/lib/tenant-ai-access"
+import { TENANT_AI_PAGES, TENANT_AI_GROUPS, TENANT_AI_SCENARIOS, changeTenantAi, changeTenantAiTogether, readTenantAi } from "@/lib/tenant-ai-access"
 import { applyTenantFlagChanges, changeTenantModules, readTenantModules, type TenantModuleFields } from "@/lib/tenant-module-access"
 
 /**
@@ -312,7 +312,7 @@ describe("what AI does itself", () => {
 
   it("has every scenario in one section, and opens only the sections something works in", async () => {
     expect(TENANT_AI_GROUPS.flatMap((item) => item.scenarios.map((scenario) => scenario.id)).sort())
-      .toEqual(TENANT_AI_SCENARIOS.map((scenario) => scenario.id).filter((id) => id !== TENANT_AI_CONNECT).sort())
+      .toEqual(TENANT_AI_SCENARIOS.map((scenario) => scenario.id).filter((id) => !TENANT_AI_PAGES.includes(id)).sort())
     await card({ ...ZEYTUN, features: [...ZEYTUN.features as string[], "ai_auto_followup"] })
     await openAi()
     expect([opened("sales"), opened("finance")]).toEqual(["true", "false"])

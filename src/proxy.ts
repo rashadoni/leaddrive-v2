@@ -186,6 +186,8 @@ const VOICE_AGENT_INTERNAL_PATHS = new Set([
   "/api/internal/voice-agent/control-plane-test",
   "/api/internal/voice-agent/maintenance-attestation",
   "/api/internal/voice-agent/pharmacy-inbound",
+  // Our own voice service: an organization's key and a call's spend, by the pass of that call.
+  "/api/internal/voice-agent/live-chain",
   // The line watch: no token, only yes/no answers (route comment).
   "/api/internal/voice-agent/line-health",
   // The station's once-a-minute report; same bearer token as its other routes.

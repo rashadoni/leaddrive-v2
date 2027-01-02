@@ -4,7 +4,7 @@ import { act, createElement } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { NextIntlClientProvider } from "next-intl"
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import AiSpendPage from "@/app/(dashboard)/settings/ai-spend/page"
+import { AiSpendView } from "@/components/settings/ai-spend-view"
 import { TooltipProvider } from "@/components/ui/tooltip"
 
 /**
@@ -31,13 +31,13 @@ const bodies: Record<string, unknown>[] = []
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
 const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
   const url = new URL(String(input), "https://crm.test")
-  if (url.pathname === "/api/v1/settings/ai-spend") {
+  if (url.pathname === "/api/v1/admin/tenants/client-1/ai-spend" && init?.method !== "PATCH") {
     return json({ data: { granularity: "week", range: "90d", timeZone: "Asia/Baku", start: "2026-08-13T00:00:00.000Z",
       firstDay: "2026-08-13", lastDay: "2026-11-11", periods: [], rows: [], totals: { calls: 0, costUsd: 0 },
       firstCallAt: null, budget } })
   }
   if (url.pathname === "/api/v1/settings/ai-keys") return json({ data: { platformAllowed: true, keys: [], providers: [] } })
-  if (url.pathname === "/api/v1/settings/ai-budget" && init?.method === "PATCH") {
+  if (url.pathname === "/api/v1/admin/tenants/client-1/ai-spend" && init?.method === "PATCH") {
     const body = JSON.parse(String(init.body)) as Record<string, unknown>
     bodies.push(body)
     const limit = body.monthlyLimit as number | null
@@ -54,7 +54,7 @@ async function render() {
   // The dashboard layout mounts the one TooltipProvider; the page's help button needs it.
   const intl = { locale: "ru", timeZone: "Asia/Baku", messages: ru } as Parameters<typeof NextIntlClientProvider>[0]
   await act(async () => root.render(createElement(NextIntlClientProvider, intl,
-    createElement(TooltipProvider, null, createElement(AiSpendPage)))))
+    createElement(TooltipProvider, null, createElement(AiSpendView, { api: "/api/v1/admin/tenants/client-1/ai-spend" })))))
   await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
 }
 const card = () => [...container.querySelectorAll("section")].find((section) => section.textContent?.includes(s.limitTitle))!

@@ -6,14 +6,14 @@ export type AiRefusal = "not_connected" | "budget_exceeded"
 
 const TEXT: Record<AiRefusal, Record<"ru" | "az" | "en", string>> = {
   not_connected: {
-    ru: "ИИ не подключён для вашей организации. Администратор может ввести свой ключ в «Настройки → ИИ и расходы».",
-    az: "Təşkilatınız üçün süni intellekt qoşulmayıb. Administrator öz açarını «Ayarlar → Sİ və xərclər» bölməsində daxil edə bilər.",
-    en: "AI is not connected for your organization. An administrator can enter your own key in Settings → AI & spend.",
+    ru: "ИИ не подключён для вашей организации. Напишите в LeadDrive.",
+    az: "Təşkilatınız üçün AI qoşulmayıb. LeadDrive-a yazın.",
+    en: "AI is not connected for your organization. Write to LeadDrive.",
   },
   budget_exceeded: {
-    ru: "Месячный лимит расходов на ИИ исчерпан. Администратор может поднять его в «Настройки → ИИ и расходы».",
-    az: "Süni intellekt üçün aylıq xərc limiti bitib. Administrator onu «Ayarlar → Sİ və xərclər» bölməsində artıra bilər.",
-    en: "The monthly AI spend limit is used up. An administrator can raise it in Settings → AI & spend.",
+    ru: "Месячный лимит ИИ исчерпан. Напишите в LeadDrive, чтобы его поднять.",
+    az: "AI-ın aylıq limiti bitib. Artırmaq üçün LeadDrive-a yazın.",
+    en: "The monthly AI limit is used up. Write to LeadDrive to raise it.",
   },
 }
 

@@ -9,7 +9,7 @@ import type { TenantModuleSelection } from "@/lib/admin-sidebar-catalog"
 import { foldWallText } from "@/lib/module-wall"
 import {
   TENANT_AI_ASSISTANT,
-  TENANT_AI_CONNECT,
+  TENANT_AI_PAGES,
   TENANT_AI_GROUPS,
   type TenantAiChange,
   type TenantAiGroup,
@@ -196,7 +196,7 @@ export function TenantAiList({ ai, selection, moduleName, words, onChange, onMod
     <div data-tenant-ai>
       <div className="divide-y rounded-xl border">
         {switchRow(TENANT_AI_ASSISTANT, ai.assistant)}
-        {switchRow(TENANT_AI_CONNECT, modeOf(TENANT_AI_CONNECT) === "auto")}
+        {TENANT_AI_PAGES.map((id) => switchRow(id, modeOf(id) === "auto"))}
       </div>
 
       <h3 className="mt-7 text-base font-semibold">{t("actionsTitle")}</h3>

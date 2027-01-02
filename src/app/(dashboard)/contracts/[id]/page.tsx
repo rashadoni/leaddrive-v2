@@ -2767,7 +2767,6 @@ export default function ContractDetailPage() {
 
                 <p className="text-xs text-muted-foreground">
                   {t("aiRedlineModel")}: {aiRedline.model}
-                  {aiRedline.costUsd ? ` · $${parseFloat(aiRedline.costUsd).toFixed(4)}` : ""}
                   {" · "}{formatMoment(aiRedline.createdAt)}
                 </p>
               </div>

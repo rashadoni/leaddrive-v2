@@ -157,7 +157,7 @@ export const WALL_GROUPS: Readonly<Record<string, readonly WallGroupDef[]>> = {
     { id: "company", work: ["organizationSettings", "setupHelper", "billingSettings", "marketplace"] },
     { id: "people", work: ["users", "rolesSettings", "fieldPermissions", "securitySettings", "auditLogSettings"] },
     { id: "connections", work: ["channelsNav", "smtp", "integrations", "apiKeys", "mcpConnect", "customDomainsSettings"] },
-    { id: "auto", work: ["aiAutomation", "aiSpend", "workflows", "workflowTemplates"] },
+    { id: "auto", work: ["aiAutomation", "aiKeys", "workflows", "workflowTemplates"] },
     { id: "view", work: ["customFieldsSettings", "notificationSettings", "dashboardSettings"] },
   ],
 }
@@ -171,7 +171,7 @@ export const WALL_SETTINGS_GROUP = "Settings"
 /** The settings the strip names itself; the rest are behind «all settings». */
 export const WALL_SETTINGS_FIRST: readonly string[] = [
   "/settings/organization", "/settings/users", "/settings/roles", "/settings/channels", "/settings/integrations",
-  "/settings/smtp-settings", "/settings/ai-spend", "/settings/security", "/settings/audit-log", "/settings/billing",
+  "/settings/smtp-settings", "/settings/ai-keys", "/settings/security", "/settings/audit-log", "/settings/billing",
 ]
 
 export interface WallSection {

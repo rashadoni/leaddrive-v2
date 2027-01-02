@@ -168,8 +168,7 @@ export default function InboxAiTrainingHelpAz() {
           body: (
             <p>
               Hər səssiz yoxlama və hər «AI-ın cavabını göstər» ödənişli AI çağırışıdır. Öyrənmə şirkətin aylıq AI
-              limiti daxilində gedir; xərclər <HelpKey>Parametrlər → AI və xərclər</HelpKey> bölməsində «Yazışma — AI-ın
-              öyrədilməsi» sətrində görünür.
+              limiti daxilində gedir.
             </p>
           ),
         },

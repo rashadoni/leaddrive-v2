@@ -1,22 +1,20 @@
 /**
- * «Настройки → ИИ и расходы»: who may see the spend, enter a key and change
- * the daily limit (owner, 2026-11-10).
+ * «Настройки → Ключи ИИ» and the AI spend (owner, 2027-01-02: «цены … не пиши нигде», «некоторым тенантам вообще не
+ * буду открывать доступ к ключам»).
  *
- *  - The report, its Excel file and the keys are the organization admin's.
- *  - A key is saved only after the provider accepted it, and never comes back
- *    to the screen; a provider whose calls do not all go through the gateway
- *    takes no key yet.
- *  - The daily limit guards the platform's key, so only the platform
- *    superadmin changes it; until now any member could raise it to $100.
+ *  - A client's administrator enters a key only where LeadDrive opened the page; the answer carries no amount.
+ *  - A key is saved only after the provider accepted it, and never comes back to the screen.
+ *  - What the AI cost, its Excel file and the monthly limit are LeadDrive's administrator's alone.
  *
- * The journal arithmetic itself runs on a real Postgres in
- * ai-gateway-postgres.test.ts.
+ * The journal arithmetic itself runs on a real Postgres in ai-gateway-postgres.test.ts.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { NextRequest } from "next/server"
+import { NextRequest, NextResponse } from "next/server"
 
 const state = vi.hoisted(() => ({
   role: "admin",
+  platform: true,
+  sql: vi.fn(),
   findOrg: vi.fn(),
   updateOrg: vi.fn(),
   audit: vi.fn(),
@@ -33,8 +31,12 @@ vi.mock("@/lib/with-rls", () => {
   return { withRlsSessionAuth: wrap, withRls: (fn: (req: NextRequest, ctx: { orgId: string }) => Promise<Response>) => (req: NextRequest) => fn(req, { orgId: "org1" }) }
 })
 vi.mock("@/lib/prisma", () => ({
-  prisma: { organization: { findUnique: state.findOrg, update: state.updateOrg } },
+  prisma: { organization: { findUnique: state.findOrg, update: state.updateOrg }, $executeRaw: state.sql },
   logAudit: state.audit,
+}))
+vi.mock("@/lib/rls-context", () => ({ runWithTenant: (_org: string, fn: () => unknown) => fn(), runWithRlsBypass: (fn: () => unknown) => fn() }))
+vi.mock("@/lib/superadmin-guard", () => ({
+  requireSuperAdmin: async () => state.platform ? { orgId: "leaddrive", userId: "owner", role: "superadmin" } : NextResponse.json({ error: "Forbidden" }, { status: 403 }),
 }))
 vi.mock("@/lib/ai/budget", async () => {
   // The readers and the ranges are the real ones: the route stores what they say is in force.
@@ -68,14 +70,15 @@ vi.mock("@/lib/ai/gateway", async () => {
 })
 
 vi.mock("@/lib/ai/gateway/provider-uses", () => ({
-  providerUses: vi.fn(async () => [{ provider: "anthropic", uses: ["davinci"], costUsd: 0.24, calls: 29 }]),
+  providerUses: vi.fn(async () => [{ provider: "anthropic", uses: ["davinci"] }]),
 }))
 
 import * as keys from "@/app/api/v1/settings/ai-keys/route"
-import * as spend from "@/app/api/v1/settings/ai-spend/route"
-import * as exportRoute from "@/app/api/v1/settings/ai-spend/export/route"
+import * as spend from "@/app/api/v1/admin/tenants/[id]/ai-spend/route"
+import * as exportRoute from "@/app/api/v1/admin/tenants/[id]/ai-spend/export/route"
 import * as budget from "@/app/api/v1/settings/ai-budget/route"
 
+const CLIENT = { params: Promise.resolve({ id: "client-1" }) }
 const KEY = "sk-ant-api03-a-real-looking-key-ABCD" // gitleaks:allow — not a key
 
 function req(url: string, method = "GET", body?: unknown) {
@@ -99,7 +102,9 @@ const REPORT = {
 beforeEach(() => {
   vi.clearAllMocks()
   state.role = "admin"
-  state.findOrg.mockResolvedValue({ aiPlatformKey: true, settings: {} })
+  state.platform = true
+  state.sql.mockResolvedValue(1)
+  state.findOrg.mockResolvedValue({ aiPlatformKey: true, settings: {}, features: ["ai_own_keys"] })
   state.updateOrg.mockResolvedValue({})
   state.list.mockResolvedValue([])
   state.save.mockResolvedValue({ keyHint: "…ABCD", status: "ok" })
@@ -107,29 +112,63 @@ beforeEach(() => {
 })
 
 describe("AI spend report and provider keys", () => {
-  it.each(["manager", "sales", "support", "viewer"])("refuse %s: report, file and keys are the admin's", async (role) => {
+  it.each(["manager", "sales", "support", "viewer"])("refuse %s: the keys are the admin's", async (role) => {
     state.role = role
-    expect((await spend.GET(req("/api/v1/settings/ai-spend"))).status).toBe(403)
-    expect((await exportRoute.GET(req("/api/v1/settings/ai-spend/export"))).status).toBe(403)
     expect((await keys.GET(req("/api/v1/settings/ai-keys"))).status).toBe(403)
     expect((await keys.PUT(req("/api/v1/settings/ai-keys", "PUT", { provider: "anthropic", key: KEY }))).status).toBe(403)
     expect((await keys.DELETE(req("/api/v1/settings/ai-keys?provider=anthropic", "DELETE"))).status).toBe(403)
-    expect(state.report).not.toHaveBeenCalled()
     expect(state.verify).not.toHaveBeenCalled()
     expect(state.save).not.toHaveBeenCalled()
     expect(state.remove).not.toHaveBeenCalled()
   })
 
+  it("takes no key where LeadDrive did not open the page: nothing is checked, saved or removed", async () => {
+    state.findOrg.mockResolvedValue({ aiPlatformKey: true, features: ["ai"] })
+    for (const res of [
+      await keys.GET(req("/api/v1/settings/ai-keys")),
+      await keys.PUT(req("/api/v1/settings/ai-keys", "PUT", { provider: "anthropic", key: KEY })),
+      await keys.DELETE(req("/api/v1/settings/ai-keys?provider=anthropic", "DELETE")),
+    ]) {
+      expect(res.status).toBe(403)
+      expect((await res.json()).code).toBe("NOT_OPENED")
+    }
+    expect(state.verify).not.toHaveBeenCalled()
+    expect(state.save).not.toHaveBeenCalled()
+    expect(state.remove).not.toHaveBeenCalled()
+  })
+
+  it("shows the spend, the file and the limit to LeadDrive's administrator alone", async () => {
+    state.platform = false
+    const url = "/api/v1/admin/tenants/client-1/ai-spend"
+    expect((await spend.GET(req(url), CLIENT)).status).toBe(403)
+    expect((await spend.PATCH(req(url, "PATCH", { monthlyLimit: 5 }), CLIENT)).status).toBe(403)
+    expect((await exportRoute.GET(req(`${url}/export`), CLIENT)).status).toBe(403)
+    expect(state.report).not.toHaveBeenCalled()
+    expect(state.sql).not.toHaveBeenCalled()
+  })
+
+  it("sets and clears a client's monthly limit, and refuses what is not a sum of dollars a month", async () => {
+    const url = "/api/v1/admin/tenants/client-1/ai-spend"
+    for (const monthlyLimit of [0, 0.5, -5, 300_001, "20", true, undefined]) {
+      expect((await spend.PATCH(req(url, "PATCH", { monthlyLimit }), CLIENT)).status).toBe(400)
+    }
+    expect(state.sql).not.toHaveBeenCalled()
+    for (const monthlyLimit of [300, null]) expect((await spend.PATCH(req(url, "PATCH", { monthlyLimit }), CLIENT)).status).toBe(200)
+    expect(state.sql.mock.calls.map(([query]) => (query as { values: unknown[] }).values)).toEqual([['{"aiMonthlyBudgetUsd":300}', "client-1"], ["{}", "client-1"]])
+    state.sql.mockResolvedValue(0)
+    expect((await spend.PATCH(req(url, "PATCH", { monthlyLimit: 5 }), CLIENT)).status).toBe(404)
+  })
+
   it("passes the viewer's zone and the window, and refuses a window the granularity does not offer", async () => {
-    const res = await spend.GET(req("/api/v1/settings/ai-spend?granularity=day&range=30d&tz=Asia/Baku"))
+    const res = await spend.GET(req("/api/v1/admin/tenants/client-1/ai-spend?granularity=day&range=30d&tz=Asia/Baku"), CLIENT)
     expect(res.status).toBe(200)
-    expect(state.report).toHaveBeenCalledWith("org1", { granularity: "day", range: "30d", timeZone: "Asia/Baku" })
-    expect((await spend.GET(req("/api/v1/settings/ai-spend?granularity=day&range=12m"))).status).toBe(400)
-    expect((await spend.GET(req("/api/v1/settings/ai-spend?granularity=hour&range=7d"))).status).toBe(400)
+    expect(state.report).toHaveBeenCalledWith("client-1", { granularity: "day", range: "30d", timeZone: "Asia/Baku" })
+    expect((await spend.GET(req("/api/v1/admin/tenants/client-1/ai-spend?granularity=day&range=12m"), CLIENT)).status).toBe(400)
+    expect((await spend.GET(req("/api/v1/admin/tenants/client-1/ai-spend?granularity=hour&range=7d"), CLIENT)).status).toBe(400)
   })
 
   it("exports the same report as an Excel workbook named by its days", async () => {
-    const res = await exportRoute.GET(req("/api/v1/settings/ai-spend/export?granularity=week&range=90d&tz=Asia/Baku&lang=ru"))
+    const res = await exportRoute.GET(req("/api/v1/admin/tenants/client-1/ai-spend/export?granularity=week&range=90d&tz=Asia/Baku&lang=ru"), CLIENT)
     expect(res.status).toBe(200)
     expect(res.headers.get("content-type")).toContain("spreadsheetml")
     expect(res.headers.get("content-disposition")).toContain("ai-spend-2026-08-11-2026-11-10.xlsx")
@@ -158,7 +197,7 @@ describe("AI spend report and provider keys", () => {
     expect(state.save).toHaveBeenCalledWith({ orgId: "org1", provider: "anthropic", secret: KEY, userId: "u1", status: "ok" })
     const json = await res.json()
     // Which modules call each provider and its 30-day spend come with the keys.
-    expect(json.data.providers).toEqual([{ provider: "anthropic", uses: ["davinci"], costUsd: 0.24, calls: 29 }])
+    expect(json.data.providers).toEqual([{ provider: "anthropic", uses: ["davinci"] }])
     const text = JSON.stringify(json)
     expect(text).not.toContain(KEY)
     expect(text).toContain("…ABCD")
@@ -220,53 +259,17 @@ describe("AI spend report and provider keys", () => {
   })
 })
 
-describe("the monthly AI limit", () => {
-  // Owner, 2026-11-11: «если клиент захочет, то пусть ставит лимит» — the organization's admin owns it.
-  it("is set and cleared by the organization's admin, and no one else", async () => {
-    for (const role of ["manager", "viewer"]) {
-      state.role = role
-      const res = await budget.PATCH(req("/api/v1/settings/ai-budget", "PATCH", { monthlyLimit: 100 }))
-      expect(res.status).toBe(403)
-    }
-    expect(state.updateOrg).not.toHaveBeenCalled()
-
-    state.role = "admin"
-    expect((await budget.PATCH(req("/api/v1/settings/ai-budget", "PATCH", { monthlyLimit: 300 }))).status).toBe(200)
-    expect(state.updateOrg).toHaveBeenLastCalledWith({ where: { id: "org1" }, data: { settings: { aiMonthlyBudgetUsd: 300 } } })
-    expect((await budget.PATCH(req("/api/v1/settings/ai-budget", "PATCH", { monthlyLimit: null }))).status).toBe(200)
-    expect(state.updateOrg).toHaveBeenLastCalledWith({ where: { id: "org1" }, data: { settings: {} } })
+describe("the client's own settings carry no amount", () => {
+  it("says whether the AI runs, never what it cost or the limit", async () => {
+    const body = await (await budget.GET(req("/api/v1/settings/ai-budget"))).json()
+    expect(body.data).toEqual({ allowed: true, resetsAt: "2027-01-01T00:00:00.000Z", limits: { maxRepliesPerContactPerMonth: 900, maxOutputTokens: 1024 } })
   })
 
-  // Owner, 2026-12-01: «там нужно не дневной а ежемесячный». One stored limit, not two.
-  it("a monthly limit replaces the per-day sum that was stored before, and clearing removes both", async () => {
-    state.findOrg.mockResolvedValue({ settings: { aiDailyBudgetUsd: 64, keep: true } })
-    expect((await budget.PATCH(req("/api/v1/settings/ai-budget", "PATCH", { monthlyLimit: 500 }))).status).toBe(200)
-    expect(state.updateOrg).toHaveBeenLastCalledWith({ where: { id: "org1" }, data: { settings: { aiMonthlyBudgetUsd: 500, keep: true } } })
-    state.findOrg.mockResolvedValue({ settings: { aiDailyBudgetUsd: 64, keep: true } })
-    expect((await budget.PATCH(req("/api/v1/settings/ai-budget", "PATCH", { monthlyLimit: null }))).status).toBe(200)
-    expect(state.updateOrg).toHaveBeenLastCalledWith({ where: { id: "org1" }, data: { settings: { keep: true } } })
-  })
-
-  // A tab opened before the change still shows «Лимит в день» and sends its number as `limit`.
-  it("a number typed into the old per-day box is stored as thirty of those days", async () => {
-    expect((await budget.PATCH(req("/api/v1/settings/ai-budget", "PATCH", { limit: 20 }))).status).toBe(200)
-    expect(state.updateOrg).toHaveBeenLastCalledWith({ where: { id: "org1" }, data: { settings: { aiMonthlyBudgetUsd: 600 } } })
-    state.findOrg.mockResolvedValue({ settings: { aiMonthlyBudgetUsd: 600 } })
-    expect((await budget.PATCH(req("/api/v1/settings/ai-budget", "PATCH", { limit: null }))).status).toBe(200)
-    expect(state.updateOrg).toHaveBeenLastCalledWith({ where: { id: "org1" }, data: { settings: {} } })
-    // Both fields in one body: the new one decides.
-    expect((await budget.PATCH(req("/api/v1/settings/ai-budget", "PATCH", { limit: 20, monthlyLimit: 75 }))).status).toBe(200)
-    expect(state.updateOrg).toHaveBeenLastCalledWith({ where: { id: "org1" }, data: { settings: { aiMonthlyBudgetUsd: 75 } } })
-  })
-
-  it("refuses a limit that is not a sum of dollars a month", async () => {
-    for (const monthlyLimit of [0, 0.5, -5, 300_001, "20", true]) {
-      expect((await budget.PATCH(req("/api/v1/settings/ai-budget", "PATCH", { monthlyLimit }))).status).toBe(400)
-    }
-    for (const limit of [0, 0.1, -5, 10_001, "20", true]) {
-      expect((await budget.PATCH(req("/api/v1/settings/ai-budget", "PATCH", { limit }))).status).toBe(400)
-    }
-    expect(state.updateOrg).not.toHaveBeenCalled()
+  it("leaves the monthly limit as LeadDrive set it, even when an old tab sends one", async () => {
+    state.findOrg.mockResolvedValue({ settings: { aiMonthlyBudgetUsd: 300 } })
+    const res = await budget.PATCH(req("/api/v1/settings/ai-budget", "PATCH", { monthlyLimit: null, limit: 9, aiLimits: { maxOutputTokens: 800 } }))
+    expect(res.status).toBe(200)
+    expect(state.updateOrg.mock.calls[0][0].data.settings.aiMonthlyBudgetUsd).toBe(300)
   })
 
   it("leaves the reply limits to the organization's admin", async () => {

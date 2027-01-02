@@ -104,7 +104,7 @@ export function AgentSandboxDialog({
                 {turn.content}
                 {turn.meta && (
                   <div className="mt-1 text-[10px] opacity-70">
-                    {t("trace", { ms: turn.meta.latencyMs, cost: turn.meta.costUsd.toFixed(5), inTok: turn.meta.promptTokens, outTok: turn.meta.completionTokens })}
+                    {t("trace", { ms: turn.meta.latencyMs, inTok: turn.meta.promptTokens, outTok: turn.meta.completionTokens })}
                   </div>
                 )}
               </div>
