@@ -144,6 +144,13 @@ describe("the card's letters", () => {
   })
 })
 
+it("without a file the words about it fill the document's place: no grey strip is left under them", async () => {
+  place.id = WEEK.key
+  answers[`GET /api/finance/pay/${WEEK.key}`] = card(WEEK)
+  await show(PayCardPage)
+  expect(at("no-document")!.parentElement!.className).not.toContain("content-start")
+})
+
 describe("the list", () => {
   it("an administrator is told first what waits for their consent, and agrees to it at once", async () => {
     await show(PayBoard)
