@@ -30,7 +30,7 @@ import { editMessageText, sendMessage, type InlineButton } from "@/lib/telegram-
 import { decryptBotToken } from "@/lib/telegram-staff/bot-config"
 import { loadStaffActor, type StaffActor } from "@/lib/telegram-staff/actor"
 import { META_OUTSIDE_WINDOW } from "@/lib/inbox/meta-reply-window"
-import { readConversationAiDraft, type ConversationAiDraft } from "@/lib/inbox/ai-draft"
+import { draftFiles, readConversationAiDraft, type ConversationAiDraft } from "@/lib/inbox/ai-draft"
 import { decidePendingAiDraft } from "@/lib/inbox/ai-draft-send"
 import { telegramDraftsEnabled } from "@/lib/inbox/ai-draft-telegram-settings"
 import { changeSample } from "@/lib/inbox/learning/service"
@@ -57,6 +57,7 @@ export const DRAFT_T = {
   blanksToast: "Mətndə «___» var — «Düzəlt» basıb tam mətni yazın.",
   waitText: "✏️ Mətninizi bir mesajla yazın — müştəriyə o gedəcək.",
   sent: "✅ Göndərildi",
+  files: "Cavabla gedəcək fayl",
   sentEdited: "✅ Düzəldilmiş mətn göndərildi",
   self_: "🙋 Özünüz yazacaqsınız — qaralama CRM-də qalır.",
   answered: "artıq cavab verilib",
@@ -100,6 +101,8 @@ export function draftCardText(input: {
   inbound: string
   draft: string
   unverifiedOffer?: boolean
+  /** «AI fayl göndərir»: what goes after the words — with «Göndər» and with a corrected text alike. */
+  files?: readonly string[]
 }): string {
   const lines = [
     `🤖 ${input.channelLabel}`,
@@ -111,6 +114,7 @@ export function draftCardText(input: {
     `✍️ ${DRAFT_T.aiReply}:`,
     `«${clip(input.draft, 2600)}»`,
   ]
+  if (input.files?.length) lines.push("", `📎 ${DRAFT_T.files}: ${input.files.map((name) => `«${clip(name, 120)}»`).join(", ")}`)
   if (input.unverifiedOffer) lines.push("", DRAFT_T.unverifiedOffer)
   if (hasBlanks(input.draft)) lines.push("", DRAFT_T.blanks)
   return lines.join("\n")
@@ -201,6 +205,7 @@ export async function announceAiDraftToTelegram(opts: { organizationId: string; 
       inbound: draft.inboundPreview ?? "",
       draft: draft.text,
       unverifiedOffer: draft.reviewNote === "unverified_offer",
+      files: draftFiles(draft).map((file) => file.name),
     })
     let sent = 0
     for (const { link } of await recipients(orgId, bot.id, conv.assignedTo, conv.channelConfigId)) {

@@ -19,6 +19,8 @@ import { decidePendingAiDraft } from "@/lib/inbox/ai-draft-send"
 const schema = z.object({
   action: z.enum(["send", "discard"]),
   text: z.string().trim().min(1).max(8000).optional(),
+  /** The draft's files stay: only the words go. */
+  withoutFiles: z.boolean().optional(),
 })
 
 export const POST = withInboxSessionWrite(withConversationChannelAccess(async (req, session, { params }: { params: Promise<{ id: string }> }) => {
@@ -32,6 +34,7 @@ export const POST = withInboxSessionWrite(withConversationChannelAccess(async (r
     decider: { userId: session.userId, name: session.name || null, email: session.email || null },
     action: parsed.data.action,
     text: parsed.data.text,
+    withoutFiles: parsed.data.withoutFiles,
   })
   if (!outcome.ok) {
     return NextResponse.json(

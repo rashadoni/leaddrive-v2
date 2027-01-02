@@ -454,6 +454,11 @@ export function guardOmnichannelCommitments(
      * may still be named.
      */
     termFacts?: string
+    /**
+     * Sentences about what the code itself does right after this reply: «ödəniş planını göndərirəm» when that very
+     * file goes (lib/inbox/materials/ai-files). A time or a price in them is judged as ever.
+     */
+    done?: (sentence: string) => boolean
   },
 ): OmnichannelCommitmentGuardResult {
   const violations: OmnichannelCommitmentViolation[] = []
@@ -500,7 +505,7 @@ export function guardOmnichannelCommitments(
         offends = true
         if (!violations.includes("unconfirmed_time")) violations.push("unconfirmed_time")
       }
-      if (hasUnsupportedCompletionClaim(clause)) {
+      if (hasUnsupportedCompletionClaim(clause) && !opts.done?.(sentence)) {
         offends = true
         if (!violations.includes("unsupported_completion")) violations.push("unsupported_completion")
       }

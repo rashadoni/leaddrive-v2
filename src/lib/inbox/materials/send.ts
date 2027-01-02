@@ -107,6 +107,13 @@ export async function sendMaterials(opts: {
   return result
 }
 
+/** The customer was told of a file that did not go: the team sends it by hand. */
+export async function reportLostMaterials(opts: { orgId: string; conversationId: string; channel: string; materials: readonly MaterialRow[]; lost: readonly string[] }): Promise<void> {
+  const names = opts.materials.filter((material) => opts.lost.includes(material.id)).map((material) => material.name)
+  if (names.length === 0) return
+  await notifyInboxTeam({ orgId: opts.orgId, conversationId: opts.conversationId, text: materialNotDeliveredNotice({ material: names.join(", "), channel: opts.channel }) })
+}
+
 /**
  * The files of an «Автоответы» rule, after its text is with the customer. The team hears about a file the channel
  * refused: the customer was told it is coming. A file this channel does not carry is only left out — the rule's
@@ -133,14 +140,7 @@ export async function sendRuleMaterials(opts: {
     materials, by: "rule", operation: opts.operation,
     extraMetadata: { autoReply: true, chatbotRuleId: opts.ruleId },
   })
-  const lost = materials.filter((material) => result.failed.includes(material.id))
-  if (lost.length > 0) {
-    await notifyInboxTeam({
-      orgId: opts.orgId,
-      conversationId: opts.conversationId,
-      text: materialNotDeliveredNotice({ material: lost.map((material) => material.name).join(", "), channel: opts.channel }),
-    })
-  }
+  await reportLostMaterials({ orgId: opts.orgId, conversationId: opts.conversationId, channel: opts.channel, materials, lost: result.failed })
   return result
 }
 

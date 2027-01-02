@@ -31,6 +31,7 @@ export default function InboxMaterialsHelpEn() {
       <HelpSection title="How to send one">
         <HelpStep n={1}><p>In a conversation press <HelpKey>Materials</HelpKey> under the reply field and choose a file. You can take several: each goes as its own message, the text with the last.</p></HelpStep>
         <HelpStep n={2}><p>In <HelpKey>Auto-replies</HelpKey> open a rule and add up to three files in «Files sent with the reply»: they go after the text.</p></HelpStep>
+        <HelpStep n={3}><p>For the AI to send files, switch on <HelpKey>The AI sends files</HelpKey> in <HelpKey>AI agent</HelpKey>.</p></HelpStep>
         <HelpCallout kind="warning">Any file here may reach a customer: do not put internal prices or contracts here. If a file of an auto-reply does not arrive, the conversation shows it in red and the team is notified.</HelpCallout>
       </HelpSection>
     </div>

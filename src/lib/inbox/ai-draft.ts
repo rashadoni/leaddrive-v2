@@ -33,6 +33,13 @@ export type ConversationAiDraft = {
   inboundPreview?: string
   /** What the employee must check: the AI named a price or benefit the facts do not back. */
   reviewNote?: "unverified_offer"
+  /** «AI fayl göndərir»: the materials that go after the words when the draft is sent. The person sees their names. */
+  files?: { id: string; name: string }[]
+}
+
+/** The files of a stored draft; anything that does not read as one is none. */
+export function draftFiles(draft: Pick<ConversationAiDraft, "files">): { id: string; name: string }[] {
+  return Array.isArray(draft.files) ? draft.files.filter((file) => file && typeof file.id === "string" && typeof file.name === "string") : []
 }
 
 /** Read the pending draft off a conversation metadata blob (null when none). */
