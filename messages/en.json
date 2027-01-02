@@ -40821,6 +40821,7 @@
     "addEmployeeSubmit": "Add",
     "addEmployeeSaving": "Adding…",
     "addEmployeeDone": "{name} was added. Ask them to open the LeadDrive Time app and tap “Get a code in WhatsApp” — the code goes to {phone}, and they set their own password.",
+    "emasOpen": "Take from ƏMAS",
     "importOpen": "Load employees",
     "importTitle": "Load employees",
     "importHint": "We check the list first and show what will change. Nothing is written until you press the button.",
@@ -57891,6 +57892,210 @@
     "emptyCanCreate": "No quotes for this deal yet — press «New quote», the deal is chosen already.",
     "validUntil": "valid until {date}",
     "noValidUntil": "no expiry set"
+  },
+  "personnelEmas": {
+    "managersOnly": "This page is for an administrator or HR.",
+    "back": "Employees",
+    "steps": {
+      "label": "Steps",
+      "file": "File",
+      "compare": "Comparison",
+      "questions": "Questions",
+      "result": "Result"
+    },
+    "file": {
+      "title": "Take the file from ƏMAS",
+      "how1": "Sign in to ƏMAS and choose the company's account.",
+      "how2": "“Əmək müqaviləsi reyestri” → “Qüvvədə olan əmək müqavilələri”.",
+      "how3": "Press the green Excel button above the table.",
+      "picture": "The green Excel button on the ƏMAS page",
+      "thisButton": "This button",
+      "open": "Open ƏMAS",
+      "drop": "Drop the file here",
+      "or": "or choose it on your computer",
+      "choose": "Choose the file",
+      "reading": "Reading…",
+      "takes": "What is taken from the file",
+      "take": {
+        "name": "Name, FİN, SSN",
+        "birth": "Date of birth",
+        "position": "Position and department",
+        "pay": "Salary",
+        "dates": "Contract dates",
+        "leave": "Days of leave"
+      },
+      "noPhone": "ƏMAS has no phone numbers: you write them yourself, now or later.",
+      "safe": "Nothing is written until you confirm. The file is not kept, and nothing is sent to ƏMAS.",
+      "last": "Last comparison: {date}, {name}"
+    },
+    "failed": {
+      "NOT_EMAS": "This is not the “Qüvvədə olan əmək müqavilələri” file: it has no FİN and name columns. See step 2.",
+      "EMPTY": "No contract could be read from the file.",
+      "TOO_MANY_ROWS": "The file has more than 5000 contracts.",
+      "tooLarge": "The file is larger than 8 MB.",
+      "notXlsx": "Only .xlsx is read. Open the file in Excel and save it as .xlsx.",
+      "readFailed": "The file could not be checked. Try again.",
+      "undoFailed": "It could not be taken back: the 10 minutes are over."
+    },
+    "compare": {
+      "read": "The file is read",
+      "allNew": "{count, plural, one {# person in the file, and new} other {# people in the file, all new}}",
+      "some": "{same} match, {ask} to check",
+      "allSame": "Everything matches: {same}",
+      "same": "Match",
+      "sameHint": "Nothing to do",
+      "fills": "Blanks will be filled, cards: {count}",
+      "fresh": "Not in LeadDrive",
+      "freshHint": "Choose below and add",
+      "ask": "Questions",
+      "askHint": "One at a time",
+      "toQuestions": "Go to the questions",
+      "toResult": "To the result",
+      "other": "Another file"
+    },
+    "notes": {
+      "partial": "Many people's contracts are missing from the file. It may be one page of the register only: raise the number of rows above the table in ƏMAS and take the file again.",
+      "payHidden": "Salaries are not compared: only an administrator sees them.",
+      "absent": "The file has no such columns, so they were not compared: {columns}.",
+      "unreadFin": "Rows without a proper FİN were not read: {count}. Add foreigners by hand.",
+      "unreadPay": "Salaries that could not be read: {count}.",
+      "unreadDates": "Dates that could not be read: {count}.",
+      "doubled": "Somebody has several contracts: the main place of work was taken. Further contracts: {count}.",
+      "payWaiting": "A change of salary waits for a signature and was not compared: {count}."
+    },
+    "columns": {
+      "position": "position",
+      "payCents": "salary",
+      "startedOn": "first working day",
+      "leaveDays": "days of leave"
+    },
+    "fresh": {
+      "title": "New employees",
+      "hint": "The phone is not needed now. It is only for signing in to the Time app.",
+      "since": "since {day}",
+      "namesake": "Somebody with this name already signs in to the program. If it is them, add them under Employees first.",
+      "phone": "Phone: {name}",
+      "more": "Show {count} more"
+    },
+    "ask": {
+      "none": "No questions",
+      "of": "Question {at} of {total}",
+      "all": "All questions",
+      "answered": "Answered",
+      "later": "Later",
+      "next": "Next question",
+      "forAll": "Answer the remaining {count} like it the same way",
+      "days": "{count, plural, one {# day} other {# days}}",
+      "inEmas": "In ƏMAS",
+      "inUs": "In LeadDrive",
+      "emasRight": "ƏMAS is right",
+      "usRight": "LeadDrive is right",
+      "usThen": "The card stays. Correcting ƏMAS goes on the list",
+      "title": {
+        "left": "{name}: no longer works?",
+        "missing": "{name}: why is there no contract in ƏMAS?",
+        "who": "{name}: the same person?",
+        "pay": "{name}: what is the salary?",
+        "position": "{name}: what is the position?",
+        "leave": "{name}: how many days of leave a year?",
+        "hired": "{name}: working since when?"
+      },
+      "hint": {
+        "left": "In LeadDrive they left on {day}, but the contract is still in force in ƏMAS. Until the order ending it is signed there, it goes on.",
+        "missing": "Works in LeadDrive ({day}), but is not in the file.",
+        "who": "The name is alike, but LeadDrive has no FİN. In ƏMAS: {what}.",
+        "pay": "Two places say two different sums.",
+        "position": "If the position changed, the change is in force once signed in ƏMAS.",
+        "leave": "What is left is counted from this number.",
+        "hired": "Service and leave are counted from this day."
+      },
+      "short": {
+        "left": "Left, the contract is open",
+        "missing": "No contract in ƏMAS",
+        "who": "The same person?",
+        "pay": "The salary differs",
+        "position": "The position differs",
+        "leave": "The days of leave differ",
+        "hired": "The first working day differs"
+      },
+      "left": {
+        "us": "Yes, left",
+        "usThen": "Signing the end in ƏMAS goes on the list",
+        "emas": "No, still works"
+      },
+      "emasThen": {
+        "left": "Opening the card and taking them back goes on the list",
+        "pay": "The card takes this sum",
+        "position": "The card takes this position",
+        "leave": "Goes on the card, what is left is recounted",
+        "hired": "Correcting the day on the card goes on the list"
+      },
+      "missing": {
+        "usOver": "Not made yet",
+        "us": "A contract is needed",
+        "usThen": "Making it in ƏMAS goes on the list",
+        "outsideOver": "Another reason",
+        "outside": "Works without a labour contract",
+        "outsideThen": "Remembered, not asked again"
+      },
+      "who": {
+        "same": "The same person",
+        "sameThen": "In LeadDrive: {what}. The FİN goes on the card",
+        "other": "Another person",
+        "otherMain": "No, a namesake",
+        "otherThen": "Added as a new employee"
+      },
+      "pay": {
+        "from": "From which day?",
+        "fromHint": "The file does not say, and the payroll needs it."
+      }
+    },
+    "result": {
+      "title": "Check before writing",
+      "hint": "Two lists: what changes in LeadDrive and what you do yourself.",
+      "write": "Write to LeadDrive",
+      "left": "Unanswered: {count}. What has no answer is not changed.",
+      "answer": "Answer",
+      "stays": "Changes to cards can be taken back for 10 minutes. People added and hire dates stay.",
+      "here": "Changes in LeadDrive",
+      "hereEmpty": "Nothing changes.",
+      "there": "Do it yourself",
+      "thereEmpty": "Nothing to correct.",
+      "thereWaits": "The list gathers here as you answer.",
+      "law": "A contract, its change and its end are in force once signed in ƏMAS. LeadDrive does not do it for you.",
+      "fresh": "New employees: {count}",
+      "fills": "Blanks filled, cards: {count}",
+      "fillsHint": "FİN, SSN, birth date, contract — what the card lacks",
+      "outside": "Without a labour contract",
+      "pay": "Salary {was} → {now}, from {day}",
+      "position": "Position: {was} → {now}",
+      "leave": "Leave, days a year: {was} → {now}"
+    },
+    "writing": "Writing: {done} of {total}",
+    "done": {
+      "title": "Written",
+      "hint": "The cards are updated. Below is what is left for you.",
+      "here": "Changed in LeadDrive",
+      "undo": "Take back",
+      "undone": "Taken back",
+      "undoneHint": "Taken back: {restored}. Left, because changed since: {kept}. People added stay on the list.",
+      "missed": "Not written: {count}",
+      "excel": "The list in Excel",
+      "again": "The next comparison",
+      "againHint": "At the end of the month, before the payroll, take a new file: only what still differs is asked.",
+      "people": "Back to employees"
+    },
+    "why": {
+      "changed": "changed since the comparison, choose the file again",
+      "interrupted": "the connection broke, choose the same file again: nothing is written twice",
+      "other": "could not be written",
+      "MTM_ATTENDANCE_EMPLOYEE_PHONE_TAKEN": "somebody else signs in with this number",
+      "MTM_ATTENDANCE_EMPLOYEE_PHONE_INVALID": "the number is wrong, write it with the country code",
+      "MTM_ATTENDANCE_CHANGE_OPEN": "a change of salary waits for a signature",
+      "MTM_ATTENDANCE_CHANGE_INVALID": "the day is before the last change of salary",
+      "MTM_ATTENDANCE_EMPLOYEE_HISTORY_CHANGED": "the employment history changed",
+      "MTM_ATTENDANCE_DOSSIER_UNREADABLE": "the personal file does not open"
+    }
   },
   "personnelDocuments": {
     "pageTitle": "Documents",

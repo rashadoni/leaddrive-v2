@@ -146,11 +146,11 @@ export async function saveEmployeeDossier(actor: AttendanceReviewer, agentId: st
 }
 
 /**
- * A change that did not come from the card's form: a labour contract both have signed, or the answers of a questionnaire HR let
- * in. The rest of the file stays as it was; the journal names the sections and where they came from (`from`). In the caller's
+ * A change that did not come from the card's form: a labour contract both have signed, the answers of a questionnaire HR let
+ * in, or the contract as ƏMAS keeps it (emas-check-store.ts). The rest of the file stays as it was; the journal names the sections and where they came from (`from`). In the caller's
  * transaction. True — something changed.
  */
-export async function changeEmployeeDossier(tx: Prisma.TransactionClient, organizationId: string, agentId: string, by: string | null, from: "signed_contract" | "questionnaire", change: (dossier: EmployeeDossier) => EmployeeDossier): Promise<boolean> {
+export async function changeEmployeeDossier(tx: Prisma.TransactionClient, organizationId: string, agentId: string, by: string | null, from: "signed_contract" | "questionnaire" | "emas", change: (dossier: EmployeeDossier) => EmployeeDossier): Promise<boolean> {
   const kept = await keptFile(tx, organizationId, agentId), dossier = change(kept.dossier), sections = changedSections(kept.dossier, dossier)
   if (!sections.length) return false
   const data = { dossier: seal(organizationId, dossier), finBlindIndex: finIndex(organizationId, dossier.person.fin), updatedBy: by, birthday: birthdayOf(dossier.person.birthDate), birthdayRead: true }

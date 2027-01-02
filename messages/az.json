@@ -40817,6 +40817,7 @@
     "addEmployeeSubmit": "Əlavə et",
     "addEmployeeSaving": "Əlavə olunur…",
     "addEmployeeDone": "{name} əlavə olundu. Qoy LeadDrive Time tətbiqini açıb «Kodu WhatsApp-a göndər» düyməsini bassın — kod {phone} nömrəsinə gələcək, parolu əməkdaş özü təyin edəcək.",
+    "emasOpen": "ƏMAS-dan gətir",
     "importOpen": "Əməkdaşları yüklə",
     "importTitle": "Əməkdaşları yüklə",
     "importHint": "Əvvəlcə siyahını yoxlayıb nəyin dəyişəcəyini göstərəcəyik. Yalnız sizin düyməniz ilə yazılır.",
@@ -57887,6 +57888,210 @@
     "emptyCanCreate": "Bu sövdələşmə üzrə hələ kommersiya təklifi yoxdur — «Yeni təklif» basın, sövdələşmə artıq seçilmiş olacaq.",
     "validUntil": "{date} tarixinədək qüvvədədir",
     "noValidUntil": "müddət göstərilməyib"
+  },
+  "personnelEmas": {
+    "managersOnly": "Bu səhifə administrator və kadrlar üçündür.",
+    "back": "Əməkdaşlar",
+    "steps": {
+      "label": "Addımlar",
+      "file": "Fayl",
+      "compare": "Müqayisə",
+      "questions": "Suallar",
+      "result": "Yekun"
+    },
+    "file": {
+      "title": "Faylı ƏMAS-dan götürün",
+      "how1": "ƏMAS-a daxil olun və şirkətinizin hesabını seçin.",
+      "how2": "«Əmək müqaviləsi reyestri» → «Qüvvədə olan əmək müqavilələri».",
+      "how3": "Cədvəlin üstündəki yaşıl Excel düyməsini basın.",
+      "picture": "ƏMAS səhifəsində yaşıl Excel düyməsi",
+      "thisButton": "Bu düymə",
+      "open": "ƏMAS-ı aç",
+      "drop": "Faylı bura atın",
+      "or": "və ya kompüterdən seçin",
+      "choose": "Faylı seç",
+      "reading": "Oxunur…",
+      "takes": "Fayldan nə götürülür",
+      "take": {
+        "name": "Ad, FİN, SSN",
+        "birth": "Doğum tarixi",
+        "position": "Vəzifə və şöbə",
+        "pay": "Əmək haqqı",
+        "dates": "Müqavilə tarixləri",
+        "leave": "Məzuniyyət günləri"
+      },
+      "noPhone": "Telefon ƏMAS-da yoxdur: onu özünüz yazırsınız, indi və ya sonra.",
+      "safe": "Siz təsdiqləyənə qədər heç nə yazılmır. Fayl saxlanmır, ƏMAS-a heç nə göndərilmir.",
+      "last": "Son müqayisə: {date}, {name}"
+    },
+    "failed": {
+      "NOT_EMAS": "Bu, «Qüvvədə olan əmək müqavilələri» faylı deyil: FİN və ad sütunları tapılmadı. 2-ci addıma baxın.",
+      "EMPTY": "Faylda heç bir müqavilə oxunmadı.",
+      "TOO_MANY_ROWS": "Faylda 5000-dən çox müqavilə var.",
+      "tooLarge": "Fayl 8 MB-dan böyükdür.",
+      "notXlsx": "Yalnız .xlsx faylı oxunur. Faylı Excel-də açıb .xlsx kimi saxlayın.",
+      "readFailed": "Faylı yoxlamaq alınmadı. Yenidən cəhd edin.",
+      "undoFailed": "Geri qaytarmaq alınmadı: 10 dəqiqə keçib."
+    },
+    "compare": {
+      "read": "Fayl oxundu",
+      "allNew": "Faylda {count} nəfər var, hamısı yenidir",
+      "some": "{same} nəfər eynidir, {ask} nəfərə baxmaq lazımdır",
+      "allSame": "Hamısı eynidir: {same} nəfər",
+      "same": "Eynidir",
+      "sameHint": "Heç nə etmək lazım deyil",
+      "fills": "{count} nəfərin kartında boş yerlər dolacaq",
+      "fresh": "LeadDrive-da yoxdur",
+      "freshHint": "Aşağıda seçin və əlavə edin",
+      "ask": "Sual var",
+      "askHint": "Bir-bir soruşacağıq",
+      "toQuestions": "Suallara keç",
+      "toResult": "Yekuna keç",
+      "other": "Başqa fayl"
+    },
+    "notes": {
+      "partial": "Çox adamın müqaviləsi faylda yoxdur. Ola bilər ki, reyestrin yalnız bir səhifəsi yüklənib: ƏMAS-da cədvəlin üstündəki sayı artırıb faylı yenidən götürün.",
+      "payHidden": "Əmək haqları müqayisə edilmir: onları yalnız administrator görür.",
+      "absent": "Faylda bu sütunlar yoxdur, müqayisə edilmədi: {columns}.",
+      "unreadFin": "FİN-i olmayan və ya səhv yazılan sətirlər oxunmadı: {count}. Əcnəbiləri əl ilə əlavə edin.",
+      "unreadPay": "Oxunmayan əmək haqqı: {count}.",
+      "unreadDates": "Oxunmayan tarix: {count}.",
+      "doubled": "Bir nəfərin bir neçə müqaviləsi var: əsas iş yeri götürüldü. Artıq müqavilələr: {count}.",
+      "payWaiting": "Əmək haqqı dəyişikliyi imza gözləyir, müqayisə edilmədi: {count}."
+    },
+    "columns": {
+      "position": "vəzifə",
+      "payCents": "əmək haqqı",
+      "startedOn": "işə başlama tarixi",
+      "leaveDays": "məzuniyyət günləri"
+    },
+    "fresh": {
+      "title": "Yeni əməkdaşlar",
+      "hint": "Telefon indi vacib deyil. O, yalnız Time tətbiqinə girmək üçün lazımdır.",
+      "since": "{day}-dən",
+      "namesake": "Bu adda proqram istifadəçisi var. Eyni adamdırsa, onu əvvəl «Əməkdaşlar»da əlavə edin.",
+      "phone": "Telefon: {name}",
+      "more": "Daha {count}"
+    },
+    "ask": {
+      "none": "Sual yoxdur",
+      "of": "Sual {at} / {total}",
+      "all": "Bütün suallar",
+      "answered": "Cavablanıb",
+      "later": "Sonra baxaram",
+      "next": "Növbəti sual",
+      "forAll": "Qalan {count} belə suala da eyni cavabı ver",
+      "days": "{count} gün",
+      "inEmas": "ƏMAS-da",
+      "inUs": "LeadDrive-da",
+      "emasRight": "ƏMAS düzdür",
+      "usRight": "LeadDrive düzdür",
+      "usThen": "Kart dəyişmir. ƏMAS-da düzəltmək siyahıya düşür",
+      "title": {
+        "left": "{name}: işdən çıxıb?",
+        "missing": "{name}: müqavilə niyə ƏMAS-da yoxdur?",
+        "who": "{name}: eyni adamdır?",
+        "pay": "{name}: əmək haqqı nə qədərdir?",
+        "position": "{name}: hansı vəzifədədir?",
+        "leave": "{name}: ildə neçə gün məzuniyyəti var?",
+        "hired": "{name}: nə vaxtdan işləyir?"
+      },
+      "hint": {
+        "left": "LeadDrive-da {day} tarixində çıxıb, ƏMAS-da müqaviləsi hələ qüvvədədir. Xitam əmri ƏMAS-da imzalanmayıbsa, müqavilə davam edir.",
+        "missing": "LeadDrive-da işləyir ({day}), amma faylda yoxdur.",
+        "who": "Ad oxşardır, amma LeadDrive-da FİN yoxdur. ƏMAS-da: {what}.",
+        "pay": "İki yerdə iki məbləğ yazılıb.",
+        "position": "Vəzifə dəyişibsə, dəyişiklik ƏMAS-da imzalanandan sonra qüvvəyə minir.",
+        "leave": "Qalıq günlər bu rəqəmdən hesablanır.",
+        "hired": "Staj və məzuniyyət bu tarixdən hesablanır."
+      },
+      "short": {
+        "left": "Çıxıb, müqaviləsi açıqdır",
+        "missing": "ƏMAS-da müqaviləsi yoxdur",
+        "who": "Eyni adamdır?",
+        "pay": "Əmək haqqı fərqlidir",
+        "position": "Vəzifəsi fərqlidir",
+        "leave": "Məzuniyyət günləri fərqlidir",
+        "hired": "İşə başlama tarixi fərqlidir"
+      },
+      "left": {
+        "us": "Bəli, çıxıb",
+        "usThen": "ƏMAS-da xitam əmrini imzalamaq siyahıya düşür",
+        "emas": "Yox, işləyir"
+      },
+      "emasThen": {
+        "left": "Kartını açıb işə qaytarmaq siyahıya düşür",
+        "pay": "Kartda bu məbləğ yazılır",
+        "position": "Kartda bu vəzifə yazılır",
+        "leave": "Kartda yazılır, qalıq yenidən hesablanır",
+        "hired": "Tarixi kartda düzəltmək siyahıya düşür"
+      },
+      "missing": {
+        "usOver": "Hələ bağlanmayıb",
+        "us": "Müqavilə lazımdır",
+        "usThen": "ƏMAS-da müqavilə bağlamaq siyahıya düşür",
+        "outsideOver": "Başqa səbəb",
+        "outside": "Əmək müqaviləsi ilə işləmir",
+        "outsideThen": "Yadda saxlanır, bir də soruşulmur"
+      },
+      "who": {
+        "same": "Eyni adamdır",
+        "sameThen": "LeadDrive-da: {what}. FİN kartına yazılır",
+        "other": "Başqa adamdır",
+        "otherMain": "Yox, adaşıdır",
+        "otherThen": "Yeni əməkdaş kimi əlavə olunur"
+      },
+      "pay": {
+        "from": "Nə vaxtdan?",
+        "fromHint": "Faylda bu tarix yoxdur, maaş hesablanması üçün lazımdır."
+      }
+    },
+    "result": {
+      "title": "Yazmazdan əvvəl baxın",
+      "hint": "İki siyahı var: LeadDrive-da nə dəyişəcək və özünüz nə etməlisiniz.",
+      "write": "LeadDrive-a yaz",
+      "left": "{count} sual cavabsızdır. Cavabı olmayan dəyişmir.",
+      "answer": "Cavab ver",
+      "stays": "Səhv olsa, kartlardakı dəyişikliyi 10 dəqiqə ərzində geri qaytarmaq olur. Əlavə olunan əməkdaşlar və işə qəbul tarixləri qalır.",
+      "here": "LeadDrive-da dəyişəcək",
+      "hereEmpty": "Heç nə dəyişmir.",
+      "there": "Özünüz edin",
+      "thereEmpty": "Düzəltməyə heç nə yoxdur.",
+      "thereWaits": "Suallara cavab verdikcə siyahı burada yığılır.",
+      "law": "Müqavilə, onun dəyişməsi və xitamı ƏMAS-da imzalanandan sonra qüvvəyə minir. LeadDrive bunu sizin yerinizə etmir.",
+      "fresh": "Yeni əməkdaş: {count}",
+      "fills": "Boş yerlər dolur, kart: {count}",
+      "fillsHint": "FİN, SSN, doğum tarixi, müqavilə — kartda olmayan",
+      "outside": "Əmək müqaviləsi ilə deyil",
+      "pay": "Əmək haqqı {was} → {now}, {day}-dən",
+      "position": "Vəzifə: {was} → {now}",
+      "leave": "Məzuniyyət, ildə gün: {was} → {now}"
+    },
+    "writing": "Yazılır: {total}-dən {done}",
+    "done": {
+      "title": "Yazıldı",
+      "hint": "Kartlar yeniləndi. Özünüz etməli olduğunuz aşağıdadır.",
+      "here": "LeadDrive-da dəyişdi",
+      "undo": "Geri qaytar",
+      "undone": "Geri qaytarıldı",
+      "undoneHint": "Qaytarıldı: {restored}. Sonradan dəyişdiyi üçün qalanlar: {kept}. Əlavə olunan əməkdaşlar siyahıda qalır.",
+      "missed": "Yazılmadı: {count}",
+      "excel": "Siyahını Excel-ə çıxar",
+      "again": "Növbəti müqayisə",
+      "againHint": "Ayın sonunda, maaş hesablanmazdan əvvəl yeni faylı götürün: yalnız qalan fərqlər soruşulacaq.",
+      "people": "Əməkdaşlara qayıt"
+    },
+    "why": {
+      "changed": "yoxlamadan sonra dəyişib, faylı yenidən seçin",
+      "interrupted": "əlaqə kəsildi, eyni faylı yenidən seçin: yazılanlar təkrarlanmır",
+      "other": "yazmaq alınmadı",
+      "MTM_ATTENDANCE_EMPLOYEE_PHONE_TAKEN": "bu nömrə ilə artıq başqası daxil olur",
+      "MTM_ATTENDANCE_EMPLOYEE_PHONE_INVALID": "nömrə səhvdir, ölkə kodu ilə yazın",
+      "MTM_ATTENDANCE_CHANGE_OPEN": "əmək haqqı dəyişikliyi imza gözləyir",
+      "MTM_ATTENDANCE_CHANGE_INVALID": "tarix son maaş dəyişikliyindən əvvəldir",
+      "MTM_ATTENDANCE_EMPLOYEE_HISTORY_CHANGED": "əmək tarixçəsi dəyişib",
+      "MTM_ATTENDANCE_DOSSIER_UNREADABLE": "şəxsi iş açılmır"
+    }
   },
   "personnelDocuments": {
     "pageTitle": "Sənədlər",

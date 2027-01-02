@@ -40,7 +40,7 @@ export function hasRealEmail(email: string | null | undefined): email is string 
   return Boolean(email) && !email!.endsWith(`@${NO_EMAIL_DOMAIN}`)
 }
 
-export const AttendanceEmployeeCreateSchema = z.object({
+const CreateFields = z.object({
   name: z.string().trim().min(1).max(200),
   phone: z.string().transform(value => value.replace(/[\s\-()]/g, "")).pipe(z.string().regex(/^\+[1-9]\d{6,14}$/).refine(isWholePhoneNumber)),
   email: z.union([z.literal("").transform(() => null), z.string().trim().toLowerCase().max(320).email(), z.null()]).optional(),
@@ -53,12 +53,17 @@ export const AttendanceEmployeeCreateSchema = z.object({
   departmentId: z.string().trim().min(1).max(191).nullable().optional(),
   newDepartmentName: z.string().trim().min(1).max(120).optional(),
   hireDate: z.union([z.literal("").transform(() => null), z.string().refine(isDateKey), z.null()]).optional(),
-}).strict().refine(input => !(input.newTeamName && input.teamId) && !(input.newDepartmentName && input.departmentId), { path: ["teamId"] })
+}).strict()
+export const AttendanceEmployeeCreateSchema = CreateFields.refine(input => !(input.newTeamName && input.teamId) && !(input.newDepartmentName && input.departmentId), { path: ["teamId"] })
 
-export async function createAttendanceEmployee(actor: AttendanceReviewer, raw: unknown) {
-  const parsed = AttendanceEmployeeCreateSchema.safeParse(raw)
+/** ƏMAS knows no phone numbers (emas-check-store.ts): the person is on HR's list at once and gets into Time once HR write one on the card. */
+const WithoutPhoneSchema = CreateFields.omit({ phone: true })
+
+export async function createAttendanceEmployee(actor: AttendanceReviewer, raw: unknown, options: { withoutPhone?: boolean } = {}) {
+  const parsed = options.withoutPhone ? WithoutPhoneSchema.safeParse(raw) : AttendanceEmployeeCreateSchema.safeParse(raw)
   if (!parsed.success) throw new AttendanceRequestError(parsed.error.issues.some(issue => issue.path[0] === "phone") ? "MTM_ATTENDANCE_EMPLOYEE_PHONE_INVALID" : "MTM_ATTENDANCE_EMPLOYEE_INVALID", 400)
-  const { name, phone, password, position = null, teamId = null, newTeamName, departmentId = null, newDepartmentName, hireDate = null } = parsed.data
+  const phone = "phone" in parsed.data ? parsed.data.phone as string : null
+  const { name, password, position = null, teamId = null, newTeamName, departmentId = null, newDepartmentName, hireDate = null } = parsed.data
   const email = parsed.data.email ?? null
   if (password !== undefined && passwordPolicyError(password)) throw new AttendanceRequestError("MTM_ATTENDANCE_EMPLOYEE_PASSWORD_WEAK", 400)
   const organizationId = actor.organizationId
@@ -69,7 +74,7 @@ export async function createAttendanceEmployee(actor: AttendanceReviewer, raw: u
 
   const created = await prisma.$transaction(async tx => {
     const access = await attendanceEmployeeManager(tx, actor), timezone = access.timezone, scopeBefore = await ownFieldScope(tx, actor, access)
-    const owner = await findPhoneOwner(tx, organizationId, phone)
+    const owner = phone ? await findPhoneOwner(tx, organizationId, phone) : { kind: "none" as const }
     // The number is an existing CRM user's: they already have the automatic
     // card, so HR adds that person instead of being refused (owner, 2026-10-29:
     // «полностью отключи… пусть добавляется как сотрудник»). Their name, login

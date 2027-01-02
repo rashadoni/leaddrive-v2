@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as R
 import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useLocale, useTranslations } from "next-intl"
-import { IdCard, Search } from "lucide-react"
+import { FileDown, IdCard, Search } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { HomePill, type HomeTone } from "@/components/mtm/home-parts"
@@ -121,6 +121,7 @@ export function MtmAttendanceEmployees() {
   return <div className="space-y-5" data-testid="attendance-employees">
     <div className="flex flex-wrap items-start justify-between gap-4"><div><h1 className="text-2xl font-semibold tracking-tight">{t("employeesTitle")}</h1><p className="mt-2 max-w-prose text-sm text-muted-foreground">{t("employeesIntro")}</p></div>{!denied && <div className="flex flex-wrap items-start gap-2">
       <MtmAttendanceAddEmployee disabled={loading || !directory} teams={directory?.teams ?? []} departments={directory?.departments ?? []} onAdded={(name, phone) => { void load().then(() => setAdded({ name, phone })) }} onUnitRenamed={() => void load()} />
+      <Button asChild variant="outline" className="min-h-11 rounded-full border-orange-600/50"><Link href="/mtm/attendance/people/emas" prefetch={false} data-testid="attendance-emas-open"><FileDown className="mr-2 h-4 w-4" aria-hidden="true" />{p("emasOpen")}</Link></Button>
       <MtmAttendanceEmployeeImport disabled={loading || !directory} onLoaded={() => void load()} />
       <Button variant="outline" className="min-h-11 rounded-full" disabled={loading} onClick={() => void load()}>{t("employeesRefresh")}</Button></div>}</div>
     {added && <p role="status" className="max-w-prose rounded-xl border border-l-4 border-border border-l-emerald-500 bg-card text-foreground dark:border-l-emerald-500 p-4 text-sm" data-testid="attendance-employee-added">{p("addEmployeeDone", added)}</p>}

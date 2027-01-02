@@ -23,7 +23,7 @@ const PICTURES = {
   call: "hiring/call", talk: "hiring/talk", offer: "hiring/offer", no: "hiring/no", drive: "hiring/drive", insta: "hiring/insta", site: "hiring/site", qr: "hiring/qr",
   hire: "documents/hire", ok: "documents/signed", wa: "documents/whatsapp", wait: "documents/waiting", day: "documents/deadline", contract: "documents/contract", salary: "documents/salary", add: "documents/add", archive: "documents/archive", pdf: "documents/pdf", dept: "documents/instruction",
   // «Şəxsi işlər» (attendance-file-requests.tsx) speaks with the same drawings and the same tile.
-  idCard: "file/id-card", camera: "file/camera", sos: "file/emergency", family: "file/family", bank: "file/bank", military: "file/military", send: "file/send", check: "file/check", home: "kabinet/home", school: "kabinet/education", ask: "kabinet/ask",
+  idCard: "file/id-card", camera: "file/camera", sos: "file/emergency", family: "file/family", bank: "file/bank", military: "file/military", send: "file/send", check: "file/check", emasFile: "file/emas-file", compare: "file/compare", leaving: "documents/exit", change: "documents/change", leave: "documents/leave", home: "kabinet/home", school: "kabinet/education", ask: "kabinet/ask",
   team: "kabinet/colleagues", me: "kabinet/me", clock: "kabinet/clock", ad: "modules/marketing", sale: "modules/sales", store: "modules/warehouse", books: "modules/accounting", till: "modules/pos", work: "modules/hrm",
 } as const
 export type HiringPictureName = keyof typeof PICTURES
