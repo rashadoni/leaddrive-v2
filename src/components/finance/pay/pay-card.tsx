@@ -90,10 +90,10 @@ export function PayCardPage() {
   return (
     <div className="grid gap-4 @container" data-testid="pay-card">
       <div className="flex flex-wrap items-center gap-2">
-        <Button asChild variant="ghost" className="mr-auto h-11 !rounded-xl px-2 text-[15px]"><Link href="/finance/pay" data-testid="card-back"><ArrowLeft aria-hidden /><span className="max-[640px]:hidden">{t("title")}</span><span className="min-[641px]:hidden">{t("back")}</span></Link></Button>
+        <Button asChild variant="ghost" className="mr-auto h-11 !rounded-xl px-2 text-base"><Link href="/finance/pay" data-testid="card-back"><ArrowLeft aria-hidden /><span className="max-[640px]:hidden">{t("title")}</span><span className="min-[641px]:hidden">{t("back")}</span></Link></Button>
         <span className="max-[480px]:hidden"><HelpButton slug="finance-bills" variant="label" /></span>
-        {editable && row.kind !== "eqaime" && <Button asChild variant="outline" className="h-11 !rounded-xl text-[15px]"><Link href={`/finance/pay/new?of=${row.key}`} data-testid="card-edit"><Pencil aria-hidden />{t("edit")}</Link></Button>}
-        <MoreActions className="!flex-none" triggerClassName="min-h-11 whitespace-nowrap" items={more} />
+        {editable && row.kind !== "eqaime" && <Button asChild variant="outline" className="h-11 !rounded-xl text-base"><Link href={`/finance/pay/new?of=${row.key}`} data-testid="card-edit"><Pencil aria-hidden />{t("edit")}</Link></Button>}
+        <MoreActions className="!flex-none" triggerClassName="min-h-11 whitespace-nowrap text-base" items={more} />
       </div>
 
       <PayCardHero card={card} form={form} canWrite={canWrite} onForm={setForm} onDone={again} onConsent={(answer, reason) => press(() => consent(answer, reason), t(`consent.${answer === "yes" ? "given" : answer === "no" ? "refusedNow" : answer === "back" ? "back" : "reminded"}`))} onSend={() => press(() => move("send"), t("form.added"))} onRestore={() => press(() => move("restore"), t("card.restored"))} />
@@ -102,20 +102,24 @@ export function PayCardPage() {
 
       {card.purchase && bill && <OrderStrip purchase={card.purchase} billId={bill} currency={row.currency} canWrite={canWrite} open={!["paid", "off"].includes(row.group)} onDone={again} />}
 
-      <div className="grid items-start gap-4 @[900px]:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
-        <section aria-label={t("document.name")} className="grid justify-items-center gap-4 rounded-[22px] bg-[#dedad6] p-3 @container @[600px]:p-[18px] dark:bg-black/40">
+      <div className="grid gap-4 @[900px]:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+        {/* On a computer the facts fill the column under the document; on a phone they come after where to send the money. */}
+        <div className="contents @[900px]:grid @[900px]:min-w-0 @[900px]:grid-rows-[1fr_auto] @[900px]:gap-4">
+        <section aria-label={t("document.name")} className="grid content-start justify-items-center gap-4 rounded-[22px] bg-[#dedad6] p-3 @container @[600px]:p-4 dark:bg-black/40">
           {document ?? (
             <div className="grid min-h-[240px] w-full max-w-[680px] content-center justify-items-center gap-3 rounded-2xl bg-card p-6 text-center" data-testid="no-document">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/icons/documents/archive.svg" alt="" className="h-12 w-12" /><b className="text-[17px] font-semibold">{t("document.none")}</b>
+              <img src="/icons/documents/archive.svg" alt="" className="h-12 w-12" /><b className="text-xl font-semibold">{t("document.none")}</b>
               {bill && canWrite && <><p className="max-w-[44ch] text-sm text-muted-foreground">{t("document.noneText")}</p><Button variant="outline" className="h-11 !rounded-xl" data-testid="attach" onClick={() => picker.current?.click()}><Paperclip aria-hidden />{t("document.attach")}</Button></>}
             </div>
           )}
           {card.files.length > 1 && bill && <ul className="flex w-full max-w-[680px] flex-wrap gap-x-4 gap-y-1 px-1 text-sm">{card.files.slice(1).map((one) => <li key={one.id}><a className={LINK} href={`/api/finance/payables/${bill}/files/${one.id}`} target="_blank" rel="noreferrer">{one.name}</a></li>)}</ul>}
         </section>
-        <div className="grid min-w-0 gap-4">
+        <PayFacts card={card} />
+        </div>
+        <div className="flex min-w-0 flex-col gap-4 [&>*:last-child]:grow">
           {row.group !== "paid" && row.group !== "off" && (
-            <CardWidget testId="card-requisites" icon="/icons/accounting/bank.svg" title={t("requisites.title")} action={canWrite && row.party.companyId && !writing && (card.requisites.account || card.requisites.voen) ? <Button variant="outline" className="h-10 !rounded-xl" onClick={() => setWriting(true)}>{t("change")}</Button> : undefined}>
+            <CardWidget className="@[760px]:p-6" titleClassName="text-xl" testId="card-requisites" icon="/icons/accounting/bank.svg" title={t("requisites.title")} action={canWrite && row.party.companyId && !writing && (card.requisites.account || card.requisites.voen) ? <Button variant="outline" className="h-10 !rounded-xl" onClick={() => setWriting(true)}>{t("change")}</Button> : undefined}>
               {writing && row.party.companyId ? <RequisitesForm companyId={row.party.companyId} card={card.requisites} onClose={() => setWriting(false)} onSaved={() => { setWriting(false); void read() }} />
                 : <Requisites card={card.requisites} row={row} missing={<NoAccountYet companyId={row.party.companyId} payKey={row.key} onSaved={() => void read()} />} />}
             </CardWidget>
@@ -124,8 +128,7 @@ export function PayCardPage() {
         </div>
       </div>
       {bill ? <AdvisorRecordWidget entityType="bill" entityId={bill} /> : row.kind === "order" && <AdvisorRecordWidget entityType="payment_order" entityId={row.key.slice(6)} />}
-      <PayFacts card={card} />
-      {card.notes && <section className={cn(PANEL, "p-5")}><h2 className="mb-1 text-[17px] font-bold">{t("facts.notes")}</h2><p className="whitespace-pre-line [overflow-wrap:anywhere]">{card.notes}</p></section>}
+      {card.notes && <section className={cn(PANEL, "p-6")}><h2 className="mb-1 text-xl font-bold">{t("facts.notes")}</h2><p className="whitespace-pre-line [overflow-wrap:anywhere]">{card.notes}</p></section>}
       <PayHistory card={card} />
 
       <input ref={picker} type="file" hidden accept={BILL_FILE_ACCEPT} data-testid="attach-input" onChange={(event) => { const chosen = event.target.files?.[0]; if (chosen) void attach(chosen); event.target.value = "" }} />

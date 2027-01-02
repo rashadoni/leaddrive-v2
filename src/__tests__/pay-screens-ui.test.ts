@@ -129,6 +129,21 @@ const type = async (element: Element | null, value: string) => {
 const text = (element: Element | null | undefined) => (element?.textContent ?? "").replace(/\u00a0/g, " ")
 const payRow = (key: string) => document.querySelector<HTMLElement>(`[data-pay="${key}"]`)!
 
+/** Owner 2027-01-02, docs/mockups/agent-on-the-way-and-payment-card: four sizes of letters, where there were twelve. */
+describe("the card's letters", () => {
+  const SIZES = /(?<![\w-])text-(?:xs|sm|base|lg|xl|\dxl|\[[\d.]+(?:px|rem)\])(?![\w-])/gu
+  it("come in four sizes, however the payment stands, and the sum is the largest of them", async () => {
+    for (const of of [LATE, ASK, WEEK, PAID, NO]) {
+      place.id = of.key
+      answers[`GET /api/finance/pay/${of.key}`] = card(of)
+      await show(PayCardPage)
+      const sizes = new Set([...at("pay-card")!.querySelectorAll("[class]")].flatMap((one) => one.getAttribute("class")!.match(SIZES) ?? []))
+      expect([...sizes].filter((size) => !["text-sm", "text-base", "text-xl", "text-5xl"].includes(size)), of.key).toEqual([])
+      expect(at("card-rest")!.className, of.key).toContain("text-5xl")
+    }
+  })
+})
+
 describe("the list", () => {
   it("an administrator is told first what waits for their consent, and agrees to it at once", async () => {
     await show(PayBoard)

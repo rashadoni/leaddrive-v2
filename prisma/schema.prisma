@@ -7313,7 +7313,8 @@ model MtmAgent {
   email          String?
   phone          String?
   /// The number colleagues call at work (Personnel → Employees → card), shown in «Kabinetim» → «Əməkdaşlar».
-  /// Not the sign-in phone: that one is the person's own and is shown to nobody else.
+  /// Not the sign-in phone: that one is the person's own, and colleagues never see it. A customer the agent is driving
+  /// to sees it on «agent is on the way» when there is no work phone (owner, 2027-01-02).
   workPhone      String?        @db.VarChar(40)
   externalCode   String?
   passwordHash   String? // for mobile app login

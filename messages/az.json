@@ -22643,7 +22643,10 @@
   },
   "mtmLocationShareLink": {
     "onTheWayTitle": "Nümayəndəniz sizə tərəf yoldadır",
-    "arrivesAt": "Təxminən {time} çatacaq · {minutes} dəq sonra",
+    "arrivesAt": "Təxminən {time} çatacaq",
+    "minuteWord": "{count, plural, one {dəqiqə} other {dəqiqə}}",
+    "hourWord": "{count, plural, one {saat} other {saat}}",
+    "call": "Zəng et",
     "arrived": {
       "title": "Nümayəndə gəlib",
       "hint": "{name} artıq sizin yanınızdadır. Link daha yeri göstərmir."
@@ -22662,7 +22665,6 @@
     "expiresAtEndOfDay": "Link günün sonuna qədər işləyir",
     "timezoneNote": "Vaxt təşkilatın vaxtı ilə göstərilir ({timezone})",
     "scopeNote": "Yalnız hazırkı nöqtə göstərilir — hərəkət tarixçəsi və marşrut göstərilmir.",
-    "autoRefresh": "Səhifə özü yenilənir.",
     "refresh": "Yenilə",
     "refreshing": "Yenilənir…",
     "unavailable": {
@@ -23212,7 +23214,7 @@
     "hintWorkdayAutoCloseHour": "Şirkətin vaxtı ilə.",
     "hintLocationShareLinks": "Taksi kimi: rəhbər xəritədə agentin kartından link göndərir, açan şəxs sistemə daxil olmadan agentin indi harada olduğunu görür. Yalnız iş günü ərzində, tarixçə və marşrut olmadan. Agentə bildiriş getmir. Söndürsəniz, verilmiş bütün linklər həmişəlik işləməyəcək.",
     "lblCustomerEtaLinks": "Müştəriyə — «agent sizə tərəf yoldadır»",
-    "hintCustomerEtaLinks": "Agent günün marşrutu üzrə növbəti müştəriyə yola düşəndə bot həmin müştəriyə link göndərir: agent indi haradadır və təxminən nə vaxt çatacaq. Agent müştəridə qeydiyyatdan keçəndən sonra link yeri göstərmir. Vizitin kontaktının telefonuna, yoxdursa müştərinin telefonuna gedir; bir vizitə bir mesaj. Söndürsəniz, göndərilmiş bütün linklər işləməyəcək. WhatsApp ilə Meta-nın təsdiqlədiyi «mtm_agent_on_the_way» şablonu gedir (şirkət, agent, vaxt, link).",
+    "hintCustomerEtaLinks": "Agent günün marşrutu üzrə növbəti müştəriyə yola düşəndə bot həmin müştəriyə link göndərir: agent indi haradadır və təxminən nə vaxt çatacaq. Müştəri həmin səhifədən agentə zəng edə bilər: iş telefonu, yoxdursa agentin kartındakı nömrə görünür. Agent müştəridə qeydiyyatdan keçəndən sonra link yeri göstərmir. Vizitin kontaktının telefonuna, yoxdursa müştərinin telefonuna gedir; bir vizitə bir mesaj. Söndürsəniz, göndərilmiş bütün linklər işləməyəcək. WhatsApp ilə Meta-nın təsdiqlədiyi «mtm_agent_on_the_way» şablonu gedir (şirkət, agent, vaxt, link).",
     "lblCustomerEtaLinkChannel": "Necə göndərilsin",
     "optChannelSms": "SMS",
     "optChannelWhatsapp": "WhatsApp",

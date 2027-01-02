@@ -22647,7 +22647,10 @@
   },
   "mtmLocationShareLink": {
     "onTheWayTitle": "Your representative is on the way",
-    "arrivesAt": "Arrives around {time} · in about {minutes} min",
+    "arrivesAt": "Arrives around {time}",
+    "minuteWord": "{count, plural, one {minute} other {minutes}}",
+    "hourWord": "{count, plural, one {hour} other {hours}}",
+    "call": "Call",
     "arrived": {
       "title": "Your representative has arrived",
       "hint": "{name} is with you now. The link no longer shows a location."
@@ -22666,7 +22669,6 @@
     "expiresAtEndOfDay": "The link works until the end of the day",
     "timezoneNote": "Times are shown in the organization's time ({timezone})",
     "scopeNote": "Only the current point is shown — no movement history and no route.",
-    "autoRefresh": "The page refreshes by itself.",
     "refresh": "Refresh",
     "refreshing": "Refreshing…",
     "unavailable": {
@@ -23216,7 +23218,7 @@
     "hintWorkdayAutoCloseHour": "In the company's time.",
     "hintLocationShareLinks": "Like a taxi app: a manager sends a link from the agent's card on the map, and the person sees where the agent is now, without signing in. Only during the workday, with no history and no route. The agent is not notified. If you switch it off, every link handed out stops working for good.",
     "lblCustomerEtaLinks": "Customer gets “Agent is on the way”",
-    "hintCustomerEtaLinks": "When an agent sets off to the next customer on today's route, the bot sends that customer a link: where the agent is now and about when they arrive. Once the agent checks in at the customer, the link stops showing a location. Sent to the phone of the visit's contact, otherwise the customer's phone; one message per visit. If you switch it off, every link sent stops working. WhatsApp sends the Meta-approved “mtm_agent_on_the_way” template (company, agent, time, link).",
+    "hintCustomerEtaLinks": "When an agent sets off to the next customer on today's route, the bot sends that customer a link: where the agent is now and about when they arrive. From that page the customer can call the agent: the work phone is shown, or the number on the agent's card when there is none. Once the agent checks in at the customer, the link stops showing a location. Sent to the phone of the visit's contact, otherwise the customer's phone; one message per visit. If you switch it off, every link sent stops working. WhatsApp sends the Meta-approved “mtm_agent_on_the_way” template (company, agent, time, link).",
     "lblCustomerEtaLinkChannel": "How to send",
     "optChannelSms": "SMS",
     "optChannelWhatsapp": "WhatsApp",

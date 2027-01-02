@@ -5,6 +5,7 @@ import { hashOneTimeToken } from "@/lib/one-time-token"
 import { checkRateLimit } from "@/lib/rate-limit"
 import { clientIp } from "@/lib/request-ip"
 import { getMtmSettings } from "@/lib/mtm-settings"
+import { dialOf } from "@/lib/phone-dial"
 import { isTenantCapabilityEnabled } from "@/lib/tenant-capabilities"
 import { isLocationShareLinkAlive, isLocationShareLinkToken, locationShareLinkAliveWhere } from "@/lib/mtm/location-share-link"
 import { readLocationShareLinkPosition } from "@/lib/mtm/location-share-link-position"
@@ -50,6 +51,12 @@ function slowDown() {
     { success: false, state: "RATE_LIMITED", retryAfterSeconds: RETRY_AFTER_SECONDS },
     { status: 429, headers: { ...ANSWER_HEADERS, "Retry-After": String(RETRY_AFTER_SECONDS) } },
   )
+}
+
+/** The number a customer calls the agent on: the work one, else the one on the agent's card. No number — no key. */
+function callOf(agent: { workPhone?: string | null; phone?: string | null }): { phone?: string } {
+  const number = dialOf(agent.workPhone ?? "") ?? dialOf(agent.phone ?? "")
+  return number ? { phone: number } : {}
 }
 
 /**
@@ -175,6 +182,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ toke
         where: { id: link.agentId, organizationId, status: "ACTIVE", fieldDeletedAt: null },
         select: {
           name: true,
+          // Read for the bot's link alone: a manager's link never learns a number.
+          ...(forCustomer ? { workPhone: true, phone: true } : {}),
           organization: { select: { name: true, isActive: true, plan: true, addons: true, features: true, modules: true } },
         },
       })
@@ -245,8 +254,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ toke
             generatedAt: now,
             timezone,
             // Only on a link the bot sent a customer: where he is coming to
-            // (the customer's own pin) and about when.
-            ...(trip?.state === "ON_THE_WAY" ? { trip: { destination: trip.destination, arrivesAt: trip.arrivesAt } } : {}),
+            // (the customer's own pin), about when, and the number to call him
+            // on — only while he is on the way (owner, 2027-01-02).
+            ...(trip?.state === "ON_THE_WAY" ? { trip: { destination: trip.destination, arrivesAt: trip.arrivesAt, ...callOf(agent) } } : {}),
           },
         },
         { headers: ANSWER_HEADERS },

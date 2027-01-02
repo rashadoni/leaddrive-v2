@@ -87,10 +87,10 @@ export function Requisites({ card, row, missing }: { card: PayRequisites | null;
     <div data-testid="requisites">
       <ul className="grid divide-y">
         {lines.filter((line): line is [string, string] => !!line[1]).map(([label, value]) => (
-          <li key={label} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 py-1.5">
-            <span className="text-[13px] leading-snug text-muted-foreground">{label}</span>
-            <button type="button" onClick={() => void copyText(value, words)} aria-label={`${t("copy")}: ${label}`} className="row-span-2 inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2 text-[14px] font-semibold text-orange-800 underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-orange-300"><Copy className="h-4 w-4" aria-hidden />{t("copy")}</button>
-            <b className="text-[15px] font-semibold leading-snug [overflow-wrap:anywhere]">{value}</b>
+          <li key={label} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 py-2">
+            <span className="text-sm leading-snug text-muted-foreground">{label}</span>
+            <button type="button" onClick={() => void copyText(value, words)} aria-label={`${t("copy")}: ${label}`} className="row-span-2 inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-orange-800 underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-orange-300"><Copy className="h-4 w-4" aria-hidden />{t("copy")}</button>
+            <b className="text-base font-semibold leading-snug [overflow-wrap:anywhere]">{value}</b>
           </li>
         ))}
       </ul>

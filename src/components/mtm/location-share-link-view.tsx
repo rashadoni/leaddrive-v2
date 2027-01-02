@@ -3,8 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import dynamic from "next/dynamic"
 import { useLocale, useTranslations } from "next-intl"
+import { Check, MapPinOff, Phone } from "lucide-react"
+import { formatSignerPhone } from "@/lib/esign/signer-contact"
 import { formatTime } from "@/lib/format-date"
 import { getOffsetMinutes, timezoneOffsetLabel } from "@/lib/timezone"
+import { dialOf } from "@/lib/phone-dial"
 import {
   LOCATION_SHARE_LINK_MAX_AGE_SECONDS,
   isLocationShareLinkEndOfDay,
@@ -65,6 +68,11 @@ const stamp = (): Stamp => ({ mono: performance.now(), wall: Date.now() })
  */
 const elapsedSince = (taken: Stamp): number => Math.max(0, performance.now() - taken.mono, Date.now() - taken.wall)
 
+/** How much of the map the panel hides, in pixels from that edge. */
+interface MapCover { left: number; bottom: number }
+const NOT_COVERED: MapCover = { left: 0, bottom: 0 }
+const COVER_STEP_PX = 40
+
 /** What the page shows of an answer — each field read by name, nothing carried along. */
 interface Shown {
   name: string
@@ -81,7 +89,12 @@ interface Shown {
    * pin and about when he arrives — or that he has arrived. Null on a link a
    * manager made.
    */
-  trip: { destination: { latitude: number; longitude: number } | null; arrivesAtMs: number | null } | null
+  trip: {
+    destination: { latitude: number; longitude: number } | null
+    arrivesAtMs: number | null
+    /** What to dial to reach him; null when the organization wrote no number. */
+    phone: string | null
+  } | null
   arrived: boolean
 }
 
@@ -133,11 +146,12 @@ function readAnswer(body: unknown): Shown | null {
 /** The trip of a customer's link, each field read by name; a pin that cannot be drawn is no pin. */
 function readTrip(value: unknown): Shown["trip"] {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null
-  const { destination, arrivesAt } = value as Record<string, unknown>
+  const { destination, arrivesAt, phone } = value as Record<string, unknown>
   const pin = destination && typeof destination === "object" && !Array.isArray(destination) ? destination as Record<string, unknown> : null
   return {
     destination: pin && within(pin.latitude, 90) && within(pin.longitude, 180) ? { latitude: pin.latitude, longitude: pin.longitude } : null,
     arrivesAtMs: moment(arrivesAt),
+    phone: typeof phone === "string" ? dialOf(phone) : null,
   }
 }
 
@@ -380,6 +394,27 @@ export function LocationShareLinkView({ token }: { token: string }) {
   const arrivesAtMs = position && snapshot?.trip?.arrivesAtMs != null && now != null && snapshot.trip.arrivesAtMs > now
     ? snapshot.trip.arrivesAtMs
     : null
+  const panelRef = useRef<HTMLElement>(null)
+  const [covered, setCovered] = useState<MapCover>(NOT_COVERED)
+  const shown = state === "available"
+  // The map is told how much of it the panel hides, so that nobody is driven under it. A line more or less
+  // on the panel does not count: it would pull the map back from where the visitor had dragged it.
+  useEffect(() => {
+    const panel = panelRef.current
+    if (!shown || !panel) return
+    const measure = () => {
+      const beside = window.matchMedia?.("(min-width: 768px)").matches ?? false
+      const next = beside ? { left: panel.offsetWidth + 24, bottom: 0 } : { left: 0, bottom: panel.offsetHeight }
+      setCovered((held) => (Math.abs(held.left - next.left) + Math.abs(held.bottom - next.bottom) > COVER_STEP_PX ? next : held))
+    }
+    measure()
+    if (typeof ResizeObserver === "undefined") return
+    const observer = new ResizeObserver(measure)
+    observer.observe(panel)
+    window.addEventListener("resize", measure)
+    return () => { observer.disconnect(); window.removeEventListener("resize", measure) }
+  }, [shown])
+
   const said = notice === "rateLimited" ? t("rateLimited") : notice === "connectionLost" ? t("connectionLost") : null
   const refresh = (
     <button
@@ -392,11 +427,39 @@ export function LocationShareLinkView({ token }: { token: string }) {
       // Asked to wait a minute: the button comes back with the next answer.
       disabled={asking || notice === "rateLimited"}
       data-testid="location-share-link-refresh"
-      className="inline-flex min-h-11 items-center rounded-lg border border-zinc-300 bg-background px-4 text-sm font-semibold text-foreground hover:bg-muted disabled:opacity-60"
+      className="inline-flex min-h-11 shrink-0 items-center rounded-xl border border-zinc-300 bg-card px-4 text-base font-bold text-foreground hover:bg-muted disabled:opacity-60"
     >
       {asking ? t("refreshing") : t("refresh")}
     </button>
   )
+
+  const problem = said ? <p role="status" className="text-sm text-amber-700" data-testid="location-share-link-notice">{said}</p> : null
+  const who = snapshot ? (
+    <div className="flex items-center gap-4 text-left">
+      <span aria-hidden className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-[#15803d] font-bold text-white">{lettersOf(snapshot.name)}</span>
+      <div className="min-w-0">
+        <p className="break-words font-bold" data-testid="location-share-link-name">{snapshot.name}</p>
+        {snapshot.organizationName ? (
+          <p className="break-words text-sm text-muted-foreground" data-testid="location-share-link-organization">
+            {t("organization", { organization: snapshot.organizationName })}
+          </p>
+        ) : null}
+      </div>
+    </div>
+  ) : null
+  const until = snapshot ? (
+    <>
+      <p data-testid="location-share-link-expires">
+        {/* Every link ends with the organization's day at the latest; as a clock that moment reads «до 00:00». */}
+        {isLocationShareLinkEndOfDay(new Date(snapshot.expiresAtMs), snapshot.timezone)
+          ? t("expiresAtEndOfDay")
+          : t("expiresAt", { time: clock(snapshot.expiresAtMs) })}
+      </p>
+      {anotherClock && now != null ? (
+        <p data-testid="location-share-link-timezone">{t("timezoneNote", { timezone: timezoneOffsetLabel(snapshot.timezone, new Date(now)) })}</p>
+      ) : null}
+    </>
+  ) : null
 
   return (
     <main data-testid="location-share-link" data-state={state} className="flex min-h-dvh flex-col bg-background text-foreground">
@@ -418,77 +481,93 @@ export function LocationShareLinkView({ token }: { token: string }) {
           )}
         </section>
       ) : snapshot.arrived ? (
-        <section className="m-auto w-full max-w-md px-4 py-10 text-center" data-testid="location-share-link-arrived">
-          <h1 className="text-xl font-semibold">{t("arrived.title")}</h1>
-          <p className="mt-2 text-sm text-muted-foreground">{t("arrived.hint", { name: snapshot.name })}</p>
+        <section className="m-auto grid w-full max-w-md justify-items-center gap-4 px-6 py-10 text-center" data-testid="location-share-link-arrived">
+          <span aria-hidden className="grid h-20 w-20 place-items-center rounded-full bg-[#15803d] text-white"><Check className="h-10 w-10" /></span>
+          <h1 className="text-xl font-bold">{t("arrived.title")}</h1>
+          <p>{t("arrived.hint", { name: snapshot.name })}</p>
+        </section>
+      ) : !position ? (
+        <section className="m-auto grid w-full max-w-md justify-items-center gap-4 px-6 py-10 text-center">
+          <span aria-hidden className="grid h-20 w-20 place-items-center rounded-full bg-muted text-muted-foreground"><MapPinOff className="h-10 w-10" /></span>
+          <div className="grid gap-4" data-testid="location-share-link-unavailable">
+            <h1 className="text-xl font-bold">{t("unavailable.title")}</h1>
+            <p>{t("unavailable.hint")}</p>
+          </div>
+          {who}
+          <div className="grid justify-items-center gap-3 text-sm text-muted-foreground">{until}{refresh}{problem}</div>
         </section>
       ) : (
-        <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col sm:px-4 sm:py-4">
-          <header className="px-4 pb-3 pt-4 sm:px-0 sm:pt-0">
-            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{snapshot.trip ? t("onTheWayTitle") : t("pageTitle")}</p>
-            <h1 className="mt-1 break-words text-xl font-semibold" data-testid="location-share-link-name">{snapshot.name}</h1>
-            {snapshot.organizationName ? (
-              <p className="mt-0.5 break-words text-sm text-muted-foreground" data-testid="location-share-link-organization">
-                {t("organization", { organization: snapshot.organizationName })}
-              </p>
-            ) : null}
-            {arrivesAtMs != null && now != null ? (
-              <p className="mt-2 text-lg font-semibold" data-testid="location-share-link-eta">
-                {t("arrivesAt", { time: clock(arrivesAtMs), minutes: Math.max(1, Math.round((arrivesAtMs - now) / 60_000)) })}
-              </p>
-            ) : null}
-            {position && age ? (
-              <p className="mt-2 text-sm font-medium" data-testid="location-share-link-recorded">
-                {t("recordedAt", {
-                  time: clock(position.recordedAtMs),
-                  ago: age.unit === "justNow" ? t("ago.justNow") : t(`ago.${age.unit}`, { count: age.count }),
-                })}
-              </p>
-            ) : null}
-          </header>
-          {position ? (
-            // The map fills the width of a phone, edge to edge, and whatever height the screen has left.
-            <section
-              aria-label={t("mapLabel")}
-              data-testid="location-share-link-map"
-              className="relative isolate min-h-[280px] flex-1 overflow-hidden border-y border-zinc-200 bg-muted sm:rounded-lg sm:border"
-            >
-              <LocationShareLinkMap
-                latitude={position.latitude}
-                longitude={position.longitude}
-                name={snapshot.name}
-                recentreKey={pressed}
-                {...(snapshot.trip ? { destination: snapshot.trip.destination } : {})}
-              />
-            </section>
-          ) : (
-            <section className="mx-4 rounded-lg border border-zinc-200 bg-muted/40 p-4 sm:mx-0" data-testid="location-share-link-unavailable">
-              <h2 className="text-base font-semibold">{t("unavailable.title")}</h2>
-              <p className="mt-1 text-sm text-muted-foreground">{t("unavailable.hint")}</p>
-            </section>
-          )}
+        // The map is the page; what is said about it lies on one plain panel — at a phone's foot, in a computer's corner.
+        <div className="relative isolate min-h-[560px] flex-1 overflow-hidden">
+          <section aria-label={t("mapLabel")} data-testid="location-share-link-map" className="absolute inset-0 isolate bg-muted">
+            <LocationShareLinkMap
+              latitude={position.latitude}
+              longitude={position.longitude}
+              name={snapshot.name}
+              recentreKey={pressed}
+              covered={covered}
+              {...(snapshot.trip ? { destination: snapshot.trip.destination } : {})}
+            />
+          </section>
           {/* On a phone the last line clears the bar a finger swipes home with. */}
-          <footer className="space-y-1 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 sm:px-0 sm:pb-0">
-            <p className="text-sm font-medium" data-testid="location-share-link-expires">
-              {/* Every link ends with the organization's day at the latest; as a clock that moment reads «до 00:00». */}
-              {isLocationShareLinkEndOfDay(new Date(snapshot.expiresAtMs), snapshot.timezone)
-                ? t("expiresAtEndOfDay")
-                : t("expiresAt", { time: clock(snapshot.expiresAtMs) })}
-            </p>
-            {anotherClock && now != null ? (
-              <p className="text-xs text-muted-foreground" data-testid="location-share-link-timezone">
-                {t("timezoneNote", { timezone: timezoneOffsetLabel(snapshot.timezone, new Date(now)) })}
-              </p>
-            ) : null}
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pt-2">
-              {refresh}
-              {/* Without a position the words above have already said that the page checks by itself. */}
-              {position ? <span className="text-xs text-muted-foreground">{t("autoRefresh")}</span> : null}
+          <section
+            ref={panelRef}
+            data-testid="location-share-link-panel"
+            className="absolute inset-x-0 bottom-0 z-10 grid gap-4 rounded-t-3xl bg-card px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-6 shadow-[0_-8px_32px_rgb(43_33_27/0.18)] md:inset-x-auto md:bottom-6 md:left-6 md:w-[360px] md:rounded-3xl md:p-6"
+          >
+            <div>
+              <h1 className="text-sm text-muted-foreground">{snapshot.trip ? t("onTheWayTitle") : t("pageTitle")}</h1>
+              {arrivesAtMs != null && now != null ? (
+                <div data-testid="location-share-link-eta">
+                  <p className="my-2 flex flex-wrap items-baseline gap-x-2 font-extrabold tabular-nums">
+                    {waitOf(Math.max(1, Math.round((arrivesAtMs - now) / 60_000))).map((part) => (
+                      <span key={part.unit} className="whitespace-nowrap text-[56px] leading-none tracking-[-0.04em]">
+                        {part.count} <small className="text-xl tracking-normal">{part.unit === "hours" ? t("hourWord", { count: part.count }) : t("minuteWord", { count: part.count })}</small>
+                      </span>
+                    ))}
+                  </p>
+                  <p>{t("arrivesAt", { time: clock(arrivesAtMs) })}</p>
+                </div>
+              ) : null}
             </div>
-            {said ? <p role="status" className="pt-1 text-sm text-amber-700" data-testid="location-share-link-notice">{said}</p> : null}
-          </footer>
+            <div className={arrivesAtMs != null ? "border-t pt-4" : undefined}>{who}</div>
+            {snapshot.trip?.phone ? (
+              <a
+                href={`tel:${snapshot.trip.phone}`}
+                data-testid="location-share-link-call"
+                className="flex min-h-12 flex-wrap items-center justify-center gap-x-2 rounded-2xl bg-[#c2410c] px-4 py-2 font-bold text-white hover:bg-[#9a3412] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              >
+                <Phone className="h-5 w-5" aria-hidden />
+                {t("call")}
+                <span className="whitespace-nowrap font-medium tabular-nums">{formatSignerPhone(snapshot.trip.phone)}</span>
+              </a>
+            ) : null}
+            <footer className="flex items-center justify-between gap-3 text-sm text-muted-foreground">
+              <div className="min-w-0">
+                {age ? (
+                  <p data-testid="location-share-link-recorded">
+                    {t("recordedAt", {
+                      time: clock(position.recordedAtMs),
+                      ago: age.unit === "justNow" ? t("ago.justNow") : t(`ago.${age.unit}`, { count: age.count }),
+                    })}
+                  </p>
+                ) : null}
+                {until}
+              </div>
+              {refresh}
+            </footer>
+            {problem}
+          </section>
         </div>
       )}
     </main>
   )
 }
+
+/** «12 минут», «1 час 20 минут»: how long there is to wait, in the parts it is read in. */
+function waitOf(minutes: number): { unit: "hours" | "minutes"; count: number }[] {
+  const parts = [{ unit: "hours" as const, count: Math.floor(minutes / 60) }, { unit: "minutes" as const, count: minutes % 60 }]
+  return parts.filter((part) => part.count > 0)
+}
+
+const lettersOf = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => [...part][0]).join("").toLocaleUpperCase("az")

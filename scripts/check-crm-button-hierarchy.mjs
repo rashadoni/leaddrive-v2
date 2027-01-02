@@ -22,6 +22,8 @@ const publicSurfaces = [
   'src/components/procurement/supplier/kit.tsx',
   'src/components/procurement/supplier/tender-parts.tsx',
   'src/components/invoices/public/',
+  // The page a customer opens by a link, with no account: «agent is on the way».
+  'src/components/mtm/location-share-link-view.tsx',
   'src/components/ui/shimmer-button.tsx',
 ];
 const basePrimary = /(?:["`\s])bg-primary(?=[\s"`])/;
