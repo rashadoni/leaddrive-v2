@@ -10,6 +10,9 @@
  *   { "host": "voice.example", "port": 8444, "certSha256": "<64 hex>",
  *     "secret": "<32+ characters>", "phones": ["+994…"] }
  *
+ * `"phones": "all"` (owner, 2027-01-02: «включи для всех», «мы переезжаем») sends every call of the order line there,
+ * the hidden numbers too; a list again, or no file, and the next call is as it was.
+ *
  * No file, a file of another shape, a caller not listed, any failure: nothing
  * is added to the session and the call runs on Google exactly as before. The
  * station falls back to Google by itself when the service does not answer.
@@ -31,7 +34,7 @@ export const LIVE_CHAIN_FILE = "zeytun-live-chain.json"
 export const LIVE_CHAIN_PASS_MS = 20 * 60_000
 
 export type StationLiveChain = { host: string; port: number; certSha256: string; pass: string }
-export type LiveChainConfig = { host: string; port: number; certSha256: string; secret: string; phones: string[] }
+export type LiveChainConfig = { host: string; port: number; certSha256: string; secret: string; phones: string[] | "all" }
 
 const HOST = /^(?=.{1,253}$)[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/
 const PHONE = /^\+[1-9]\d{7,14}$/
@@ -44,6 +47,7 @@ export function parseLiveChain(raw: unknown): LiveChainConfig | null {
   if (typeof port !== "number" || !Number.isInteger(port) || port < 1024 || port > 65535) return null
   if (typeof certSha256 !== "string" || !/^[0-9a-f]{64}$/.test(certSha256)) return null
   if (typeof secret !== "string" || secret.length < 32 || secret.length > 256) return null
+  if (phones === "all") return { host, port, certSha256, secret, phones }
   if (!Array.isArray(phones) || phones.length > PHONES_MAX || !phones.every((phone) => typeof phone === "string" && PHONE.test(phone))) return null
   return { host, port, certSha256, secret, phones: phones as string[] }
 }
@@ -84,8 +88,10 @@ export function createStationLiveChain(dependencies: LiveChainDependencies = def
     try {
       const config = parseLiveChain(await dependencies.config())
       if (!config?.phones.length) return null
-      const caller = await dependencies.callerOf(callId)
-      if (!caller || !config.phones.includes(caller)) return null
+      if (config.phones !== "all") {
+        const caller = await dependencies.callerOf(callId)
+        if (!caller || !config.phones.includes(caller)) return null
+      }
       return { host: config.host, port: config.port, certSha256: config.certSha256, pass: liveChainPass(config.secret, callId, dependencies.now()) }
     } catch {
       return null
