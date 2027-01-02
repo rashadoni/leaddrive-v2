@@ -8,12 +8,15 @@
  * call's own routing fields. Everything after it runs in that organization's
  * tenant scope.
  */
+import { DEMO_AUDIT_VIA } from "@/lib/voice-agent/line-or-demo-call"
 import type { Prisma } from "@prisma/client"
 
 import { BOOKING_MODULE_ID, hasModule, moduleRecordFromOrgFields } from "@/lib/modules"
 import { prisma } from "@/lib/prisma"
 import { runWithRlsBypass, runWithTenant } from "@/lib/rls-context"
 import { orgContext } from "@/lib/booking/book"
+
+import { agentOnLiveChain } from "@/lib/voice-agent/station-live-chain"
 
 import { loadPhoneServices, runBookingTool } from "./booking-tools"
 import { createPhoneAgentHandler, type PhoneAgentCall, type PhoneAgentDependencies } from "./handler"
@@ -56,8 +59,10 @@ export function createPhoneAgentHost(options: {
       return { id: row.id, organizationId: row.organizationId, channelConfigId, providerCallId: callId,
         direction: row.direction, callMode: row.callMode, status: row.status, wasAnswered: row.wasAnswered,
         endedAt: row.endedAt ? row.endedAt.toISOString() : null, fromNumber: row.fromNumber || null,
-        marker: audit[PHONE_AGENT_MARKER], settings } satisfies PhoneAgentCall
+        marker: audit[PHONE_AGENT_MARKER], demo: audit.via === DEMO_AUDIT_VIA, settings } satisfies PhoneAgentCall
     },
+
+    ownService: (organizationId) => agentOnLiveChain(organizationId),
 
     async heldByLine(call) {
       try {
@@ -99,7 +104,7 @@ export function createPhoneAgentHost(options: {
           UPDATE call_logs SET "consentAudit" = coalesce("consentAudit", '{}'::jsonb) ||
             jsonb_build_object(${PHONE_AGENT_MARKER}::text, ${value}::jsonb)
           WHERE id=${call.id} AND "organizationId"=${call.organizationId} AND "channelConfigId"=${call.channelConfigId}
-            AND provider='asterisk' AND "providerCallId"=${call.providerCallId} AND direction='inbound'
+            AND provider='asterisk' AND "providerCallId"=${call.providerCallId} AND direction=${call.direction}
             AND "callMode"='ai' AND status='in-progress' AND "wasAnswered"=true AND "endedAt" IS NULL
             AND ("consentAudit" IS NULL OR jsonb_typeof("consentAudit")='object')
           RETURNING id

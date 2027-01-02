@@ -30,10 +30,11 @@ import { timingSafeEqual } from "node:crypto"
 import { z } from "zod"
 
 import { readJsonRequestWithinLimit } from "@/lib/request-body-limit"
-import { readInboundAnswerPolicy } from "@/lib/voip/inbound-answer"
+import { readInboundAnswerPolicy, readOutboundGreeting } from "@/lib/voip/inbound-answer"
 import { normalizeLineNumber } from "@/lib/voip/line-numbers"
 
 import type { BookingToolContext, ToolResult } from "./booking-tools"
+import { PHONE_AGENT_VARIANT } from "./variant"
 import { PHONE_AGENT_MARKER, phoneAgentMarker, type PhoneAgentMarker } from "./marker"
 import { bookingPromptBlock, bookingToolDeclarations, composePhoneAgentPrompt, PHONE_AGENT_CLOSING, phoneBookingEnabled,
   type PhoneService } from "./prompt"
@@ -41,7 +42,7 @@ import { bookingPromptBlock, bookingToolDeclarations, composePhoneAgentPrompt, P
 /** What the station says it can do. `tools-1`: it declares the tools a session names and sends their calls back as `tool`. */
 export const PHONE_AGENT_CAPS_HEADER = "x-voice-agent-caps"
 export const PHONE_AGENT_CAPABILITY = "tools-1"
-export const PHONE_AGENT_VARIANT = "agent_tools"
+export { PHONE_AGENT_VARIANT }
 /** A booking call is short; every minute makes all its minutes dearer (the whole context is billed per turn). */
 export const PHONE_AGENT_MAX_SECONDS = 600
 /**
@@ -67,6 +68,8 @@ export type PhoneAgentCall = {
   fromNumber: string | null
   /** call_logs.consentAudit.phoneAgent, as stored. */
   marker: unknown
+  /** A demo call speaks the demo's own script, never the organization's. */
+  demo?: boolean
   /** The call's VoIP channel settings; null when the channel is gone or switched off. */
   settings: unknown
 }
@@ -79,6 +82,8 @@ export type PhoneAgentDependencies = {
   loadCall(callId: string): Promise<PhoneAgentCall | null>
   /** Whether the pharmacy line holds this call's channel: its own handler answers then. Unreadable counts as held. */
   heldByLine(call: PhoneAgentCall): Promise<boolean>
+  /** Whether the organization's calls, in and out, are consultations held by our own voice service (station-live-chain.ts). */
+  ownService?(organizationId: string): Promise<boolean>
   /** What the organization can book by phone; null when «Встречи» is off or nothing is bookable. */
   loadBooking(organizationId: string): Promise<PhoneAgentBooking | null>
   /** Writes the call's record (its services by code) while the call is live; false when it could not. */
@@ -101,7 +106,7 @@ function record(value: unknown): Record<string, unknown> {
 }
 
 /** Without booking the agent still needs to end the call: the station hangs up on this sentence. */
-const closingRule = `When the caller says goodbye or has nothing more, say exactly this closing sentence and nothing after it: "${PHONE_AGENT_CLOSING}" The line is hung up after it. Never say it earlier.`
+export const closingRule = `When the caller says goodbye or has nothing more, say exactly this closing sentence and nothing after it: "${PHONE_AGENT_CLOSING}" The line is hung up after it. Never say it earlier.`
 
 export function createPhoneAgentHandler(runtimeToken: string, dependencies: PhoneAgentDependencies) {
   const clock = dependencies.clock ?? Date.now
@@ -110,14 +115,15 @@ export function createPhoneAgentHandler(runtimeToken: string, dependencies: Phon
   const perCall = new Map<string, number>()
 
   /** Null for a call this agent does not serve: it is then answered as it was before this agent existed. */
-  async function session(call: PhoneAgentCall): Promise<Response | null> {
-    if (call.direction !== "inbound" || call.callMode !== "ai" || call.endedAt !== null) return null
+  async function session(call: PhoneAgentCall, consultation: boolean): Promise<Response | null> {
+    const outbound = consultation && call.direction === "outbound"
+    if ((call.direction !== "inbound" && !outbound) || call.callMode !== "ai" || call.endedAt !== null) return null
     const policy = readInboundAnswerPolicy(call.settings)
-    if (policy.mode === "human") return null
+    if (policy.mode === "human" && !outbound) return null
     // The station's own media handler reports "answered" and asks once more, as on the line.
     if (call.status === "answering" && !call.wasAnswered) return json({ enabled: false, status: "awaiting_answered" })
     if (call.status !== "in-progress" || !call.wasAnswered) return null
-    const booking = await dependencies.loadBooking(call.organizationId).catch(() => null)
+    const booking = phoneBookingEnabled(call.settings) && !outbound ? await dependencies.loadBooking(call.organizationId).catch(() => null) : null
     const now = new Date(clock())
     const services = booking?.services ?? []
     const marker: PhoneAgentMarker = { version: 1, providerCallId: call.providerCallId,
@@ -129,12 +135,12 @@ export function createPhoneAgentHandler(runtimeToken: string, dependencies: Phon
     const tail = offered.length
       ? bookingPromptBlock({ services: offered, timezone: booking!.timezone, now, closing: PHONE_AGENT_CLOSING })
       : closingRule
-    const { prompt, knowledgeCut } = composePhoneAgentPrompt({ settings: call.settings, tail })
+    const { prompt, knowledgeCut } = composePhoneAgentPrompt({ settings: call.settings, tail, outbound })
     console.log("[phone-agent] session", JSON.stringify({ call: call.providerCallId, services: offered.length, marked,
       promptChars: prompt.length, knowledgeCut }))
     return json({
-      enabled: true, variant: PHONE_AGENT_VARIANT, prompt, opening: policy.greeting, closing: PHONE_AGENT_CLOSING,
-      voice: null, pinSpeechLanguage: true, speech: PHONE_AGENT_SPEECH, maxSeconds: PHONE_AGENT_MAX_SECONDS,
+      enabled: true, variant: PHONE_AGENT_VARIANT, prompt, opening: outbound ? readOutboundGreeting(call.settings) : policy.greeting, closing: PHONE_AGENT_CLOSING,
+      voice: null, pinSpeechLanguage: true, speech: consultation && !offered.length ? { ...PHONE_AGENT_SPEECH, model: "gemini-3.8-flash-lite-tts" } : PHONE_AGENT_SPEECH, maxSeconds: PHONE_AGENT_MAX_SECONDS,
       // Service names help the recognizer hear them; the station takes short words only.
       vocabulary: offered.map((item) => item.title).filter((title) => title.length <= 40),
       tools: offered.length ? bookingToolDeclarations(offered) : [],
@@ -178,8 +184,10 @@ export function createPhoneAgentHandler(runtimeToken: string, dependencies: Phon
         if (!input.success) return null
         const call = await dependencies.loadCall(input.data.callId)
         // Not this agent's call: no switch on its channel, or the pharmacy line's own channel.
-        if (!call || !phoneBookingEnabled(call.settings) || await dependencies.heldByLine(call)) return null
-        return await session(call)
+        if (!call?.settings) return null
+        const consultation = !call.demo && await dependencies.ownService?.(call.organizationId) === true
+        if (!(consultation || phoneBookingEnabled(call.settings)) || await dependencies.heldByLine(call)) return null
+        return await session(call, consultation)
       }
       const input = toolSchema.safeParse(body.value)
       if (!input.success) return json({ error: "invalid_request" }, 400)

@@ -97,15 +97,16 @@ function record(value: unknown): Record<string, unknown> {
  * the inbound-call paragraph, then the booking block. When the organization's
  * text leaves no room, its knowledge is cut at a line end rather than the call
  * refused: the settings page refuses such a text when it is saved, so this is
- * only for settings older than the switch.
+ * only for settings older than the switch. `whole`: nothing is cut — for our own voice service, which is not the
+ * station's limit to keep.
  */
-export function composePhoneAgentPrompt(input: { settings: unknown; tail: string }): { prompt: string; knowledgeCut: boolean } {
+export function composePhoneAgentPrompt(input: { settings: unknown; tail: string; outbound?: boolean; whole?: boolean }): { prompt: string; knowledgeCut: boolean } {
   const settings = record(input.settings)
   const context = inboundCallContext(readInboundAnswerPolicy(settings))
   const compose = (knowledge: unknown) =>
-    `${composeVoiceAgentInstruction({ prompt: settings.voiceAgentPrompt, knowledge })}\n\n${context}\n\n${input.tail}`
+    [composeVoiceAgentInstruction({ prompt: settings.voiceAgentPrompt, knowledge }), ...(input.outbound ? [] : [context]), input.tail].join("\n\n")
   const whole = compose(settings.voiceAgentKnowledge)
-  if (whole.length <= PHONE_AGENT_PROMPT_MAX_CHARS) return { prompt: whole, knowledgeCut: false }
+  if (input.whole || whole.length <= PHONE_AGENT_PROMPT_MAX_CHARS) return { prompt: whole, knowledgeCut: false }
   const knowledge = typeof settings.voiceAgentKnowledge === "string" ? settings.voiceAgentKnowledge.trim() : ""
   const room = Math.max(0, knowledge.length - (whole.length - PHONE_AGENT_PROMPT_MAX_CHARS))
   const kept = knowledge.slice(0, room)
