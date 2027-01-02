@@ -31357,7 +31357,7 @@
         "lead": "{analysed, plural, one {# call was analysed this week.} other {# calls were analysed this week.}}",
         "leadAttention": "{count, plural, one {# call is worth a look.} other {# calls are worth a look.}}",
         "leadCalm": "No call needs your attention.",
-        "leadNotAnalysed": "Calls this week: {readable}, but none was analysed. Write to LeadDrive.",
+        "leadNotAnalysed": "There were {readable} calls this week, but none was analysed. Write to LeadDrive.",
         "was": "a week earlier: {count}",
         "moods": "How customers ended the conversation",
         "calls": "Calls worth a look",

@@ -31353,7 +31353,7 @@
         "lead": "Həftə ərzində {analysed} zəng təhlil edildi.",
         "leadAttention": "{count, plural, other {# zəngə baxmağınız yaxşı olar.}}",
         "leadCalm": "Baxılmalı zəng yoxdur.",
-        "leadNotAnalysed": "Həftə ərzində zənglər: {readable}, amma heç biri təhlil olunmayıb. LeadDrive-a yazın.",
+        "leadNotAnalysed": "Həftə ərzində {readable} zəng olub, amma heç biri təhlil edilməyib. LeadDrive-a yazın.",
         "was": "əvvəlki həftə: {count}",
         "moods": "Müştərilər söhbəti necə bitirdi",
         "calls": "Baxılmalı zənglər",
