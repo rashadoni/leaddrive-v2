@@ -29,7 +29,7 @@ import { holdsSettingsSectionForRequest } from "@/lib/settings-sections"
 const isProvider = (value: unknown): value is AiProvider =>
   typeof value === "string" && (AI_PROVIDERS as readonly string[]).includes(value)
 
-async function refused(req: Request, auth: Parameters<typeof holdsSettingsSectionForRequest>[0]) {
+async function refused(req: Request, auth: Parameters<typeof holdsSettingsSectionForRequest>[0] & { orgId: string }) {
   if (!holdsSettingsSectionForRequest(auth, req)) return NextResponse.json({ error: "Admin role required" }, { status: 403 })
   const org = await prisma.organization.findUnique({ where: { id: auth.orgId }, select: { features: true } })
   return featureFlagsToArray(org?.features).includes(AI_OWN_KEYS_FEATURE) ? null

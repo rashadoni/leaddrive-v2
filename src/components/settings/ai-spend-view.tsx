@@ -455,14 +455,6 @@ function niceStep(peak: number) {
   return (unit <= 1 ? 1 : unit <= 2 ? 2 : unit <= 5 ? 5 : 10) * power
 }
 
-/** The menu's own name of a use, in the person's language (`nav` namespace). */
-function menuLabel(tNav: T, id: AiUseId) {
-  const label = AI_USES[id].label
-  return "nav" in label ? tNav(label.nav) : tNav(`groups.${label.group}`)
-}
-
-const KEY_GRID = "grid gap-x-6 gap-y-2 md:grid-cols-[13rem_1fr_8rem_16rem]"
-
 /** What the server accepts for a month (api/v1/settings/ai-budget). */
 const MIN_MONTHLY_LIMIT_USD = 1
 const MAX_MONTHLY_LIMIT_USD = 300_000

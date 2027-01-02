@@ -377,7 +377,8 @@ function schemaWithoutEmbeddings(): string {
     await expect(gateway.anthropicFor(ORG, "davinci-chat")).rejects.toMatchObject({ reason: "budget_exceeded" })
     const second = await told(4)
     expect(second).toHaveLength(4)
-    expect(second.slice(2).every((row) => row.message.includes("$20.00"))).toBe(true)
+    // A new notice, and still no amount in it.
+    expect(second.slice(2).some((row) => row.message.includes("$"))).toBe(false)
     expect(mail.sent).toHaveLength(4)
     // The other organization heard nothing of it.
     expect(second.some((row) => row.userId === "admin-other" || row.organizationId !== ORG)).toBe(false)
