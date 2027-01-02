@@ -17,7 +17,7 @@ const bearer = (secret = SECRET, at = NOW) => `Bearer ${liveChainPass(secret, CA
 function desk(ownKey: string | null, organization: string | null = "org-1") {
   const rows: unknown[] = []
   return { rows, ask: createLiveChainAccount({
-    secret: async () => SECRET, organizationOf: async () => organization, ownKey: async () => ownKey,
+    secrets: async () => [SECRET], organizationOf: async () => organization, ownKey: async () => ownKey,
     journal: async (...row) => { rows.push(row) }, now: () => NOW,
   }) }
 }
@@ -39,8 +39,15 @@ describe("the account of a call at our own voice service", () => {
     expect((await desk("sk-or-own", null).ask(bearer(), { action: "key" })).status).toBe(404)
   })
 
+  it("knows a call by the pass of any line's secret", async () => {
+    const other = "d".repeat(40), ask = createLiveChainAccount({ secrets: async () => [SECRET, other], organizationOf: async () => "org-2",
+      ownKey: async () => null, journal: async () => {}, now: () => NOW })
+    expect((await ask(bearer(other), { action: "key" })).status).toBe(200)
+    expect((await ask(bearer("x".repeat(40)), { action: "key" })).status).toBe(401)
+  })
+
   it("gives a consultation its whole rules beside the key, and the key alone when they cannot be read", async () => {
-    const of = (rules: () => Promise<string | null>) => createLiveChainAccount({ secret: async () => SECRET, organizationOf: async () => "org-1",
+    const of = (rules: () => Promise<string | null>) => createLiveChainAccount({ secrets: async () => [SECRET], organizationOf: async () => "org-1",
       ownKey: async () => null, rules, journal: async () => {}, now: () => NOW })(bearer(), { action: "key" })
     expect((await of(async () => "Blok satıcısısan.")).body).toEqual({ key: null, rules: "Blok satıcısısan." })
     expect((await of(async () => null)).body).toEqual({ key: null })

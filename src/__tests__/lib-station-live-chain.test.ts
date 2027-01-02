@@ -82,6 +82,17 @@ describe("our own voice service for a listed caller", () => {
     expect(await answer(chainOf({ config, organizationOf: async () => null }), LINE)).toEqual(LINE)
   })
 
+  it("signs a second line's pass with that line's own secret: it is how the service tells whose catalog the call is for", async () => {
+    const own = "d".repeat(40), config = async () => ({ ...FILE, phones: "all", lines: ["org-first"], catalogs: { "org-demo-1": own } })
+    const passOf = async (organization: string) => (await answer(chainOf({ config, organizationOf: async () => organization }), LINE)).liveChain?.pass
+    const signed = `${CALL_ID}.${Math.floor((NOW + LIVE_CHAIN_PASS_MS) / 1000)}`
+    const by = (secret: string) => `${signed}.${createHmac("sha256", secret).update(`live-chain-1.${signed}`).digest("hex")}`
+    expect(await passOf("org-demo-1")).toBe(by(own))
+    expect(await passOf("org-first")).toBe(by(SECRET))
+    expect(await passOf("org-third")).toBeUndefined()
+    expect(await passOf("constructor")).toBeUndefined()
+  })
+
   it("fails to Google: no file, an unreadable file, a database that does not answer", async () => {
     expect(await answer(chainOf({ config: async () => null }), LINE)).toEqual(LINE)
     expect(await answer(chainOf({ config: async () => { throw new Error("ENOENT") } }), LINE)).toEqual(LINE)
@@ -89,9 +100,9 @@ describe("our own voice service for a listed caller", () => {
   })
 
   it("takes only a whole and well-formed file", () => {
-    expect(parseLiveChain(FILE)).toEqual({ ...FILE, agents: [], lines: null })
-    expect(parseLiveChain({ ...FILE, phones: "all" })).toEqual({ ...FILE, phones: "all", agents: [], lines: null })
-    for (const change of [{ host: "a/b" }, { host: "" }, { port: 80 }, { port: "8444" }, { certSha256: "ab" }, { secret: "short" }, { phones: ["0501234567"] }, { phones: "+994500000001" }, { phones: "ALL" }, { phones: ["all"] }, { agents: "ALL" }, { agents: ["a b"] }, { lines: "all" }])
+    expect(parseLiveChain(FILE)).toEqual({ ...FILE, agents: [], lines: null, catalogs: {} })
+    expect(parseLiveChain({ ...FILE, phones: "all" })).toEqual({ ...FILE, phones: "all", agents: [], lines: null, catalogs: {} })
+    for (const change of [{ host: "a/b" }, { host: "" }, { port: 80 }, { port: "8444" }, { certSha256: "ab" }, { secret: "short" }, { phones: ["0501234567"] }, { phones: "+994500000001" }, { phones: "ALL" }, { phones: ["all"] }, { agents: "ALL" }, { agents: ["a b"] }, { lines: "all" }, { catalogs: [] }, { catalogs: { "org-demo-1": "short" } }, { catalogs: { "org-demo-1": SECRET } }, { catalogs: { "org-demo-1": "d".repeat(40), "org-demo-2": "d".repeat(40) } }])
       expect(parseLiveChain({ ...FILE, ...change }), JSON.stringify(change)).toBeNull()
   })
 })

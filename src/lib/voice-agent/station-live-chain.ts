@@ -16,6 +16,10 @@
  * `"lines": ["<organization id>"]` beside it: only these organizations' order lines. The service holds one catalog, and a
  * second line sent there would sell the first one's goods at the first one's prices. Without the key — every line.
  *
+ * `"catalogs": { "<organization id>": "<its own secret>" }`: the lines whose own catalog the service holds too, apart from
+ * the first one's. The pass is signed with that line's secret, and the secret is how the service knows which catalog the
+ * call is for: a pass of one line never opens the other. An organization here needs no place in `lines`.
+ *
  * `"agents": ["<organization id>"]` or `"all"`: the consultations of those organizations, in and out (createAgentLiveChain).
  *
  * No file, a file of another shape, a caller not listed: nothing is added to
@@ -42,7 +46,7 @@ export const LIVE_CHAIN_FILE = "zeytun-live-chain.json"
 export const LIVE_CHAIN_PASS_MS = 20 * 60_000
 
 export type StationLiveChain = { host: string; port: number; certSha256: string; pass: string }
-export type LiveChainConfig = { host: string; port: number; certSha256: string; secret: string; phones: string[] | "all"; agents: string[] | "all"; lines: string[] | null }
+export type LiveChainConfig = { host: string; port: number; certSha256: string; secret: string; phones: string[] | "all"; agents: string[] | "all"; lines: string[] | null; catalogs: Record<string, string> }
 
 const HOST = /^(?=.{1,253}$)[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/
 const PHONE = /^\+[1-9]\d{7,14}$/
@@ -53,19 +57,27 @@ const AGENTS_MAX = 50
 const organizations = (value: unknown): value is string[] =>
   Array.isArray(value) && value.length <= AGENTS_MAX && value.every((id) => typeof id === "string" && ORGANIZATION.test(id))
 
+/** Each line's own secret: none may be the first line's, or another's — it would open the wrong catalog. */
+const ownSecrets = (value: unknown, first: string): value is Record<string, string> => {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false
+  const secrets = Object.values(value)
+  return organizations(Object.keys(value)) && secrets.every(isSecret) && new Set([first, ...secrets]).size === secrets.length + 1
+}
+const isSecret = (value: unknown): value is string => typeof value === "string" && value.length >= 32 && value.length <= 256
+
 export function parseLiveChain(raw: unknown): LiveChainConfig | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null
-  const { host, port, certSha256, secret, phones, agents: named = [], lines: held = null } = raw as Record<string, unknown>
+  const { host, port, certSha256, secret, phones, agents: named = [], lines: held = null, catalogs: own = {} } = raw as Record<string, unknown>
   if (named !== "all" && !organizations(named)) return null
   if (held !== null && !organizations(held)) return null
   const agents = named as string[] | "all", lines = held as string[] | null
   if (typeof host !== "string" || !HOST.test(host)) return null
   if (typeof port !== "number" || !Number.isInteger(port) || port < 1024 || port > 65535) return null
   if (typeof certSha256 !== "string" || !/^[0-9a-f]{64}$/.test(certSha256)) return null
-  if (typeof secret !== "string" || secret.length < 32 || secret.length > 256) return null
-  if (phones === "all") return { host, port, certSha256, secret, phones, agents, lines }
+  if (!isSecret(secret) || !ownSecrets(own, secret)) return null
+  if (phones === "all") return { host, port, certSha256, secret, phones, agents, lines, catalogs: own }
   if (!Array.isArray(phones) || phones.length > PHONES_MAX || !phones.every((phone) => typeof phone === "string" && PHONE.test(phone))) return null
-  return { host, port, certSha256, secret, phones: phones as string[], agents, lines }
+  return { host, port, certSha256, secret, phones: phones as string[], agents, lines, catalogs: own }
 }
 
 /** `<call>.<until, seconds>.<signature>` — the service checks it with the same secret. */
@@ -121,9 +133,10 @@ export function createAgentLiveChain(dependencies: Pick<LiveChainDependencies, "
   }
 }
 
-/** The secret the passes are signed with; null without the file. */
-export async function readLiveChainSecret(): Promise<string | null> {
-  return parseLiveChain(await defaults.config().catch(() => null))?.secret ?? null
+/** The secrets the passes are signed with, every line's; none without the file. */
+export async function readLiveChainSecrets(): Promise<string[]> {
+  const config = parseLiveChain(await defaults.config().catch(() => null))
+  return config ? [config.secret, ...Object.values(config.catalogs)] : []
 }
 
 /** Whether the call is held by our own service: Google's second ear, its order reader and its Live price are not for it. */
@@ -137,12 +150,17 @@ export function createStationLiveChain(dependencies: LiveChainDependencies = def
     try {
       const config = parseLiveChain(await dependencies.config())
       if (!config?.phones.length) return null
-      if (config.lines && !config.lines.includes(organizationId ?? await dependencies.organizationOf?.(callId) ?? "")) return null
+      let secret = config.secret
+      if (config.lines || Object.keys(config.catalogs).length) {
+        const organization = organizationId ?? await dependencies.organizationOf?.(callId) ?? ""
+        if (Object.hasOwn(config.catalogs, organization)) secret = config.catalogs[organization]
+        else if (config.lines && !config.lines.includes(organization)) return null
+      }
       if (config.phones !== "all") {
         const caller = await dependencies.callerOf(callId)
         if (!caller || !config.phones.includes(caller)) return null
       }
-      return { host: config.host, port: config.port, certSha256: config.certSha256, pass: liveChainPass(config.secret, callId, dependencies.now()) }
+      return { host: config.host, port: config.port, certSha256: config.certSha256, pass: liveChainPass(secret, callId, dependencies.now()) }
     } catch {
       return null
     }

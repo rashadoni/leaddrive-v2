@@ -25,7 +25,7 @@ import { createPhoneAgentHost } from "./phone-agent/host"
 import { closingRule } from "./phone-agent/handler"
 import { PHONE_AGENT_MARKER, phoneAgentMarker } from "./phone-agent/marker"
 import { composePhoneAgentPrompt } from "./phone-agent/prompt"
-import { agentOnLiveChain, readLiveChainSecret } from "./station-live-chain"
+import { agentOnLiveChain, readLiveChainSecrets } from "./station-live-chain"
 
 const PASS = /^Bearer (([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\.(\d{10}))\.([0-9a-f]{64})$/
 /** A call's spend may come a little after its pass ran out: the longest call ends at 15 minutes, the pass at 20. */
@@ -47,7 +47,7 @@ export const liveChainAccountRequest = z.discriminatedUnion("action", [
 ])
 
 export type LiveChainAccountDependencies = {
-  secret: () => Promise<string | null>
+  secrets: () => Promise<string[]>
   organizationOf: (callId: string) => Promise<string | null>
   ownKey: (organizationId: string) => Promise<string | null>
   /** The rules of a consultation, whole; null for a call of the order line. */
@@ -66,7 +66,7 @@ async function consultation(callId: string, organizationId: string) {
 }
 
 const defaults: LiveChainAccountDependencies = {
-  secret: readLiveChainSecret,
+  secrets: readLiveChainSecrets,
   async organizationOf(callId) {
     const rows: Array<{ organizationId: string }> = await runWithRlsBypass(async () => await prisma.callLog.findMany({
       where: { provider: "asterisk", providerCallId: callId }, select: { organizationId: true }, take: 2,
@@ -102,8 +102,8 @@ const SETTLED_MAX = 500
 export function createLiveChainAccount(dependencies: LiveChainAccountDependencies = defaults) {
   const settled = new Set<string>()
   return async (header: string | null, body: unknown): Promise<{ status: number; body: Record<string, unknown> }> => {
-    const secret = await dependencies.secret()
-    const callId = secret ? callOfPass(secret, header, dependencies.now()) : null
+    const secrets = await dependencies.secrets()
+    const callId = secrets.map((secret) => callOfPass(secret, header, dependencies.now())).find(Boolean) ?? null
     if (!callId) return { status: 401, body: { error: "Unauthorized" } }
     const parsed = liveChainAccountRequest.safeParse(body)
     if (!parsed.success) return { status: 400, body: { error: "Invalid request" } }
