@@ -355,6 +355,44 @@ export async function writePayOfContract(tx: Tx, input: { organizationId: string
   return true
 }
 
+/**
+ * The salary as ƏMAS has it (emas-check-store.ts). The change was signed there, so there is no order of ours: it is written
+ * down from a day, as the first salary is, and what was paid before that day stays. The same day again is a correction.
+ * Null — the card says so already. An order of ours still waiting for its signatures or its day is not overtaken.
+ */
+export async function writePayOfEmas(tx: Tx, input: { organizationId: string; agentId: string; cents: number; from: string; createdBy: string; now: Date; today: string }): Promise<{ id: string; before: { cents: number; from: string } | null } | null> {
+  const { organizationId, agentId, cents, from, createdBy, now, today } = input
+  await tx.$queryRaw`SELECT id FROM mtm_agents WHERE "organizationId" = ${organizationId} AND id = ${agentId} FOR UPDATE`
+  const card = await payCard(tx, organizationId, agentId), rows = (await readChanges(tx, organizationId, agentId)).map((row) => termsRow(organizationId, row)), last = lastInLine(rows)
+  if (last && stillOpen(changeState(last, today))) refuse("MTM_ATTENDANCE_CHANGE_OPEN")
+  if (last && from < last.effectiveFrom) throw invalid("effectiveFrom:order")
+  if (last && payOn(rows, from).pay?.cents === cents) return null
+  const corrected = last?.kind === "start" && last.effectiveFrom === from ? last : null
+  if (corrected) await tx.mtmEmploymentChange.update({ where: { id: corrected.id }, data: { cancelledAt: now, cancelledBy: createdBy, cancelReason: "corrected" } })
+  const details: ChangeDetails = {
+    employee: card.name.trim(), company: await companyFacts(tx, organizationId), contract: await contractOf(tx, organizationId, agentId), before: termsOf(card, corrected ? null : payOn(rows, from).pay), after: termsOf(card, { cents, currency: "AZN" }), allowance: null, actingFor: null, positionId: null, instruction: null, reason: "",
+  }
+  const row = await tx.mtmEmploymentChange.create({ data: { organizationId, agentId, kind: "start", effectiveFrom: dateOf(from), details: seal(organizationId, details), appliedAt: now, createdBy }, select: { id: true } })
+  await audit(tx, organizationId, createdBy, agentId, last ? "MTM_ATTENDANCE_PAY_CORRECTED" : "MTM_ATTENDANCE_PAY_WRITTEN", row.id, { effectiveFrom: from, from: "emas" })
+  return { id: row.id, before: corrected?.details.after.pay ? { cents: corrected.details.after.pay.cents, from } : null }
+}
+/** Takes back what `writePayOfEmas` wrote, while nothing was written after it. */
+export async function undoPayOfEmas(tx: Tx, input: { organizationId: string; agentId: string; changeId: string; before: { cents: number; from: string } | null; by: string; now: Date; today: string }): Promise<boolean> {
+  const { organizationId, agentId, changeId, before, by, now, today } = input
+  await tx.$queryRaw`SELECT id FROM mtm_agents WHERE "organizationId" = ${organizationId} AND id = ${agentId} FOR UPDATE`
+  if (lastInLine((await readChanges(tx, organizationId, agentId)).map((row) => termsRow(organizationId, row)))?.id !== changeId) return false
+  await tx.mtmEmploymentChange.update({ where: { id: changeId }, data: { cancelledAt: now, cancelledBy: by, cancelReason: "corrected" } })
+  if (before) await writePayOfEmas(tx, { organizationId, agentId, ...before, createdBy: by, now, today })
+  await audit(tx, organizationId, by, agentId, "MTM_ATTENDANCE_PAY_CORRECTED", changeId, { undone: true, from: "emas" })
+  return true
+}
+/** What each of these people earns today, and whether a change of it is written and not in force yet. */
+export async function payStandsOf(tx: Tx, organizationId: string, agentIds: readonly string[], today: string): Promise<Map<string, { cents: number | null; waiting: boolean }>> {
+  const byPerson = new Map<string, Array<TermsRow & { details: ChangeDetails }>>()
+  if (agentIds.length) for (const row of await tx.mtmEmploymentChange.findMany({ where: { organizationId, cancelledAt: null, agentId: { in: [...agentIds] } }, select: CHANGE_SELECT }) as ChangeRecord[]) byPerson.set(row.agentId, [...(byPerson.get(row.agentId) ?? []), termsRow(organizationId, row)])
+  return new Map(agentIds.map((id) => { const rows = byPerson.get(id) ?? []; return [id, { cents: payOn(rows, today).pay?.cents ?? null, waiting: rows.some((row) => inLine(row.kind) && stillOpen(changeState(row, today))) }] }))
+}
+
 export interface PayRosterRow { id: string; name: string; position: string | null; unit: string; pay: Pay | null; since: string | null; suggested: Pay | null; /** The first salary may still be written or corrected here. */ open: boolean; own: boolean; waiting: ChangeState | null }
 export interface PayRoster { today: string; currency: string; seesPay: boolean; people: PayRosterRow[] }
 /** Everybody who works and what they earn today: the page's «Maaşlar». */

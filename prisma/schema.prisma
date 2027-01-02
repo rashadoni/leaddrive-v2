@@ -25718,6 +25718,21 @@ model MtmFileRequest {
   @@index([organizationId, agentId, createdAt])
   @@map("mtm_file_requests")
 }
+/// «ƏMAS-dan gətir»: what HR settled when the company's contracts in ƏMAS were put beside its cards (src/lib/mtm/emas-check-store.ts).
+model MtmEmasCheck {
+  id String @id
+  organizationId String
+  createdBy String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  /** Sealed: what was written, what to do in ƏMAS, and the values before — for «Geri qaytar». */
+  details String
+  /** Cards HR said work without a labour contract: they are not asked about again. */
+  outside String[] @default([])
+  undoneAt DateTime?
+  @@index([organizationId, createdAt])
+  @@map("mtm_emas_checks")
+}
 /// A certificate a person asked for in «Kabinetim» or Time, or HR made (src/lib/mtm/certificates.ts).
 model MtmCertificate {
   id String @id @default(cuid())

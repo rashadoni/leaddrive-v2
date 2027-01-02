@@ -446,6 +446,7 @@ BEGIN
     'mtm_doctor_scoring_formulas',
     'mtm_document_assignments',
     'mtm_documents',
+    'mtm_emas_checks',
     'mtm_employee_doc_templates',
     'mtm_employee_dossiers',
     'mtm_employee_files',

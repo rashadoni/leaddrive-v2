@@ -98,6 +98,8 @@ export const APPEND_ONLY_COLUMNS: Readonly<Record<string, readonly string[]>> = 
   // An issued certificate is not rewritten (src/lib/mtm/certificates-store.ts).
   mtm_certificates: ["details"],
   mtm_file_requests: ["answers"],
+  // «ƏMAS-dan gətir»: what was settled and what stood before.
+  mtm_emas_checks: ["details"],
   // The slips of an approved month are not rewritten (src/lib/mtm/payroll-store.ts).
   mtm_payroll_slips: ["answers", "slip"],
 }
