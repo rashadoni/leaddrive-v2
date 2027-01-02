@@ -29,6 +29,7 @@ import { recordUnansweredCallback } from "@/lib/voice-agent/callback-fallback-ta
 import type { ConversationInsight } from "@/lib/conversation-intel/types"
 import { isPharmacyInboundPreview } from "@/lib/voice-agent/pharmacy/zeytun-inbound-audit"
 import { journalAiCallSpend, journalLineCallSpend, journalPhoneAgentCallSpend } from "@/lib/voice-agent/call-spend"
+import { callOnLiveChain } from "@/lib/voice-agent/station-live-chain"
 import { phoneAgentMarker } from "@/lib/voice-agent/phone-agent/marker"
 import { callbackMarker } from "@/lib/voice-agent/pharmacy/zeytun-waitlist-callback"
 import { withStationTiming } from "@/lib/station-timing"
@@ -860,7 +861,8 @@ async function recordInboundAiResult(params: {
   if (isPharmacyInboundPreview(call.consentAudit, params.callId)) {
     // Owner, 2026-11-11: the line's own AI spend, once per AI leg.
     if (firstDelivery) {
-      journalLineCallSpend(organizationId, { durationSeconds: params.durationSeconds, usage: params.usage })
+      // A call of our own voice service had no Google conversation: what it cost the service says itself.
+      journalLineCallSpend(organizationId, { durationSeconds: await callOnLiveChain(params.callId) ? 0 : params.durationSeconds, usage: params.usage })
     }
     // Owner's queue 2026-11-06, task 1b: an unfinished order of the line gets what its
     // transcript has and it lacks, for a manager. In the background: the station waits for this answer.

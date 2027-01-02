@@ -2,7 +2,7 @@
 
 /**
  * Your own Gemini key — help article (English). For administrators only: it is
- * opened from «Settings → AI and spend». The Google steps follow the Google AI
+ * opened from «Settings → AI keys». The Google steps follow the Google AI
  * Studio docs (key and billing), read on 2026-11-23.
  */
 import { HelpCallout, HelpDef, HelpKey, HelpLink, HelpScenario, HelpSection, HelpStep } from "@/components/help/help-content"
@@ -39,7 +39,7 @@ export default function AiOwnKeyHelpEn() {
           <p>Copy the whole key.</p>
         </HelpStep>
         <HelpStep n={5}>
-          <p>In the CRM open <HelpKey>Settings</HelpKey> → <HelpKey>AI and spend</HelpKey>. In the <HelpKey>AI provider keys</HelpKey> block, in the Gemini row, click <HelpKey>Enter your own key</HelpKey>.</p>
+          <p>In the CRM open <HelpKey>Settings</HelpKey> → <HelpKey>AI keys</HelpKey>. On the Gemini card click <HelpKey>Use my own</HelpKey>.</p>
           <HelpCallout kind="see" label="What you'll see">The «Gemini key» field.</HelpCallout>
         </HelpStep>
         <HelpStep n={6}>
@@ -48,8 +48,8 @@ export default function AiOwnKeyHelpEn() {
         </HelpStep>
       </HelpSection>
 
-      <HelpSection title="Speech recognition and the line&apos;s voice — in your Google Cloud project">
-        <p>They take not a typed key but a service account&apos;s file from your Google Cloud project. It is a separate connection, the <HelpKey>Google Cloud</HelpKey> row in the same block.</p>
+      <HelpSection title="The voice in calls — in your Google Cloud project">
+        <p>They take not a typed key but a service account&apos;s file from your Google Cloud project. It is put on the same page, under the step “Speaks”, at <HelpKey>Google Cloud</HelpKey>.</p>
         <HelpStep n={1}>
           <p>Open <HelpLink href="https://console.cloud.google.com/">console.cloud.google.com</HelpLink>, pick the company&apos;s project at the top (or create one) and enable billing in it.</p>
         </HelpStep>
@@ -64,18 +64,25 @@ export default function AiOwnKeyHelpEn() {
           <HelpCallout kind="see" label="What you'll see">The browser downloads a .json file. That is the key: keep it like a password.</HelpCallout>
         </HelpStep>
         <HelpStep n={5}>
-          <p>In the CRM, in the <HelpKey>Google Cloud</HelpKey> row, click <HelpKey>Enter your own key</HelpKey>, open the file in a text editor, paste its whole content and click <HelpKey>Check and save</HelpKey>.</p>
+          <p>In the CRM, at <HelpKey>Google Cloud</HelpKey>, click <HelpKey>Use my own</HelpKey>, open the file in a text editor, paste its whole content and click <HelpKey>Check and save</HelpKey>.</p>
           <HelpCallout kind="see" label="What you'll see">The row says «Your key» and the project&apos;s name. If Google does not accept the file, the CRM says so and saves nothing.</HelpCallout>
         </HelpStep>
-        <HelpCallout kind="warning" label="Important">Speech recognition moves to your project as soon as the file is saved. The line&apos;s voice is switched to your project by LeadDrive — write to us once the file is saved.</HelpCallout>
+        <HelpCallout kind="warning" label="Important">The line&apos;s voice is switched to your project by LeadDrive — write to us once the file is saved.</HelpCallout>
+      </HelpSection>
+
+      <HelpSection title="Calls to the order line: an OpenRouter key">
+        <p>One OpenRouter key pays for two steps of a call: “Hears” and “Answers”. You need it only if you have a phone order line.</p>
+        <HelpStep n={1}><p>Open <HelpLink href="https://openrouter.ai/settings/keys">openrouter.ai/settings/keys</HelpLink>, sign in and create a key. The OpenRouter account must have money on it.</p></HelpStep>
+        <HelpStep n={2}><p>In the CRM, on the <HelpKey>AI keys</HelpKey> page, at <HelpKey>OpenRouter</HelpKey> click <HelpKey>Use my own</HelpKey>, paste the key and click <HelpKey>Check and save</HelpKey>.</p></HelpStep>
+        <HelpCallout kind="tip" label="Important">If the account runs out of money, the call does not break: it goes on with LeadDrive&apos;s key.</HelpCallout>
       </HelpSection>
 
       <HelpSection title="How to check it works">
-        <p>After the next call or conversation with the assistant open the spend table on this same screen: the row&apos;s <HelpKey>Whose key</HelpKey> column says «Your key».</p>
+        <p>The card has a green “Your key” mark, the last characters of the key and the day it was checked. The service itself now bills you for its work.</p>
       </HelpSection>
 
       <HelpSection title="Back to how it was">
-        <p>In the Gemini row click <HelpKey>Remove key</HelpKey>. The AI runs on the LeadDrive key again.</p>
+        <p>On the card click <HelpKey>Remove my key</HelpKey>. The service runs on LeadDrive&apos;s key again.</p>
       </HelpSection>
 
       <HelpCallout kind="warning" label="Important">

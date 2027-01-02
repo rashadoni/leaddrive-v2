@@ -66,7 +66,7 @@ export default function InboxaiagentHelpAz() {
           <HelpDef term="Əvvəl nə olub">Yazışmada 30-dan çox mesaj varsa, daha əvvəlkiləri AI qısa xülasə kimi saxlayır: müştəri nə istəyirdi, nə barədə razılaşdılar, harada dayandılar. Xülasəni CRM özü yazır — yazışma yarım saat sakitləşəndə; qiymət və mövcudluq ora yazılmır. Eyni mətni əməkdaş «Gələnlər»də müştəri panelində, <HelpKey>AI nəyi xatırlayır</HelpKey> blokunda görür.</HelpDef>
           <HelpDef term="Yaddaşı sil">Müştəri panelindəki eyni blokda düymə. Ondan sonra AI bu müştəri ilə həmin dəqiqəyədək yazılanların heç birini oxumur — nə mesajları, nə xülasəni. Yazışmanın özü və CRM-dəki müştəri kartı qalır; geri qaytarmaq olmur. «Gələnlər»də cavab yaza bilən əməkdaş basa bilər. Kontaktın silinməsi də yaddaşı eyni cür silir.</HelpDef>
         </dl>
-        <HelpCallout kind="tip"><p>Açarı yandırmaq müştərilərə heç nə göndərmir və köhnə yazışmalara toxunmur: dəyişən yalnız AI-ın növbəti cavabdan əvvəl nə oxuduğudur. AI daha çox mətn oxuduğu üçün hər cavab bir qədər baha başa gəlir — xərc <HelpKey>Parametrlər › AI və xərclər</HelpKey>-də görünür.</p></HelpCallout>
+        <HelpCallout kind="tip"><p>Açarı yandırmaq müştərilərə heç nə göndərmir və köhnə yazışmalara toxunmur: dəyişən yalnız AI-ın növbəti cavabdan əvvəl nə oxuduğudur. AI daha çox mətn oxuduğu üçün hər cavab bir qədər baha başa gəlir.</p></HelpCallout>
         <HelpCallout kind="warning"><p>Yaddaş yalnız AI-ın avtomatik cavablarına aiddir. «AI cavab təklifi» düyməsi və öyrənmədəki sınaq cavabları yazışmanı əvvəlki kimi oxuyur. Müştəridən gəlmiş və hücum kimi tanınmış köhnə mesaj AI-a göstərilmir.</p></HelpCallout>
       </HelpSection>
 

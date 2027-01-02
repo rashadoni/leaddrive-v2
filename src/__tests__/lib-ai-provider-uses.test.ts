@@ -1,8 +1,8 @@
 /**
- * «Настройки → ИИ и расходы»: which key is for what (owner, 2026-11-10: «как
+ * «Настройки → Ключи ИИ»: which key is for what (owner, 2026-11-10: «как
  * клиент поймёт, какой ключ для чего… да делай, если уверен, что какой за что
  * отвечает»). Each provider names the parts of the CRM that call it, in the
- * menu's own words, only those the organization has, with its 30-day spend.
+ * menu's own words, only those the organization has, and no amount (2027-01-02).
  */
 import { readFileSync } from "node:fs"
 import { beforeEach, describe, expect, it, vi } from "vitest"
@@ -10,8 +10,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 const db = vi.hoisted(() => ({
   modules: {} as Record<string, boolean>,
   features: [] as string[],
-  spend: [] as Array<{ provider: string; _sum: { costUsd: number }; _count: { _all: number } }>,
-  since: null as Date | null,
 }))
 vi.mock("@/lib/api-auth", () => ({
   getOrgModuleContext: async () => ({ plan: "enterprise", addons: [], modules: db.modules }),
@@ -19,7 +17,6 @@ vi.mock("@/lib/api-auth", () => ({
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     organization: { findUnique: async () => ({ features: db.features }) },
-    aiUsage: { groupBy: async (args: { where: { createdAt: { gte: Date } } }) => { db.since = args.where.createdAt.gte; return db.spend } },
   },
 }))
 vi.mock("@/lib/rls-context", () => ({ runWithTenant: (_org: string, fn: () => unknown) => fn() }))
@@ -30,7 +27,6 @@ import { providerUses } from "@/lib/ai/gateway/provider-uses"
 beforeEach(() => {
   db.modules = {}
   db.features = []
-  db.spend = []
 })
 
 describe("which AI key is for what", () => {
@@ -52,23 +48,23 @@ describe("which AI key is for what", () => {
     }
   })
 
-  it("shows an organization only the uses it has, the phone line only with its feature, and 30 days of spend", async () => {
+  it("shows an organization only the uses it has, the phone line only with its feature", async () => {
     db.modules = { ai: true, omnichannel: true, sales: true, support: false, social: false, contracts: false, voip: false, analytics: false, finance: false }
-    db.spend = [{ provider: "gemini", _sum: { costUsd: 0.1157 }, _count: { _all: 9 } }]
-    const now = new Date("2026-11-10T12:00:00Z")
-    const byProvider = Object.fromEntries((await providerUses("org-1", now)).map((p) => [p.provider, p]))
+    const byProvider = Object.fromEntries((await providerUses("org-1")).map((p) => [p.provider, p]))
 
     expect(byProvider.anthropic.uses).toEqual(["davinci", "inbox", "sales"])
     // No phone-order feature: only the voice assistant calls Gemini here.
-    expect(byProvider.gemini).toEqual({ provider: "gemini", uses: ["voice"], costUsd: 0.1157, calls: 9 })
+    expect(byProvider.gemini).toEqual({ provider: "gemini", uses: ["voice"] })
     expect(byProvider.openai.uses).toEqual(["inbox"])
     expect(byProvider.voyage.uses).toEqual(["inbox"])
     // Nothing of social monitoring: Google Vision is not used by this organization.
-    expect(byProvider.google_vision).toEqual({ provider: "google_vision", uses: [], costUsd: 0, calls: 0 })
-    expect(db.since).toEqual(new Date("2026-10-11T12:00:00Z"))
+    expect(byProvider.google_vision).toEqual({ provider: "google_vision", uses: [] })
 
     db.features = ["pharmacy_phone_orders"]
-    const withLine = Object.fromEntries((await providerUses("org-1", now)).map((p) => [p.provider, p]))
-    expect(withLine.gemini.uses).toEqual(["voice", "phoneOrders"])
+    const withLine = Object.fromEntries((await providerUses("org-1")).map((p) => [p.provider, p]))
+    // The line is heard and answered through OpenRouter and speaks through Google Cloud; Gemini is the voice assistant's.
+    expect(withLine.openrouter.uses).toEqual(["phoneOrders"])
+    expect(withLine.google_speech.uses).toEqual(["phoneOrders"])
+    expect(withLine.gemini.uses).toEqual(["voice"])
   })
 })

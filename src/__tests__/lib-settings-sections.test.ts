@@ -29,8 +29,8 @@ describe("settings sections catalog", () => {
     }
   })
 
-  it("puts the AI spend limits under both AI sections", () => {
-    expect(settingsSectionsForApiPath("/api/v1/settings/ai-budget").map((section) => section.id).sort()).toEqual(["ai-automation", "ai-spend"])
+  it("puts the AI reply limits under «AI Автоматизация» and the keys under their own section", () => {
+    expect(settingsSectionsForApiPath("/api/v1/settings/ai-budget").map((section) => section.id).sort()).toEqual(["ai-automation"])
   })
 
   it("names only pages the menu lists as settings, and never one that hands out rights", () => {
@@ -71,9 +71,9 @@ describe("settings sections catalog", () => {
 
   it("answers the routes that check the admin role themselves: an admin, or the section's holder", () => {
     expect(holdsSettingsSectionForPath({ role: "admin" }, "/api/v1/settings/ai-keys")).toBe(true)
-    expect(holdsSettingsSectionForPath({ role: "sales", settingsSections: ["ai-spend"] }, "/api/v1/settings/ai-keys")).toBe(true)
-    expect(holdsSettingsSectionForPath({ role: "sales", settingsSections: ["ai-spend"] }, "/api/v1/settings/ai-budget")).toBe(true)
-    expect(holdsSettingsSectionForPath({ role: "sales", settingsSections: ["ai-spend"] }, "/api/v1/settings/ai-delivery")).toBe(false)
+    expect(holdsSettingsSectionForPath({ role: "sales", settingsSections: ["ai-keys"] }, "/api/v1/settings/ai-keys")).toBe(true)
+    expect(holdsSettingsSectionForPath({ role: "sales", settingsSections: ["ai-keys"] }, "/api/v1/settings/ai-budget")).toBe(false)
+    expect(holdsSettingsSectionForPath({ role: "sales", settingsSections: ["ai-keys"] }, "/api/v1/settings/ai-delivery")).toBe(false)
     expect(holdsSettingsSectionForPath({ role: "sales", settingsSections: ["channels"] }, "/api/v1/settings/customer-phone-privacy")).toBe(false)
     expect(holdsSettingsSectionForPath({ role: "reviewer", settingsSections: ["channels"] }, "/api/v1/channels")).toBe(false)
   })

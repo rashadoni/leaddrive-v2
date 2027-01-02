@@ -106,7 +106,7 @@ export const SECTION_ICONS: Readonly<Record<string, string>> = {
   organizationSettings: "warehouse/organization", setupHelper: "modules/advisor", billingSettings: "accounting/spent-debt", marketplace: "modules/module",
   users: "warehouse/party", rolesSettings: "modules/personnel", fieldPermissions: "sections/lock", securitySettings: "sections/shield",
   auditLogSettings: "sections/history", channelsNav: "modules/omni", smtp: "documents/mail", integrations: "sections/plug", apiKeys: "sections/key",
-  mcpConnect: "modules/davinci", customDomainsSettings: "sections/globe", aiAutomation: "sections/robot", aiSpend: "sections/coins",
+  mcpConnect: "modules/davinci", customDomainsSettings: "sections/globe", aiAutomation: "sections/robot", aiKeys: "sections/ai-key",
   workflows: "sections/steps", workflowTemplates: "documents/instruction", customFieldsSettings: "sections/fields",
   notificationSettings: "sections/bell", dashboardSettings: "sections/panel",
 }

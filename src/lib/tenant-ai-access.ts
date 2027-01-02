@@ -8,6 +8,7 @@
  */
 import { featureFlagsToArray, hasModule, moduleRecordFromOrgFields, type ModuleId } from "./modules"
 import type { AiAutomationFlag } from "./ai-feature-flags"
+import { AI_OWN_KEYS_FEATURE } from "./ai/own-keys-feature"
 import { MCP_FEATURE } from "./mcp/feature"
 import type { TenantModuleFields } from "./tenant-module-access"
 
@@ -16,7 +17,7 @@ export type TenantAiMode = "off" | "suggest" | "auto"
 export interface TenantAiScenario {
   /** Its name and description are `admin.aiCard.items.<id>`. */
   id: string
-  auto: AiAutomationFlag | typeof MCP_FEATURE
+  auto: AiAutomationFlag | typeof MCP_FEATURE | typeof AI_OWN_KEYS_FEATURE
   /** Absent: the AI only tells people something, there is nothing to hand over to it. */
   suggest?: AiAutomationFlag
   /** The module whose records it works on. */
@@ -57,16 +58,21 @@ export const TENANT_AI_SCENARIOS: readonly TenantAiScenario[] = [
   // «MCP Connect» (src/lib/mcp): not something the AI does by itself, but the client's own Claude or ChatGPT let in.
   // Here because its page is under Settings, which the module card has no row for.
   { id: "mcpConnect", auto: MCP_FEATURE },
+  // «Ключи ИИ»: whether the client may enter keys of its own at all is LeadDrive's to decide (owner, 2027-01-02).
+  { id: "ownKeys", auto: AI_OWN_KEYS_FEATURE },
 ]
 
 /** On or off, shown beside the assistant and not among the reports. */
 export const TENANT_AI_CONNECT = "mcpConnect"
+export const TENANT_AI_OWN_KEYS = "ownKeys"
+/** Pages LeadDrive opens to a client, not work the AI does: their rows stand beside the assistant. */
+export const TENANT_AI_PAGES: readonly string[] = [TENANT_AI_CONNECT, TENANT_AI_OWN_KEYS]
 
 /** The scenarios by section, in the order they first appear above. */
 export const TENANT_AI_GROUPS: readonly TenantAiGroup[] = (() => {
   const groups = new Map<string, TenantAiGroup>()
   for (const scenario of TENANT_AI_SCENARIOS) {
-    if (scenario.id === TENANT_AI_CONNECT) continue
+    if (TENANT_AI_PAGES.includes(scenario.id)) continue
     const id = scenario.group ?? scenario.module ?? "digest"
     const group = groups.get(id) ?? { id, named: Boolean(scenario.group) || !scenario.module, scenarios: [] }
     group.scenarios.push(scenario)

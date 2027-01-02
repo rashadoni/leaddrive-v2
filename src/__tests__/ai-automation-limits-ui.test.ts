@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 /**
  * «Настройки → AI Автоматизация», the budget card. Owner, 2026-12-01, looking at this
  * card: «там нужно не дневной а ежемесячный» — and to «какой из двух», «оба». The card
- * shows this month against the monthly limit, and the cap on replies to one customer
+ * says whether the AI runs or stands until the 1st, and the cap on replies to one customer
  * is a number for thirty days, sent as one: a number sent in the old per-day field is
  * ignored by the server, and this screen used to say nothing either way.
  */
@@ -27,7 +27,7 @@ import AiAutomationPage from "@/app/(dashboard)/settings/ai-automation/page"
 const ru = JSON.parse(readFileSync("messages/ru.json", "utf8"))
 const s = ru.aiSettings as Record<string, string>
 
-let budget: { spent: number; limit: number | null; remaining: number | null; resetsAt: string }
+let budget: { allowed: boolean; resetsAt: string }
 let saveStatus = 200
 const patches: Record<string, unknown>[] = []
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
@@ -38,7 +38,7 @@ const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
       patches.push(JSON.parse(String(init.body)))
       return json(saveStatus === 200 ? { data: {} } : { error: "Invalid aiLimits" }, saveStatus)
     }
-    return json({ data: { allowed: true, ...budget, limits: { maxRepliesPerContactPerMonth: 900, maxOutputTokens: 1024 } } })
+    return json({ data: { ...budget, limits: { maxRepliesPerContactPerMonth: 900, maxOutputTokens: 1024 } } })
   }
   if (url.pathname === "/api/v1/settings/ai-features") return json({ data: { features: [] } })
   if (url.pathname === "/api/v1/settings/ai-delivery") return json({ data: {} })
@@ -68,7 +68,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", fetchMock)
   patches.length = 0
   saveStatus = 200
-  budget = { spent: 41.2, limit: 300, remaining: 258.8, resetsAt: "2027-01-01T00:00:00.000Z" }
+  budget = { allowed: true, resetsAt: "2027-01-01T00:00:00.000Z" }
   container = document.createElement("div")
   document.body.appendChild(container)
   root = createRoot(container)
@@ -80,12 +80,13 @@ afterEach(() => {
 })
 
 describe("the AI budget card of «AI Автоматизация»", () => {
-  it("shows this month against the monthly limit, and the customer cap for thirty days", async () => {
+  it("shows the customer cap for thirty days and no amount", async () => {
     await render()
     const text = card().textContent!
-    expect(text).toContain("AI Бюджет (этот месяц)")
-    expect(text).toContain("Месячный лимит: $300.00")
-    expect(text).toContain("$41.200 / $300.00")
+    expect(text).toContain(s.budgetTitle)
+    expect(text).not.toContain(s.budgetStopped)
+    // No amount (owner, 2027-01-02: «цены … не пиши нигде»).
+    expect(text).not.toMatch(/[$₼]/)
     expect(text).toContain("Макс. AI-ответов клиенту за 30 дней")
     expect(field(s.limitPerContactMonth).value).toBe("900")
     // Nothing on the card speaks of a day any more.
@@ -94,10 +95,11 @@ describe("the AI budget card of «AI Автоматизация»", () => {
     expect(text).not.toMatch(/aiSettings\.|monthlyLimit|limitPerContactMonth/)
   })
 
-  it("says «без лимита» for an organization that set none", async () => {
-    budget = { spent: 3, limit: null, remaining: null, resetsAt: "2027-01-01T00:00:00.000Z" }
+  it("says the AI is stopped when the month's limit is used up, with no amount", async () => {
+    budget = { allowed: false, resetsAt: "2027-01-01T00:00:00.000Z" }
     await render()
-    expect(card().textContent).toContain(`${s.monthlyLimit}: ${s.noMonthlyLimit}`)
+    expect(card().textContent).toContain(s.budgetStopped)
+    expect(card().textContent).not.toMatch(/[$₼]/)
   })
 
   it("saves the customer cap as a number for the month, and says it is saved", async () => {

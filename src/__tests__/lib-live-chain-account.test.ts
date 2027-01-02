@@ -1,0 +1,51 @@
+/**
+ * Whose money a call at our own voice service spends (owner, 2027-01-02: «для openrouter … ключи под каждый
+ * тенант»): the organization's own key goes to the service for that one call, and the call's real cost comes back.
+ */
+import { createHmac } from "node:crypto"
+import { describe, expect, it, vi } from "vitest"
+
+vi.mock("@/lib/prisma", () => ({ prisma: {} }))
+
+import { callOfPass, createLiveChainAccount } from "@/lib/voice-agent/live-chain-account"
+import { liveChainPass } from "@/lib/voice-agent/station-live-chain"
+
+const SECRET = "s".repeat(40), CALL = "aaaaaaaa-1111-4111-8111-111111111111", PART = "bbbbbbbb-2222-4222-8222-222222222222"
+const NOW = Date.parse("2027-01-02T10:00:00Z")
+const bearer = (secret = SECRET, at = NOW) => `Bearer ${liveChainPass(secret, CALL, at)}`
+
+function desk(ownKey: string | null, organization: string | null = "org-1") {
+  const rows: unknown[] = []
+  return { rows, ask: createLiveChainAccount({
+    secret: async () => SECRET, organizationOf: async () => organization, ownKey: async () => ownKey,
+    journal: async (...row) => { rows.push(row) }, now: () => NOW,
+  }) }
+}
+
+describe("the account of a call at our own voice service", () => {
+  it("knows the call by the pass the CRM itself gave the station, and nobody else's", () => {
+    expect(callOfPass(SECRET, bearer(), NOW)).toBe(CALL)
+    expect(callOfPass(SECRET, bearer("x".repeat(40)), NOW)).toBeNull()
+    expect(callOfPass(SECRET, bearer(SECRET, NOW - 3600_000), NOW)).toBeNull()
+    const other = `${CALL}.1799999999`
+    expect(callOfPass(SECRET, `Bearer ${other}.${createHmac("sha256", SECRET).update(other).digest("hex")}`, NOW)).toBeNull()
+    for (const header of [null, "", "Bearer", "Bearer x.y.z"]) expect(callOfPass(SECRET, header, NOW)).toBeNull()
+  })
+
+  it("gives the organization's own key, or says there is none", async () => {
+    expect(await desk("sk-or-own").ask(bearer(), { action: "key" })).toEqual({ status: 200, body: { key: "sk-or-own" } })
+    expect(await desk(null).ask(bearer(), { action: "key" })).toEqual({ status: 200, body: { key: null } })
+    expect((await desk("sk-or-own").ask("Bearer no", { action: "key" })).status).toBe(401)
+    expect((await desk("sk-or-own", null).ask(bearer(), { action: "key" })).status).toBe(404)
+  })
+
+  it("writes what the call cost once, a second session of the same call beside it, and nothing impossible", async () => {
+    const { rows, ask } = desk("sk-or-own")
+    await ask(bearer(), { action: "spend", part: PART, usd: 0.021, own: true })
+    await ask(bearer(), { action: "spend", part: PART, usd: 0.021, own: true })
+    await ask(bearer(), { action: "spend", part: CALL, usd: 0.004, own: false })
+    await ask(bearer(), { action: "spend", part: SECRET, usd: 0.004, own: false })
+    expect((await ask(bearer(), { action: "spend", part: PART, usd: 90, own: true })).status).toBe(400)
+    expect(rows).toEqual([["org-1", 0.021, true], ["org-1", 0.004, false]])
+  })
+})

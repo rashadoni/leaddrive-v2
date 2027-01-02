@@ -11,7 +11,7 @@ import { notFound, redirect } from "next/navigation"
 import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { ArrowLeft, ExternalLink, Users, Contact, Briefcase, Building2, Pencil } from "lucide-react"
+import { ArrowLeft, ExternalLink, Users, Contact, Briefcase, Building2, Coins, Pencil } from "lucide-react"
 import Link from "next/link"
 import { TenantActions } from "./tenant-actions"
 import { TenantProvisioningPanel } from "./tenant-provisioning-panel"
@@ -121,6 +121,12 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <Link href={`/admin/tenants/${tenant.id}/ai-spend`}>
+            <Button variant="outline" size="sm">
+              <Coins className="w-4 h-4 mr-1" />
+              {t("aiSpend")}
+            </Button>
+          </Link>
           <Link href={`/admin/tenants/${tenant.id}/edit`}>
             <Button variant="outline" size="sm">
               <Pencil className="w-4 h-4 mr-1" />

@@ -39,7 +39,7 @@ export const SETTINGS_SECTION_IDS = [
   "leaderboard",
   "call-tasks",
   "ai-automation",
-  "ai-spend",
+  "ai-keys",
 ] as const
 export type SettingsSectionId = (typeof SETTINGS_SECTION_IDS)[number]
 
@@ -113,7 +113,6 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   },
   { id: "leaderboard", tKey: "kpiArenaConfig", pages: ["/settings/leaderboard"], apis: ["/api/v1/leaderboard/config"], scopes: ["settings"] },
   { id: "call-tasks", tKey: "callTaskSettings", pages: ["/settings/call-tasks"], apis: ["/api/v1/settings/call-tasks"], scopes: ["settings"] },
-  // The AI spend limits live on both AI pages, so /settings/ai-budget belongs to both sections.
   {
     id: "ai-automation",
     tKey: "aiAutomation",
@@ -122,10 +121,10 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     scopes: ["settings"],
   },
   {
-    id: "ai-spend",
-    tKey: "aiSpend",
-    pages: ["/settings/ai-spend"],
-    apis: ["/api/v1/settings/ai-spend", "/api/v1/settings/ai-keys", "/api/v1/settings/ai-budget"],
+    id: "ai-keys",
+    tKey: "aiKeys",
+    pages: ["/settings/ai-keys"],
+    apis: ["/api/v1/settings/ai-keys"],
     scopes: ["settings"],
   },
 ]

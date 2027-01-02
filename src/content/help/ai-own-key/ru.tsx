@@ -2,7 +2,7 @@
 
 /**
  * Свой ключ Gemini — справочная статья (русский). Только для администраторов:
- * открывается с экрана «Настройки → ИИ и расходы». Владелец 2026-11-23:
+ * открывается с экрана «Настройки → Ключи ИИ». Владелец 2026-11-23:
  * «лёгкая пошаговая инструкция без воды, как регистрировать ключ».
  * Шаги Google — по docs Google AI Studio (ключ и оплата), прочитаны 2026-11-23.
  */
@@ -40,7 +40,7 @@ export default function AiOwnKeyHelpRu() {
           <p>Скопируйте ключ целиком.</p>
         </HelpStep>
         <HelpStep n={5}>
-          <p>В CRM откройте <HelpKey>Настройки</HelpKey> → <HelpKey>ИИ и расходы</HelpKey>. В блоке <HelpKey>Ключи ИИ-провайдеров</HelpKey>, в строке Gemini, нажмите <HelpKey>Ввести свой ключ</HelpKey>.</p>
+          <p>В CRM откройте <HelpKey>Настройки</HelpKey> → <HelpKey>Ключи ИИ</HelpKey>. На карточке Gemini нажмите <HelpKey>Поставить свой</HelpKey>.</p>
           <HelpCallout kind="see" label="Что вы увидите">Поле «Ключ Gemini».</HelpCallout>
         </HelpStep>
         <HelpStep n={6}>
@@ -49,8 +49,8 @@ export default function AiOwnKeyHelpRu() {
         </HelpStep>
       </HelpSection>
 
-      <HelpSection title="Распознавание речи и озвучка звонков — на вашем проекте Google Cloud">
-        <p>Им нужен не ключ-строка, а файл сервисного аккаунта из вашего проекта Google Cloud. Это отдельное подключение — строка <HelpKey>Google Cloud</HelpKey> в том же блоке.</p>
+      <HelpSection title="Голос в звонках — на вашем проекте Google Cloud">
+        <p>Им нужен не ключ-строка, а файл сервисного аккаунта из вашего проекта Google Cloud. Он ставится на той же странице под шагом «Говорит», плашка <HelpKey>Google Cloud</HelpKey>.</p>
         <HelpStep n={1}>
           <p>Откройте <HelpLink href="https://console.cloud.google.com/">console.cloud.google.com</HelpLink>, вверху выберите проект компании (или создайте новый) и включите в нём оплату.</p>
         </HelpStep>
@@ -65,18 +65,25 @@ export default function AiOwnKeyHelpRu() {
           <HelpCallout kind="see" label="Что вы увидите">Браузер скачает файл .json. Это и есть ключ: храните его как пароль.</HelpCallout>
         </HelpStep>
         <HelpStep n={5}>
-          <p>В CRM в строке <HelpKey>Google Cloud</HelpKey> нажмите <HelpKey>Ввести свой ключ</HelpKey>, откройте файл в текстовом редакторе, вставьте его содержимое целиком и нажмите <HelpKey>Проверить и сохранить</HelpKey>.</p>
+          <p>В CRM у <HelpKey>Google Cloud</HelpKey> нажмите <HelpKey>Поставить свой</HelpKey>, откройте файл в текстовом редакторе, вставьте его содержимое целиком и нажмите <HelpKey>Проверить и сохранить</HelpKey>.</p>
           <HelpCallout kind="see" label="Что вы увидите">В строке — «Ваш ключ» и название проекта. Если Google файл не принял, CRM скажет об этом и ничего не сохранит.</HelpCallout>
         </HelpStep>
-        <HelpCallout kind="warning" label="Важно">Распознавание речи переходит на ваш проект сразу после сохранения. Озвучку голосом линии на ваш проект переключает LeadDrive — напишите нам, когда файл сохранён.</HelpCallout>
+        <HelpCallout kind="warning" label="Важно">Озвучку голосом линии на ваш проект переключает LeadDrive — напишите нам, когда файл сохранён.</HelpCallout>
+      </HelpSection>
+
+      <HelpSection title="Звонки на линию заказов: ключ OpenRouter">
+        <p>Один ключ OpenRouter оплачивает два шага звонка: «Слышит» и «Отвечает». Он нужен, только если у вас есть телефонная линия заказов.</p>
+        <HelpStep n={1}><p>Откройте <HelpLink href="https://openrouter.ai/settings/keys">openrouter.ai/settings/keys</HelpLink>, войдите и создайте ключ. На счёте OpenRouter должны быть деньги.</p></HelpStep>
+        <HelpStep n={2}><p>В CRM на странице <HelpKey>Ключи ИИ</HelpKey> у <HelpKey>OpenRouter</HelpKey> нажмите <HelpKey>Поставить свой</HelpKey>, вставьте ключ и нажмите <HelpKey>Проверить и сохранить</HelpKey>.</p></HelpStep>
+        <HelpCallout kind="tip" label="Важно">Если деньги на счёте кончатся, звонок не оборвётся: он пройдёт на ключе LeadDrive.</HelpCallout>
       </HelpSection>
 
       <HelpSection title="Как проверить, что работает">
-        <p>После следующего звонка или разговора с помощником откройте таблицу расходов на этом же экране: у строки в столбце <HelpKey>Чей ключ</HelpKey> стоит «Ваш ключ».</p>
+        <p>На карточке стоит зелёная пометка «Ваш ключ», последние знаки ключа и день проверки. Счёт за работу теперь выставляет вам сам сервис.</p>
       </HelpSection>
 
       <HelpSection title="Вернуть как было">
-        <p>В строке Gemini нажмите <HelpKey>Удалить ключ</HelpKey>. ИИ снова работает на ключе LeadDrive.</p>
+        <p>На карточке нажмите <HelpKey>Убрать свой ключ</HelpKey>. Сервис снова работает на ключе LeadDrive.</p>
       </HelpSection>
 
       <HelpCallout kind="warning" label="Важно">

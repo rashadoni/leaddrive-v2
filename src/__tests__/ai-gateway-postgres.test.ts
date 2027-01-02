@@ -104,6 +104,7 @@ const ROOT = process.cwd()
 const PRISMA_CLI = createRequire(import.meta.url).resolve("prisma/build/index.js")
 const MIGRATION = path.join(ROOT, "prisma/migrations/20261210090000_ai_provider_gateway/migration.sql")
 // The journal's later column, applied on top as production got it.
+const OPENROUTER_MIGRATION = path.join(ROOT, "prisma/migrations/20270517120000_ai_keys_openrouter/migration.sql")
 const ESTIMATED_MIGRATION = path.join(ROOT, "prisma/migrations/20261225090000_ai_usage_estimated/migration.sql")
 
 const ORG = "org-gateway"
@@ -144,7 +145,7 @@ function schemaWithoutEmbeddings(): string {
     // The two tables as production gets them: from their migration, with RLS.
     // The organizations column is already there from the schema.
     const migration = readFileSync(MIGRATION, "utf8").replace(/^ALTER TABLE "organizations"[^;]*;$/m, "")
-    sql(scratch!.adminDb, `DROP TABLE "tenant_ai_credentials"; DROP TABLE "ai_usage";\n${migration}\n${readFileSync(ESTIMATED_MIGRATION, "utf8")}`)
+    sql(scratch!.adminDb, `DROP TABLE "tenant_ai_credentials"; DROP TABLE "ai_usage";\n${migration}\n${readFileSync(ESTIMATED_MIGRATION, "utf8")}\n${readFileSync(OPENROUTER_MIGRATION, "utf8")}`)
     sql(scratch!.adminDb, `GRANT USAGE ON SCHEMA public TO "${scratch!.role}"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${scratch!.role}"`)
 
     prisma = (await import("@/lib/prisma")).prisma
@@ -353,8 +354,8 @@ function schemaWithoutEmbeddings(): string {
     expect(first.every((row) => row.organizationId === ORG && row.entityId === ORG && row.type === "warning")).toBe(true)
     const byUser = new Map<string | null, Notice>(first.map((row) => [row.userId, row]))
     expect(byUser.get("admin-ru")!.title).toBe("Месячный лимит ИИ исчерпан")
-    expect(byUser.get("admin-ru")!.message).toContain("$10.00")
-    expect(byUser.get("admin-ru")!.message).toContain("Настройки → ИИ и расходы")
+    expect(byUser.get("admin-ru")!.message).toContain("LeadDrive")
+    expect(byUser.get("admin-ru")!.message).not.toContain("$")
     expect(byUser.get("admin-az")!.title).toBe("Aylıq AI limiti bitib")
     expect(mail.sent.map((item) => item.to).sort()).toEqual(["admin-az@example.test", "admin-ru@example.test"])
 
@@ -376,7 +377,8 @@ function schemaWithoutEmbeddings(): string {
     await expect(gateway.anthropicFor(ORG, "davinci-chat")).rejects.toMatchObject({ reason: "budget_exceeded" })
     const second = await told(4)
     expect(second).toHaveLength(4)
-    expect(second.slice(2).every((row) => row.message.includes("$20.00"))).toBe(true)
+    // A new notice, and still no amount in it.
+    expect(second.slice(2).some((row) => row.message.includes("$"))).toBe(false)
     expect(mail.sent).toHaveLength(4)
     // The other organization heard nothing of it.
     expect(second.some((row) => row.userId === "admin-other" || row.organizationId !== ORG)).toBe(false)

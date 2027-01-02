@@ -84,6 +84,16 @@ const defaults: LiveChainDependencies = {
   now: () => Date.now(),
 }
 
+/** The secret the passes are signed with; null without the file. */
+export async function readLiveChainSecret(): Promise<string | null> {
+  return parseLiveChain(await defaults.config().catch(() => null))?.secret ?? null
+}
+
+/** Whether the call is held by our own service: Google's second ear, its order reader and its Live price are not for it. */
+export async function callOnLiveChain(callId: string): Promise<boolean> {
+  return await createStationLiveChain()(callId) !== null
+}
+
 /** The service for this call, or null — the ordinary call. Never throws. */
 export function createStationLiveChain(dependencies: LiveChainDependencies = defaults) {
   return async (callId: string): Promise<StationLiveChain | null> => {

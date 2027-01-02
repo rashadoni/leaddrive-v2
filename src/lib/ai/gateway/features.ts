@@ -58,7 +58,7 @@ export const AI_FEATURES = {
 export type AiFeature = keyof typeof AI_FEATURES
 
 /** The providers an organization can bring its own key for. */
-export const AI_PROVIDERS = ["anthropic", "gemini", "openai", "voyage", "google_vision", "google_speech"] as const
+export const AI_PROVIDERS = ["anthropic", "gemini", "openai", "voyage", "google_vision", "google_speech", "openrouter"] as const
 export type AiProvider = (typeof AI_PROVIDERS)[number]
 
 /**
@@ -67,9 +67,10 @@ export type AiProvider = (typeof AI_PROVIDERS)[number]
  * organization's Google Cloud project (owner, 2026-11-30: «все расходы по
  * звонку нужно на него поставить… каждый тенант отдельно»): not a typed key
  * but a service-account file, which the phone line's Speech-to-Text takes
- * (google-service-account.ts).
+ * (google-service-account.ts). `openrouter` (owner, 2027-01-02) is the phone order
+ * line's hearing and answers at our own voice service (voice-agent/live-chain-account.ts).
  */
-export const SELF_KEY_PROVIDERS = ["anthropic", "gemini", "openai", "voyage", "google_vision", "google_speech"] as const satisfies readonly AiProvider[]
+export const SELF_KEY_PROVIDERS = ["anthropic", "gemini", "openai", "voyage", "google_vision", "google_speech", "openrouter"] as const satisfies readonly AiProvider[]
 
 export function isSelfKeyProvider(provider: string): provider is (typeof SELF_KEY_PROVIDERS)[number] {
   return (SELF_KEY_PROVIDERS as readonly string[]).includes(provider)
@@ -132,11 +133,12 @@ export type AiUseId = keyof typeof AI_USES
 
 export const PROVIDER_USES: Record<(typeof SELF_KEY_PROVIDERS)[number], readonly AiUseId[]> = {
   anthropic: ["davinci", "inbox", "sales", "contracts", "support", "social", "analytics", "finance"],
-  gemini: ["voice", "phoneOrders", "voipCalls"],
+  gemini: ["voice", "voipCalls"],
   openai: ["voipCalls", "inbox", "social", "finance", "contracts", "loyalty"],
   voyage: ["knowledgeBase", "inbox", "contracts"],
   google_vision: ["social"],
   google_speech: ["phoneOrders"],
+  openrouter: ["phoneOrders"],
 }
 
 /** Where a client gets its own key, and how the key begins. */
@@ -147,4 +149,5 @@ export const PROVIDER_KEY_SOURCE: Record<(typeof SELF_KEY_PROVIDERS)[number], { 
   voyage: { url: "https://dashboard.voyageai.com/api-keys", prefix: "pa-" },
   google_vision: { url: "https://console.cloud.google.com/apis/credentials", prefix: "AIza" },
   google_speech: { url: "https://console.cloud.google.com/iam-admin/serviceaccounts", prefix: "{" },
+  openrouter: { url: "https://openrouter.ai/settings/keys", prefix: "sk-or-" },
 }

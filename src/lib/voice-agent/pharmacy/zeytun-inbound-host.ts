@@ -35,6 +35,7 @@ import { aiKeyOrRefusal, isAiUnavailable, journalAiCallOnCurrentKey } from "@/li
 import { tenantAiAccess } from "@/lib/ai/gateway/credentials"
 import { logOperationalFailure } from "@/lib/telemetry/operational-failure"
 import { perMinuteCostUsd, UNIT_PRICING } from "@/lib/ai/gateway/pricing"
+import { callOnLiveChain } from "@/lib/voice-agent/station-live-chain"
 import type { PrismaClient } from "@prisma/client"
 
 // 2026-10-25 live call: the session request got 503 and the station ended the
@@ -460,6 +461,7 @@ export function createInboundPilotHost(options: {
         void keepCallerPhrase(organizationId, callId, seq, pcm).catch(() => undefined)
       },
     } satisfies Pick<InboundPilotDependencies, "keepPhrase"> : {}),
+    ownVoiceService: callOnLiveChain,
     ...(secondEar ? {
       secondEar,
       // The phrase is the organization's spend: on its own Google Cloud key if it entered one, else on the platform's.

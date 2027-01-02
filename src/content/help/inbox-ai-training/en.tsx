@@ -167,7 +167,7 @@ export default function InboxAiTrainingHelpEn() {
           body: (
             <p>
               Every silent try and every «Show the AI&apos;s answer» is a paid AI call. Training stays within your
-              company&apos;s monthly AI limit; the spend is in <HelpKey>Settings → AI and spend</HelpKey> as «Inbox — AI training».
+              company&apos;s monthly AI limit.
             </p>
           ),
         },

@@ -356,6 +356,8 @@ export type InboundPilotDependencies = {
   learnedNames?: (config: LineGrant) => LearnedNames | null
   /** The last confirmed order of the pharmacy this call already knows (zeytun-pharmacy-history.ts). */
   pharmacyHistory?: (config: LineGrant, call: InboundPilotOrderCall) => Promise<PharmacyHistory>
+  /** The call is held by our own voice service, which hears and keeps the order itself: no Chirp and no order reader beside it. */
+  ownVoiceService?: (callId: string) => Promise<boolean>
   /** Google Chirp next to the model (zeytun-chirp.ts); off without its key file. Line calls only. */
   secondEar?: ZeytunSecondEar
   /** A phrase sent to Chirp, into the order organization's AI journal (src/lib/ai/gateway). Never waits. */
@@ -1157,7 +1159,7 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
           // Absent, not false, without the ear: a station on the previous core sees nothing new.
           ...(hearing ? { utterance: true } : {}),
           // Absent without the reader, as the ear: the conversation after each answer (plan task 17).
-          ...(line && dependencies.liveReader && dependencies.liveGenerate && config.orderOrganizationId ? { listen: true } : {}),
+          ...(line && dependencies.liveReader && dependencies.liveGenerate && config.orderOrganizationId && !(await dependencies.ownVoiceService?.(call.providerCallId)) ? { listen: true } : {}),
           // The line's rules alone, and a one-line language note per caller turn (2026-11-28; the station's LEAN_LANGUAGE_NOTE).
           ...(line ? { lean: true } : {}),
           // The planned session swap (2026-11-29, the station's SWAP_*): ignored by a core without it.
@@ -1294,7 +1296,7 @@ export function createInboundPilotHandler(runtimeToken: string, dependencies: In
           dependencies.keepPhrase?.(config.orderOrganizationId, input.callId, input.seq, pcm!)
         }
         const ear = dependencies.secondEar
-        if (!isLineGrant(config) || !ear || finalCall.endedAt !== null || !(await ear.enabled(config.orderOrganizationId))) return searchResponse({ status: "off" }, 202)
+        if (!isLineGrant(config) || !ear || finalCall.endedAt !== null || !(await ear.enabled(config.orderOrganizationId)) || await dependencies.ownVoiceService?.(input.callId)) return searchResponse({ status: "off" }, 202)
         const hints = phraseHints(catalog, dependencies.learnedNames?.(config) ?? null, dependencies.pharmacyAssortment?.(config, finalCall) ?? null)
         // Before the call's first product lookup the caller is still answering "which pharmacy"
         // (owner's call 2026-11-04: "Zəfər aptekindən" heard as "Aspirin"): 1C's pharmacy words come first.

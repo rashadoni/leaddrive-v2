@@ -4,7 +4,7 @@ import { act, createElement } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { NextIntlClientProvider } from "next-intl"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import AiSpendPage from "@/app/(dashboard)/settings/ai-spend/page"
+import { AiSpendView } from "@/components/settings/ai-spend-view"
 import { TooltipProvider } from "@/components/ui/tooltip"
 
 /**
@@ -29,14 +29,13 @@ let rows: unknown[]
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
 const fetchMock = vi.fn<typeof fetch>(async (input) => {
   const url = new URL(String(input), "https://crm.test")
-  if (url.pathname === "/api/v1/settings/ai-spend") {
+  if (url.pathname === "/api/v1/admin/tenants/client-1/ai-spend") {
     return json({ data: { granularity: "week", range: "90d", timeZone: "Asia/Baku", start: "2026-08-24T00:00:00.000Z",
       firstDay: "2026-08-24", lastDay: "2026-11-22",
       periods: [{ period: "2026-11-16", costUsd: 1.591, calls: 15, byFeature: { "phone-line": 1.167, "ai-call": 0.42, "call-analysis": 0.004 } }],
       rows, totals: { calls: 15, costUsd: 1.591 }, firstCallAt: "2026-11-11T08:00:00.000Z",
       budget: { spent: 0.4, limit: null, remaining: null, resetsAt: "2027-01-01T00:00:00.000Z" } } })
   }
-  if (url.pathname === "/api/v1/settings/ai-keys") return json({ data: { platformAllowed: true, keys: [], providers: [] } })
   return json({ error: "unexpected" }, 404)
 })
 
@@ -46,7 +45,7 @@ async function render() {
   const intl = { locale: "ru", timeZone: "Asia/Baku", messages: ru } as Parameters<typeof NextIntlClientProvider>[0]
   // The dashboard layout mounts the one TooltipProvider; the page's help button needs it.
   await act(async () => root.render(createElement(NextIntlClientProvider, intl,
-    createElement(TooltipProvider, null, createElement(AiSpendPage)))))
+    createElement(TooltipProvider, null, createElement(AiSpendView, { api: "/api/v1/admin/tenants/client-1/ai-spend" })))))
   await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
 }
 /** The table's row of a service, by the service's name. */
@@ -95,18 +94,5 @@ describe("the spend table's «оценка» mark", () => {
     expect(before[4]).toMatch(/815.*\/.*17/)
     // The total still adds every row up, estimates included.
     expect(container.querySelector("tbody tr:last-child")!.textContent).toContain("15")
-  })
-})
-
-describe("the keys block's help", () => {
-  it("has a button with a word on it that opens the step-by-step for a key of one's own", async () => {
-    // Owner, 2026-11-23: «лёгкая пошаговая инструкция только для админов, как регистрировать ключ».
-    await render()
-    const keys = container.querySelector('[data-testid="ai-keys"]')!
-    const help = [...keys.querySelectorAll("button")].find((button) => button.textContent?.trim() === ru.nav.help)
-    expect(help).toBeDefined()
-    // The drawer is a file of its own, fetched by the press.
-    await act(async () => { help!.click() })
-    await act(async () => { await vi.waitFor(() => expect(document.body.textContent).toContain("Свой ключ Gemini"), { timeout: 5_000 }) })
   })
 })

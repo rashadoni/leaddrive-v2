@@ -217,7 +217,6 @@ export function AiDebugDrawer({
             <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{c.runtime}</h3>
             <p className="font-mono text-xs text-muted-foreground">
               {log.model ?? "—"} · {(log.promptTokens ?? 0) + (log.completionTokens ?? 0)} {c.tokens} ·{" "}
-              {typeof log.costUsd === "number" ? `$${log.costUsd.toFixed(4)}` : "—"} ·{" "}
               {typeof log.latencyMs === "number" ? `${Math.round(log.latencyMs)}ms` : "—"}
             </p>
           </section>

@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react"
 import { useSession } from "next-auth/react"
-import Link from "next/link"
 import { useTranslations } from "next-intl"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -242,7 +241,7 @@ export default function AiAutomationPage() {
   useAutoTour("aiAutomation")
   const orgId = (session?.user as { organizationId?: string } | undefined)?.organizationId
   const [features, setFeatures] = useState<AiFeature[]>([])
-  const [budget, setBudget] = useState<{ spent: number; limit: number | null; remaining: number | null } | null>(null)
+  const [budget, setBudget] = useState<{ allowed: boolean } | null>(null)
   // A6 — granular AI limits (per customer per thirty days, output tokens).
   const [aiLimits, setAiLimits] = useState<{ maxRepliesPerContactPerMonth: string; maxOutputTokens: string }>({ maxRepliesPerContactPerMonth: "", maxOutputTokens: "" })
   const [savingLimits, setSavingLimits] = useState(false)
@@ -607,46 +606,9 @@ export default function AiAutomationPage() {
       {budget && (
         <Card data-tour-id="ai-budget" className="mb-6">
           <CardContent className="pt-5">
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="text-sm font-semibold flex items-center gap-1.5">
-                <Sparkles className="h-4 w-4 text-violet-500" /> {t("budgetTitle")}
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <button type="button" aria-label={t("budgetHelpTitle")} className="text-muted-foreground hover:text-foreground">
-                      <HelpCircle className="h-3.5 w-3.5" />
-                    </button>
-                  </PopoverTrigger>
-                  <PopoverContent align="start" className="w-80 text-xs space-y-2">
-                    <p className="font-semibold text-sm">{t("budgetHelpTitle")}</p>
-                    <p className="leading-relaxed">{t("budgetHelpBody")}</p>
-                    <p className="text-muted-foreground">{t("budgetHelpTypical")}</p>
-                  </PopoverContent>
-                </Popover>
-              </h3>
-              <Badge variant={budget.limit !== null && budget.spent >= budget.limit ? "destructive" : budget.limit !== null && budget.spent >= budget.limit * 0.8 ? "secondary" : "outline"} className="text-xs">
-                ${budget.spent.toFixed(3)}{budget.limit !== null ? ` / $${budget.limit.toFixed(2)}` : ""}
-              </Badge>
-            </div>
-            {/* Progress bar: only against a limit the organization set. */}
-            {budget.limit !== null && (
-              <div className="h-2 bg-muted rounded-full overflow-hidden mb-3">
-                <div
-                  className={`h-full rounded-full transition-all ${
-                    budget.spent >= budget.limit ? "bg-red-500" : budget.spent >= budget.limit * 0.8 ? "bg-amber-500" : "bg-emerald-500"
-                  }`}
-                  style={{ width: `${Math.min(100, (budget.spent / budget.limit) * 100)}%` }}
-                />
-              </div>
-            )}
-            <div className="flex flex-wrap items-center gap-2">
-              {/* The organization's own limit (owner, 2026-11-11), set in «ИИ и расходы». */}
-              <span className="text-xs text-muted-foreground">{t("monthlyLimit")}: {budget.limit !== null ? `$${budget.limit.toFixed(2)}` : t("noMonthlyLimit")}</span>
-              <Link href="/settings/ai-spend" className="text-xs font-medium text-primary hover:underline">{t("spendLink")}</Link>
-              {budget.remaining !== null && (
-                <span className="text-[10px] text-muted-foreground sm:ml-auto">{t("budgetRemaining")}: ${budget.remaining.toFixed(3)}</span>
-              )}
-            </div>
-            {/* A6 — granular limits: one level below the monthly USD cap. */}
+            <h3 className="text-sm font-semibold flex items-center gap-1.5"><Sparkles className="h-4 w-4 text-violet-500" /> {t("budgetTitle")}</h3>
+            {!budget.allowed && <p role="status" className="mt-2 rounded-lg bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950/50 dark:text-red-200">{t("budgetStopped")}</p>}
+            {/* A6 — how often and how long the AI answers. */}
             <div className="mt-3 flex flex-wrap items-end gap-3 border-t border-border/60 pt-3">
               {([
                 ["maxRepliesPerContactPerMonth", t("limitPerContactMonth")],
