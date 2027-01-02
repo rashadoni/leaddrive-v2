@@ -39,6 +39,14 @@ describe("the account of a call at our own voice service", () => {
     expect((await desk("sk-or-own", null).ask(bearer(), { action: "key" })).status).toBe(404)
   })
 
+  it("gives a consultation its whole rules beside the key, and the key alone when they cannot be read", async () => {
+    const of = (rules: () => Promise<string | null>) => createLiveChainAccount({ secret: async () => SECRET, organizationOf: async () => "org-1",
+      ownKey: async () => null, rules, journal: async () => {}, now: () => NOW })(bearer(), { action: "key" })
+    expect((await of(async () => "Blok satıcısısan.")).body).toEqual({ key: null, rules: "Blok satıcısısan." })
+    expect((await of(async () => null)).body).toEqual({ key: null })
+    expect(await of(async () => { throw new Error("db") })).toEqual({ status: 200, body: { key: null } })
+  })
+
   it("writes what the call cost once, a second session of the same call beside it, and nothing impossible", async () => {
     const { rows, ask } = desk("sk-or-own")
     await ask(bearer(), { action: "spend", part: PART, usd: 0.021, own: true })

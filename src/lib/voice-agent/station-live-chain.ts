@@ -13,6 +13,8 @@
  * `"phones": "all"` (owner, 2027-01-02: «включи для всех», «мы переезжаем») sends every call of the order line there,
  * the hidden numbers too; a list again, or no file, and the next call is as it was.
  *
+ * `"agents": ["<organization id>"]` beside it: the consultations of those organizations, in and out (createAgentLiveChain).
+ *
  * No file, a file of another shape, a caller not listed: nothing is added to
  * the session and the call runs on Google as before. A call that was sent to
  * the service stays there: the station asks it again for a few seconds and then
@@ -36,22 +38,26 @@ export const LIVE_CHAIN_FILE = "zeytun-live-chain.json"
 export const LIVE_CHAIN_PASS_MS = 20 * 60_000
 
 export type StationLiveChain = { host: string; port: number; certSha256: string; pass: string }
-export type LiveChainConfig = { host: string; port: number; certSha256: string; secret: string; phones: string[] | "all" }
+export type LiveChainConfig = { host: string; port: number; certSha256: string; secret: string; phones: string[] | "all"; agents: string[] }
 
 const HOST = /^(?=.{1,253}$)[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/
 const PHONE = /^\+[1-9]\d{7,14}$/
 const PHONES_MAX = 50
+const ORGANIZATION = /^[A-Za-z0-9_-]{8,64}$/
+const AGENTS_MAX = 50
 
 export function parseLiveChain(raw: unknown): LiveChainConfig | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null
-  const { host, port, certSha256, secret, phones } = raw as Record<string, unknown>
+  const { host, port, certSha256, secret, phones, agents: named = [] } = raw as Record<string, unknown>
+  if (!Array.isArray(named) || named.length > AGENTS_MAX || !named.every((id) => typeof id === "string" && ORGANIZATION.test(id))) return null
+  const agents = named as string[]
   if (typeof host !== "string" || !HOST.test(host)) return null
   if (typeof port !== "number" || !Number.isInteger(port) || port < 1024 || port > 65535) return null
   if (typeof certSha256 !== "string" || !/^[0-9a-f]{64}$/.test(certSha256)) return null
   if (typeof secret !== "string" || secret.length < 32 || secret.length > 256) return null
-  if (phones === "all") return { host, port, certSha256, secret, phones }
+  if (phones === "all") return { host, port, certSha256, secret, phones, agents }
   if (!Array.isArray(phones) || phones.length > PHONES_MAX || !phones.every((phone) => typeof phone === "string" && PHONE.test(phone))) return null
-  return { host, port, certSha256, secret, phones: phones as string[] }
+  return { host, port, certSha256, secret, phones: phones as string[], agents }
 }
 
 /** `<call>.<until, seconds>.<signature>` — the service checks it with the same secret. */
@@ -82,6 +88,24 @@ const defaults: LiveChainDependencies = {
   },
   callerOf: stationCaller,
   now: () => Date.now(),
+}
+
+/**
+ * Whether this organization's consultations are held by our own service («Да, готовь», owner, 2027-01-02): its id is in
+ * `agents` of the same private file. Such a call takes the phone agent's branch of the station (phone-agent/handler.ts);
+ * without the name in the file nothing about it changes.
+ */
+export async function agentOnLiveChain(organizationId: string, config: LiveChainDependencies["config"] = defaults.config): Promise<boolean> {
+  return parseLiveChain(await config().catch(() => null))?.agents.includes(organizationId) === true
+}
+
+/** The service for an agent's call of such an organization, or null. Never throws. */
+export function createAgentLiveChain(dependencies: Pick<LiveChainDependencies, "config" | "now"> = defaults) {
+  return async (callId: string, organizationId: string): Promise<StationLiveChain | null> => {
+    const config = parseLiveChain(await dependencies.config().catch(() => null))
+    return config?.agents.includes(organizationId)
+      ? { host: config.host, port: config.port, certSha256: config.certSha256, pass: liveChainPass(config.secret, callId, dependencies.now()) } : null
+  }
 }
 
 /** The secret the passes are signed with; null without the file. */

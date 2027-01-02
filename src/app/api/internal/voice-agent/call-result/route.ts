@@ -29,7 +29,7 @@ import { recordUnansweredCallback } from "@/lib/voice-agent/callback-fallback-ta
 import type { ConversationInsight } from "@/lib/conversation-intel/types"
 import { isPharmacyInboundPreview } from "@/lib/voice-agent/pharmacy/zeytun-inbound-audit"
 import { journalAiCallSpend, journalLineCallSpend, journalPhoneAgentCallSpend } from "@/lib/voice-agent/call-spend"
-import { callOnLiveChain } from "@/lib/voice-agent/station-live-chain"
+import { agentOnLiveChain, callOnLiveChain } from "@/lib/voice-agent/station-live-chain"
 import { phoneAgentMarker } from "@/lib/voice-agent/phone-agent/marker"
 import { callbackMarker } from "@/lib/voice-agent/pharmacy/zeytun-waitlist-callback"
 import { withStationTiming } from "@/lib/station-timing"
@@ -878,7 +878,8 @@ async function recordInboundAiResult(params: {
   // when the organization asked for them.
   if (firstDelivery) {
     const spend = { durationSeconds: params.durationSeconds, usage: params.usage }
-    if (phoneAgentMarker(call.consentAudit, params.callId)) journalPhoneAgentCallSpend(organizationId, spend)
+    // A consultation at our own voice service had no Google conversation: what it cost the service says itself.
+    if (phoneAgentMarker(call.consentAudit, params.callId)) journalPhoneAgentCallSpend(organizationId, await agentOnLiveChain(organizationId) ? { ...spend, durationSeconds: 0 } : spend)
     else journalAiCallSpend(organizationId, spend)
   }
   if (!customerSpoke) {

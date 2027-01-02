@@ -267,6 +267,39 @@ describe("a tool call", () => {
   })
 })
 
+/** «Да, готовь» (owner, 2027-01-02): an organization named in our voice service's file has its consultations there. */
+describe("a consultation held by our own voice service", () => {
+  const plant = { ...SETTINGS, phoneBookingEnabled: false, voiceAgentOutboundGreeting: "Salam. Bloklarla bağlı zəng edirəm, danışa bilərik?" }
+  const ours = (call: Partial<PhoneAgentCall>) => {
+    const f = fixture(liveCall({ settings: plant, ...call })), ownService = vi.fn(async () => true)
+    return { ...f, route: createPhoneAgentHandler(TOKEN, { ...f.dependencies, ownService }) }
+  }
+
+  it("gives a call in and a call out its own greeting, the rules and nothing to run, and the station takes both", async () => {
+    for (const [direction, opening] of [["inbound", plant.voiceAgentInboundGreeting], ["outbound", plant.voiceAgentOutboundGreeting]]) {
+      const f = ours({ direction }), answer = await (await f.route(request(session)))!.json()
+      expect(answer, direction).toMatchObject({ enabled: true, variant: "agent_tools", tools: [], opening })
+      expect(answer.prompt).toContain(SETTINGS.voiceAgentPrompt)
+      expect(f.dependencies.loadBooking).not.toHaveBeenCalled()
+      expect(stationOpens(answer).ok, direction).toBe(true)
+    }
+  })
+
+  it("leaves the call as it was for an organization the file does not name", async () => {
+    const f = fixture(liveCall({ settings: plant }))
+    expect(await createPhoneAgentHandler(TOKEN, { ...f.dependencies, ownService: async () => false })(request(session))).toBeNull()
+    expect(await fixture(liveCall({ direction: "outbound" })).route(request(session))).toBeNull()
+  })
+
+  it("keeps the whole text for our service where the station's copy is cut", () => {
+    const long = { ...plant, voiceAgentKnowledge: "Fakt.\n".repeat(3000) }
+    expect(composePhoneAgentPrompt({ settings: long, tail: "SON" }).knowledgeCut).toBe(true)
+    const whole = composePhoneAgentPrompt({ settings: long, tail: "SON", whole: true })
+    expect(whole.knowledgeCut).toBe(false)
+    expect(whole.prompt.length).toBeGreaterThan(PHONE_AGENT_PROMPT_MAX_CHARS)
+  })
+})
+
 describe("the organization's text and the station's limit", () => {
   it("keeps the booking rules and the closing when the knowledge is too long, cutting the knowledge at a line", () => {
     const knowledge = Array.from({ length: 400 }, (_, index) => `Fakt ${index}: klinika haqqında məlumat sətri.`).join("\n")

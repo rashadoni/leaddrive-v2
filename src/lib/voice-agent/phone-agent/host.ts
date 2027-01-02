@@ -15,6 +15,8 @@ import { prisma } from "@/lib/prisma"
 import { runWithRlsBypass, runWithTenant } from "@/lib/rls-context"
 import { orgContext } from "@/lib/booking/book"
 
+import { agentOnLiveChain } from "@/lib/voice-agent/station-live-chain"
+
 import { loadPhoneServices, runBookingTool } from "./booking-tools"
 import { createPhoneAgentHandler, type PhoneAgentCall, type PhoneAgentDependencies } from "./handler"
 import { PHONE_AGENT_MARKER } from "./marker"
@@ -59,6 +61,8 @@ export function createPhoneAgentHost(options: {
         marker: audit[PHONE_AGENT_MARKER], settings } satisfies PhoneAgentCall
     },
 
+    ownService: (organizationId) => agentOnLiveChain(organizationId),
+
     async heldByLine(call) {
       try {
         const grant = await options.lineGrant(call)
@@ -99,7 +103,7 @@ export function createPhoneAgentHost(options: {
           UPDATE call_logs SET "consentAudit" = coalesce("consentAudit", '{}'::jsonb) ||
             jsonb_build_object(${PHONE_AGENT_MARKER}::text, ${value}::jsonb)
           WHERE id=${call.id} AND "organizationId"=${call.organizationId} AND "channelConfigId"=${call.channelConfigId}
-            AND provider='asterisk' AND "providerCallId"=${call.providerCallId} AND direction='inbound'
+            AND provider='asterisk' AND "providerCallId"=${call.providerCallId} AND direction=${call.direction}
             AND "callMode"='ai' AND status='in-progress' AND "wasAnswered"=true AND "endedAt" IS NULL
             AND ("consentAudit" IS NULL OR jsonb_typeof("consentAudit")='object')
           RETURNING id

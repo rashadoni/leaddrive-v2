@@ -11,7 +11,7 @@ vi.mock("@/lib/ai/gateway/access", () => ({ resolveAiKey: vi.fn(), isAiUnavailab
 vi.mock("@/lib/voip/line-numbers", () => ({ callOrganization: vi.fn() }))
 vi.mock("@/lib/prisma", () => ({ prisma: {} }))
 
-import { createStationLiveChain, LIVE_CHAIN_PASS_MS, parseLiveChain, type LiveChainDependencies } from "@/lib/voice-agent/station-live-chain"
+import { agentOnLiveChain, createAgentLiveChain, createStationLiveChain, LIVE_CHAIN_PASS_MS, parseLiveChain, type LiveChainDependencies } from "@/lib/voice-agent/station-live-chain"
 import { createStationLiveTokens } from "@/lib/voice-agent/station-live-token"
 
 const RUNTIME = "station-runtime-token-0123456789abcdef0123456789"
@@ -23,8 +23,9 @@ const FILE = { host: "voice.example.test", port: 8444, certSha256: "ab".repeat(3
 const chainOf = (over: Partial<LiveChainDependencies> = {}) =>
   createStationLiveChain({ config: async () => FILE, callerOf: async () => "+994500000001", now: () => NOW, ...over })
 
-async function answer(chain: ReturnType<typeof chainOf>, session: Record<string, unknown>, caps = "live-token-1, live-chain-1") {
-  const live = createStationLiveTokens(RUNTIME, { organizationOf: async () => "org", ownKey: async () => null, mint: async () => "", now: () => NOW, chain })
+async function answer(chain: ReturnType<typeof chainOf>, session: Record<string, unknown>, caps = "live-token-1, live-chain-1", agents: string[] = []) {
+  const agentChain = createAgentLiveChain({ config: async () => ({ ...FILE, agents }), now: () => NOW })
+  const live = createStationLiveTokens(RUNTIME, { organizationOf: async () => "org-plant", ownKey: async () => null, mint: async () => "", now: () => NOW, chain, agentChain })
   const text = JSON.stringify({ action: "session", callId: CALL_ID })
   const pending = live.begin(new Request("https://crm.test/x", { method: "POST", body: text,
     headers: { "content-type": "application/json", "content-length": String(text.length), authorization: `Bearer ${RUNTIME}`, "x-voice-agent-caps": caps } }))
@@ -61,6 +62,18 @@ describe("our own voice service for a listed caller", () => {
     expect(await answer(chainOf(all), LINE, "live-token-1")).toEqual(LINE)
   })
 
+  it("holds the consultations of an organization the file names, and no call that has something to run", async () => {
+    const TALK = { enabled: true, variant: "agent_tools", prompt: "p", tools: [] }, caps = "live-token-1, live-chain-1"
+    expect((await answer(chainOf(), TALK, caps, ["org-plant"])).liveChain).toMatchObject({ host: FILE.host, port: 8444 })
+    expect(await answer(chainOf(), TALK, caps, ["org-other"])).toEqual(TALK)
+    expect(await answer(chainOf(), TALK, "live-token-1", ["org-plant"])).toEqual(TALK)
+    const booking = { ...TALK, tools: [{ name: "book_appointment" }] }
+    expect(await answer(chainOf(), booking, caps, ["org-plant"])).toEqual(booking)
+    expect(await agentOnLiveChain("org-plant", async () => ({ ...FILE, agents: ["org-plant"] }))).toBe(true)
+    expect(await agentOnLiveChain("org-plant", async () => FILE)).toBe(false)
+    expect(await agentOnLiveChain("org-plant", async () => { throw new Error("ENOENT") })).toBe(false)
+  })
+
   it("fails to Google: no file, an unreadable file, a database that does not answer", async () => {
     expect(await answer(chainOf({ config: async () => null }), LINE)).toEqual(LINE)
     expect(await answer(chainOf({ config: async () => { throw new Error("ENOENT") } }), LINE)).toEqual(LINE)
@@ -68,9 +81,9 @@ describe("our own voice service for a listed caller", () => {
   })
 
   it("takes only a whole and well-formed file", () => {
-    expect(parseLiveChain(FILE)).toEqual(FILE)
-    expect(parseLiveChain({ ...FILE, phones: "all" })).toEqual({ ...FILE, phones: "all" })
-    for (const change of [{ host: "a/b" }, { host: "" }, { port: 80 }, { port: "8444" }, { certSha256: "ab" }, { secret: "short" }, { phones: ["0501234567"] }, { phones: "+994500000001" }, { phones: "ALL" }, { phones: ["all"] }])
+    expect(parseLiveChain(FILE)).toEqual({ ...FILE, agents: [] })
+    expect(parseLiveChain({ ...FILE, phones: "all" })).toEqual({ ...FILE, phones: "all", agents: [] })
+    for (const change of [{ host: "a/b" }, { host: "" }, { port: 80 }, { port: "8444" }, { certSha256: "ab" }, { secret: "short" }, { phones: ["0501234567"] }, { phones: "+994500000001" }, { phones: "ALL" }, { phones: ["all"] }, { agents: "all" }, { agents: ["a b"] }])
       expect(parseLiveChain({ ...FILE, ...change }), JSON.stringify(change)).toBeNull()
   })
 })

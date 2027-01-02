@@ -3,7 +3,9 @@
  * The service asks here with the pass the station was given for the call:
  *
  *  - `key` — the organization's own OpenRouter key, or null: it runs on
- *    LeadDrive's. It goes to our own service only, for this one call;
+ *    LeadDrive's. It goes to our own service only, for this one call; for a
+ *    consultation `rules` beside it — the organization's whole text, which the
+ *    station's own limit would cut;
  *  - `spend` — what the call cost there, when it is over; `part` tells a repeat from a second session of the
  *    same call (a service that restarted). Journaled as the
  *    organization's own only when its key was used and it still holds one.
@@ -19,7 +21,10 @@ import { recordAiUsage } from "@/lib/ai/gateway/usage"
 import { prisma } from "@/lib/prisma"
 import { runWithRlsBypass } from "@/lib/rls-context"
 
-import { readLiveChainSecret } from "./station-live-chain"
+import { createPhoneAgentHost } from "./phone-agent/host"
+import { closingRule } from "./phone-agent/handler"
+import { composePhoneAgentPrompt } from "./phone-agent/prompt"
+import { agentOnLiveChain, readLiveChainSecret } from "./station-live-chain"
 
 const PASS = /^Bearer (([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\.(\d{10}))\.([0-9a-f]{64})$/
 /** A call's spend may come a little after its pass ran out: the longest call ends at 15 minutes, the pass at 20. */
@@ -44,6 +49,8 @@ export type LiveChainAccountDependencies = {
   secret: () => Promise<string | null>
   organizationOf: (callId: string) => Promise<string | null>
   ownKey: (organizationId: string) => Promise<string | null>
+  /** The rules of a consultation, whole; null for a call of the order line. */
+  rules?: (callId: string, organizationId: string) => Promise<string | null>
   journal: (organizationId: string, usd: number, own: boolean) => Promise<void>
   now: () => number
 }
@@ -68,10 +75,16 @@ const defaults: LiveChainAccountDependencies = {
       throw error
     }
   },
+  async rules(callId, organizationId) {
+    if (!await agentOnLiveChain(organizationId)) return null
+    const call = await createPhoneAgentHost({ lineGrant: async () => null }).loadCall(callId)
+    return call?.settings ? composePhoneAgentPrompt({ settings: call.settings, tail: closingRule, outbound: call.direction === "outbound", whole: true }).prompt : null
+  },
   async journal(organizationId, usd, own) {
+    const feature = await agentOnLiveChain(organizationId) ? "phone-agent" : "phone-line"
     const entry = { model: MODEL, costUsd: usd }
-    if (own) await journalAiCallOnCurrentKey(organizationId, "openrouter", "phone-line", entry)
-    else await recordAiUsage({ orgId: organizationId, feature: "phone-line", provider: "openrouter", keySource: "platform", ...entry })
+    if (own) await journalAiCallOnCurrentKey(organizationId, "openrouter", feature, entry)
+    else await recordAiUsage({ orgId: organizationId, feature, provider: "openrouter", keySource: "platform", ...entry })
   },
   now: () => Date.now(),
 }
@@ -89,7 +102,11 @@ export function createLiveChainAccount(dependencies: LiveChainAccountDependencie
     if (!parsed.success) return { status: 400, body: { error: "Invalid request" } }
     const organizationId = await dependencies.organizationOf(callId)
     if (!organizationId) return { status: 404, body: { error: "Unknown call" } }
-    if (parsed.data.action === "key") return { status: 200, body: { key: await dependencies.ownKey(organizationId) } }
+    if (parsed.data.action === "key") {
+      // Without them the service speaks by what the station was given: never a reason to drop the call.
+      const rules = await dependencies.rules?.(callId, organizationId).catch(() => null)
+      return { status: 200, body: { key: await dependencies.ownKey(organizationId), ...(rules ? { rules } : {}) } }
+    }
     if (!settled.has(parsed.data.part)) {
       if (settled.size >= SETTLED_MAX) settled.delete(settled.values().next().value as string)
       settled.add(parsed.data.part)
