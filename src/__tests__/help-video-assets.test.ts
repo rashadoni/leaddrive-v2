@@ -510,10 +510,10 @@ describe("help video assets", () => {
 
     expect(entry).not.toBeNull()
     expect(getHelpVideoAsset(entry!, "ru").videoSrc).toBe(
-      "/api/help-videos/deals.ru.VOICE.mp4?v=20270101-all-modules-tiles",
+      "/api/help-videos/deals.ru.VOICE.mp4?v=20270102-settings-roles",
     )
     expect(getHelpVideoAsset(entry!, "ru").posterSrc).toBe(
-      "/api/help-videos/deals.ru.poster.jpg?v=20270101-all-modules-tiles",
+      "/api/help-videos/deals.ru.poster.jpg?v=20270102-settings-roles",
     )
   })
 
