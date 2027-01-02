@@ -24,7 +24,7 @@ export interface HelpVideoEntry {
 }
 
 const HELP_VIDEO_BASE_PATH = process.env.NEXT_PUBLIC_HELP_VIDEO_BASE_URL ?? "/api/help-videos"
-const HELP_VIDEO_ASSET_VERSION = "20270101-all-modules-tiles"
+const HELP_VIDEO_ASSET_VERSION = "20270102-settings-roles"
 const HELP_VIDEO_BLOCKED_LOCAL_TTS_SLUGS = new Set<string>()
 
 const HELP_VIDEO_ENTRIES_RAW = [
@@ -55,6 +55,7 @@ const HELP_VIDEO_ENTRIES_RAW = [
   { slug: "notifications", routes: ["/notifications"] },
   { slug: "projects", routes: ["/projects"] },
   { slug: "task-templates", routes: ["/settings/task-templates"] },
+  { slug: "settings-roles", routes: ["/settings/roles"], helpSlugs: ["roles"] },
   { slug: "leads", routes: ["/leads"], more: ["lead-card"] },
   { slug: "lead-card", routes: ["/leads/*"], helpSlugs: ["lead-detail"], more: ["leads"], ownButton: true },
   { slug: "web-to-lead", routes: ["/settings/web-to-lead"], helpSlugs: ["web-to-lead"] },
@@ -717,6 +718,7 @@ const HELP_VIDEO_TITLE_OVERRIDES: Record<string, string> = {
   "settings-voip": "Settings VoIP",
   "signatures-everyone": "Templates & a Copy for Everyone",
   "all-modules": "All Modules",
+  "settings-roles": "Roles and Access",
   davinci: "Da Vinci",
   "mcp-connect-company": "MCP Connect: The Company Through Claude",
   "record-discussion": "Discussion on a Card",
@@ -1000,6 +1002,7 @@ const HELP_VIDEO_TITLES_LOCAL: Record<string, Partial<Record<HelpVideoLocale, st
   "signatures-everyone": { az: "Şablon və hərəyə öz nüsxəsi", ru: "Шаблон и каждому свой экземпляр" },
   requests: { az: "Sorğular", ru: "Заявки" },
   "all-modules": { az: "Bütün modullar", ru: "Все модули" },
+  "settings-roles": { az: "Rollar və giriş", ru: "Роли и доступ" },
   davinci: { az: "Da Vinci", ru: "Da Vinci" },
   "mcp-connect-company": { az: "MCP Connect: Claude ilə şirkət işi", ru: "MCP Connect: работа компании через Claude" },
   "record-discussion": { az: "Müzakirə", ru: "Обсуждение" },
