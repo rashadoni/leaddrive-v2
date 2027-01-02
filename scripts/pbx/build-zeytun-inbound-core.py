@@ -131,8 +131,8 @@ def build(source, bridge):
         return refused
 
     def _pharmacy_live_chain(self):
-        # Owner, 2026-12-31: our own voice service for the calls the CRM lists. None is the
-        # provider - every other call, and this one once the service has failed it.
+        # Owner, 2026-12-31: our own voice service for the calls the CRM lists. None is every other
+        # call, and this one once the service has failed it for good (_pharmacy_live_chain_lost).
         bridge = getattr(self, "pharmacy_bridge", None)
         try:
             return bridge.live_chain() if bridge is not None else None
@@ -150,23 +150,40 @@ def build(source, bridge):
                 # The service's own handle: the provider would refuse it.
                 self.resumption_handle = None
                 self.resumption_currently_available = False
-            latency("zeytun_live_chain", self.call_id, status="fallback", reason=reason)
+            latency("zeytun_live_chain", self.call_id, status="failed", reason=reason)
         return refused
 
-    def _pharmacy_open_chain(self, deadline):
-        """A socket at our own service, or None: it answers within a moment or the call is the provider's."""
-        chain = self._pharmacy_live_chain()
-        if chain is None:
-            return None
-        until = time.monotonic() + ZEYTUN_CHAIN_OPEN_SECONDS
+    def _pharmacy_live_chain_lost(self):
+        bridge = getattr(self, "pharmacy_bridge", None)
         try:
-            return zeytun_watch_chain(RealtimeWebSocket(
-                chain["host"], "/live", {"Authorization": "Bearer " + chain["pass"]},
-                port=chain["port"], cert_sha256=chain["cert"],
-                handshake_deadline=until if deadline is None else min(until, float(deadline))))
-        except Exception as error:
-            self._pharmacy_live_chain_refused(type(error).__name__)
-            return None
+            return bridge is not None and bridge.live_chain_lost() is True
+        except Exception:
+            return False
+
+    def _pharmacy_open_chain(self, deadline):
+        """A socket at our own service; None for a call that is not its. A call of its own that it does not
+        take in a few seconds is not the provider's either: it ends here (owner, 2027-01-02)."""
+        give_up = time.monotonic() + ZEYTUN_CHAIN_WAIT_SECONDS
+        if deadline is not None:
+            give_up = min(give_up, float(deadline))
+        while True:
+            chain = self._pharmacy_live_chain()
+            if chain is None:
+                if self._pharmacy_live_chain_lost():
+                    latency("zeytun_live_chain", self.call_id, status="lost")
+                    raise RuntimeError("own voice service unavailable")
+                return None
+            try:
+                return zeytun_watch_chain(RealtimeWebSocket(
+                    chain["host"], "/live", {"Authorization": "Bearer " + chain["pass"]},
+                    port=chain["port"], cert_sha256=chain["cert"],
+                    handshake_deadline=min(time.monotonic() + ZEYTUN_CHAIN_OPEN_SECONDS, give_up)))
+            except Exception as error:
+                if time.monotonic() + 0.5 >= give_up:
+                    self.pharmacy_bridge.live_chain_refused(gone=True)
+                    latency("zeytun_live_chain", self.call_id, status="gone", reason=type(error).__name__)
+                else:
+                    time.sleep(0.4)
 
     def _pharmacy_take_early(self, early):
         if self._pharmacy_live_chain() or self._pharmacy_live_token():
@@ -217,8 +234,9 @@ def build(source, bridge):
             # Model audio proves the session lives: re-arm a pending watchdog.
             progress=lambda: ((self._pause_resume_progress_for_speech(), self._resume_progress_after_speech())
                               if self.resume_progress_pending and not self.resume_progress_waiting_for_speech else None),
-            recovering=lambda: bool(self.reconnecting or self.fresh_recovery_waiting_for_audio
-                                    or self.fresh_recovery_input_fenced),
+            # Our own service sends words only: after a drop too, they are voiced here.
+            recovering=lambda: bool(not self._pharmacy_live_chain() and (self.reconnecting or self.fresh_recovery_waiting_for_audio
+                                    or self.fresh_recovery_input_fenced)),
             # A reply in English is asked again in Azerbaijani (ZeytunSpeechRelay.FOREIGN_RETRY).
             ask=lambda payload: self._send_pharmacy_result(self.ws, self.gemini_ws_epoch, payload),
             # Owner's call 2026-11-05: an unanswered question is asked again (SILENCE_NUDGE).
@@ -459,8 +477,11 @@ def build(source, bridge):
                     timeout_seconds=remaining,
                     deadline=deadline,
                 )
-''', '''                # A session of our own service that fell silent is replaced at the provider.
-                self._pharmacy_live_chain_refused("silent")
+''', '''                # A session of our own service is replaced there: the old one's handle is not asked for.
+                if self._pharmacy_live_chain():
+                    with self.state_lock:
+                        self.resumption_handle = None
+                        self.resumption_currently_available = False
                 replacement = self._open_gemini_websocket(
                     timeout_seconds=remaining,
                     deadline=deadline,
@@ -745,8 +766,8 @@ def build(source, bridge):
     replace('    def _setup_event(self, resume_handle=None):\n', '''    def _pharmacy_resume(self, error_type, failed_ws):
         """Resume a dropped pharmacy session by its handle; False leaves recovery to the core."""
         if self._pharmacy_live_chain_refused(error_type):
-            # Our own service dropped the call: the provider takes it from the conversation the
-            # station holds, at once, with no second try at the service.
+            # Our own service dropped the call: a new session there, from the conversation the station
+            # holds; its old handle is gone with it.
             return False
         with self.reconnect_lock:
             with self.gemini_event_lock:

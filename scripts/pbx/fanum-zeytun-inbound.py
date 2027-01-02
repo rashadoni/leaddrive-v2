@@ -1826,7 +1826,9 @@ ZEYTUN_SPEECH_TOKEN_CAPABILITY = "speech-token-1"
 ZEYTUN_FAST_SPEECH_CAPABILITY = "speech-lite-1"
 # Owner, 2026-12-31: a call the CRM lists goes to our own voice service, which speaks the Live
 # protocol. The session's answer names it (`liveChain`: host, port, certificate, a pass for this
-# call); a station that says so here opens Live there first, and at the provider when it fails.
+# call); a station that says so here opens Live there. Owner, 2027-01-02 («прежнюю модель отключай она мне не
+# нужна», «при ручном вводе будем включать»): such a call never goes to the provider by itself. The service is
+# asked again for a few seconds, and then the call ends; the older model is a file taken away on the CRM's host, by hand.
 ZEYTUN_LIVE_CHAIN_CAPABILITY = "live-chain-1"
 # Owner, 2027-01-01 («тогда её», «Да, готовь»): a call the CRM lists (`liveModel` in the session's answer) is held by
 # gemini-live-1, which answers in a second with its own voice. Every other call stays as it was. The new model went
@@ -1836,13 +1838,15 @@ ZEYTUN_LIVE_MODEL_CAPABILITY = "live-model-1"
 ZEYTUN_NEW_LIVE_MODEL = "gemini-live-1"
 # TCP, TLS and the upgrade together; the caller is waiting for the greeting meanwhile.
 ZEYTUN_CHAIN_OPEN_SECONDS = 1.5
+# A service that restarts is back in five seconds: a call waits that long for it, before its greeting or in the middle.
+ZEYTUN_CHAIN_WAIT_SECONDS = 7.0
 ZEYTUN_STATION_CAPS = (ZEYTUN_AGENT_CAPABILITY + ", " + ZEYTUN_LIVE_TOKEN_CAPABILITY
                        + ", " + ZEYTUN_SPEECH_TOKEN_CAPABILITY + ", " + ZEYTUN_FAST_SPEECH_CAPABILITY
                        + ", " + ZEYTUN_LIVE_CHAIN_CAPABILITY + ", " + ZEYTUN_LIVE_MODEL_CAPABILITY)
 
 
 # Our own service answers every phrase with something - the words it heard, if nothing else. This long
-# without a word after a phrase and it is stuck: its socket is cut, and the call goes to the provider.
+# without a word after a phrase and it is stuck: its socket is cut, and the session is opened there anew.
 ZEYTUN_CHAIN_SILENCE_SECONDS = 4.0
 
 
@@ -2678,7 +2682,7 @@ class ZeytunInboundBridge:
                     and isinstance(cert, str) and re.fullmatch(r"[0-9a-f]{64}", cert)
                     and isinstance(call_pass, str) and self.CHAIN_PASS.match(call_pass)):
                 with self.lock:
-                    self.chain = {"host": host, "port": port, "cert": cert, "pass": call_pass, "refused": False}
+                    self.chain = {"host": host, "port": port, "cert": cert, "pass": call_pass, "refused": False, "failed": 0}
         return {key: item for key, item in value.items() if key != "liveChain"}
 
     def take_live_model(self, value):
@@ -2703,19 +2707,27 @@ class ZeytunInboundBridge:
             relay.own_voice = False
 
     def live_chain(self):
-        """Our own voice service for this call; None — the provider."""
+        """Our own voice service for this call; None — the provider, or a call the service failed for good."""
         chain = self.__dict__.get("chain")
         return chain if chain and not chain["refused"] else None
 
-    def live_chain_refused(self):
-        """The service failed once: the rest of the call belongs to the provider. True when
-        there was a service to give up."""
+    CHAIN_DROPS = 3
+
+    def live_chain_refused(self, gone=False):
+        """The service dropped the call: its next session is opened there again, three drops at most; `gone` —
+        it does not open at all. True when there was a service to give up or to ask again."""
         with self.lock:
             chain = self.__dict__.get("chain")
             if not chain or chain["refused"]:
                 return False
-            chain["refused"] = True
+            chain["failed"] += 1
+            chain["refused"] = gone or chain["failed"] >= self.CHAIN_DROPS
         return True
+
+    def live_chain_lost(self):
+        """This call was our own service's and the service is gone: nobody else may hold it."""
+        chain = self.__dict__.get("chain")
+        return bool(chain and chain["refused"])
 
     def speech_token(self):
         """The organization's own project and the CRM's token for this call's voice; None —
