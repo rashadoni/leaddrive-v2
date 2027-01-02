@@ -105,7 +105,7 @@ export function PayCardPage() {
       <div className="grid gap-4 @[900px]:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
         {/* On a computer the facts fill the column under the document; on a phone they come after where to send the money. */}
         <div className="contents @[900px]:grid @[900px]:min-w-0 @[900px]:grid-rows-[1fr_auto] @[900px]:gap-4">
-        <section aria-label={t("document.name")} className="grid content-start justify-items-center gap-4 rounded-[22px] bg-[#dedad6] p-3 @container @[600px]:p-4 dark:bg-black/40">
+        <section aria-label={t("document.name")} className={cn("grid justify-items-center gap-4 rounded-[22px] bg-[#dedad6] p-3 @container @[600px]:p-4 dark:bg-black/40", document && "content-start")}>
           {document ?? (
             <div className="grid min-h-[240px] w-full max-w-[680px] content-center justify-items-center gap-3 rounded-2xl bg-card p-6 text-center" data-testid="no-document">
               {/* eslint-disable-next-line @next/next/no-img-element */}
