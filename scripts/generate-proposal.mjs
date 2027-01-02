@@ -137,7 +137,7 @@ function addBenefitCard(slide, x, y, w, h, icon, title, desc, color) {
   })
   slide.addShape(pptx.ShapeType.roundRect, { x: 0.8, y: 5.2, w: 3.0, h: 0.55, fill: { color: WHITE }, rectRadius: 0.28 })
   slide.addText("Demo Sifariş Edin  →", { x: 0.8, y: 5.2, w: 3.0, h: 0.55, fontSize: 13, color: PRIMARY, fontFace: "Arial", bold: true, align: "center", valign: "middle" })
-  slide.addText('"FANUM" MMC  |  Bakı, Azərbaycan  |  leaddrivecrm.org', {
+  slide.addText('"FANUM" MMC  |  Bakı, Azərbaycan  |  leaddrive.app', {
     x: 0.8, y: 6.7, w: 7, h: 0.35, fontSize: 11, color: WHITE, fontFace: "Arial", transparency: 30,
   })
 
@@ -539,7 +539,7 @@ function addBenefitCard(slide, x, y, w, h, icon, title, desc, color) {
   })
 
   const contacts = [
-    { icon: "🌐", label: "Sayt", value: "leaddrivecrm.org", color: PRIMARY },
+    { icon: "🌐", label: "Sayt", value: "leaddrive.app", color: PRIMARY },
     { icon: "📧", label: "E-poçt", value: "info@leaddrivecrm.org", color: SECONDARY },
     { icon: "📱", label: "Telefon", value: "+994 50 200 12 34", color: ACCENT },
     { icon: "📍", label: "Ünvan", value: "Bakı, Azərbaycan", color: SUCCESS },

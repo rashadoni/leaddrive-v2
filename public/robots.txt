@@ -1,7 +1,7 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://leaddrivecrm.org/sitemap.xml
+Sitemap: https://leaddrive.app/sitemap.xml
 
 # Disallow admin/dashboard areas
 Disallow: /api/
